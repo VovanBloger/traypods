@@ -4,14 +4,15 @@ use core::{
     mem::size_of,
     ptr::{null, null_mut},
 };
+#[cfg(feature = "mini2")]
+use windows_sys::Win32::System::Environment::GetEnvironmentVariableW;
 use windows_sys::Win32::{
     Foundation::*,
     Storage::FileSystem::*,
-    System::{
-        Environment::*, LibraryLoader::GetModuleFileNameW, SystemInformation::*, Threading::*,
-    },
-    UI::Shell::CommandLineToArgvW,
+    System::{LibraryLoader::GetModuleFileNameW, SystemInformation::*, Threading::*},
 };
+#[cfg(not(test))]
+use windows_sys::Win32::{System::Environment::GetCommandLineW, UI::Shell::CommandLineToArgvW};
 
 pub fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
@@ -32,6 +33,7 @@ pub fn put(buf: &mut [u16], v: &str) {
     }
     buf[n] = 0;
 }
+#[cfg(not(test))]
 pub fn arguments() -> Vec<String> {
     unsafe {
         let mut n = 0;
@@ -55,6 +57,7 @@ pub fn arguments() -> Vec<String> {
 pub fn clock() -> u64 {
     unsafe { GetTickCount64() }
 }
+#[cfg(feature = "mini2")]
 pub fn now() -> String {
     unsafe {
         let mut st = SYSTEMTIME::default();
@@ -65,6 +68,7 @@ pub fn now() -> String {
         )
     }
 }
+#[cfg(feature = "mini2")]
 pub fn env(name: &str) -> Option<String> {
     unsafe {
         let key = wide(name);
@@ -122,6 +126,7 @@ impl Handle {
     pub fn event() -> Option<Self> {
         Self::from(unsafe { CreateEventW(null(), 1, 0, null()) })
     }
+    #[cfg(any(feature = "mini2", test))]
     pub fn auto_event() -> Option<Self> {
         Self::from(unsafe { CreateEventW(null(), 0, 0, null()) })
     }
@@ -159,14 +164,14 @@ pub fn read_prefix(path: &str, limit: usize) -> Option<Vec<u8>> {
         Some(b)
     }
 }
-pub fn write_file(path: &str, data: &[u8], fresh: bool) -> bool {
+pub fn write_new(path: &str, data: &[u8]) -> bool {
     unsafe {
         let Some(h) = Handle::from(CreateFileW(
             wide(path).as_ptr(),
             GENERIC_WRITE,
             0,
             null(),
-            if fresh { CREATE_NEW } else { CREATE_ALWAYS },
+            CREATE_NEW,
             FILE_ATTRIBUTE_NORMAL,
             null_mut(),
         )) else {
@@ -187,7 +192,7 @@ pub fn atomic_report(filename: &str, body: &str) -> bool {
         unsafe { GetCurrentProcessId() },
         clock()
     );
-    if !write_file(&tmp, body.as_bytes(), true) {
+    if !write_new(&tmp, body.as_bytes()) {
         return false;
     }
     let src = wide(&tmp);

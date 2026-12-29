@@ -1,4 +1,4 @@
-//! Generic render endpoint access. The public build never compiles the local bindings.
+//! Shared render endpoint access for builds with and without Mini 2 support.
 use crate::com::{invoke, Object, Raw};
 use crate::os::{text, wide};
 use alloc::{string::String, vec::Vec};
@@ -204,15 +204,6 @@ struct KsProperty {
 }
 /// One connection request for an installed Bluetooth stereo *render* endpoint.
 pub(crate) fn reconnect_output(target: &str, inspect_only: bool) -> bool {
-    request_output(target, inspect_only, true)
-}
-/// Tear down the test connection only if it was previously disconnected.
-#[cfg(test)]
-#[allow(dead_code)]
-pub(crate) fn end_test_connection(target: &str) -> bool {
-    request_output(target, false, false)
-}
-fn request_output(target: &str, inspect_only: bool, connect: bool) -> bool {
     if !target.starts_with("{0.0.0.00000000}.{")
         || !property(
             target,
@@ -240,12 +231,12 @@ fn request_output(target: &str, inspect_only: bool, connect: bool) -> bool {
             let control = e
                 .get(&id)?
                 .activate(0x28F54685_06FD_11D2_B27A_00A0C9223196)?;
-            if inspect_only || System.active(target) == connect {
+            if inspect_only || System.active(target) {
                 return Some(true);
             }
             let req = KsProperty {
                 set: GUID::from_u128(0x7FA06C40_B8F6_4C7E_8556_E8C33A12E54D),
-                id: if connect { 0 } else { 1 },
+                id: 0,
                 flags: 1,
             };
             let mut written = 0;

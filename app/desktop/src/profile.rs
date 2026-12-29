@@ -217,7 +217,9 @@ pub fn write_test_fixture() {
         .file_name()
         .unwrap();
     assert!(parent == "station-color-test" || parent == "profile-test");
-    assert!(os::write_file(&path, FIXTURE.as_bytes(), true));
+    assert!(os::write_new(&path, FIXTURE.as_bytes()));
+    assert!(!os::write_new(&path, b"must not overwrite"));
+    assert_eq!(std::fs::read(&path).unwrap(), FIXTURE.as_bytes());
 }
 
 #[cfg(test)]

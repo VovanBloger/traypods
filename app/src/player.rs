@@ -236,14 +236,12 @@ pub struct Player {
 }
 impl Player {
     // Only the desktop integration subscribes to Core Audio events.
-    #[allow(dead_code)]
     pub fn with_notifications() -> Self {
         Self {
             changes: os::Handle::auto_event().map(Arc::new),
             ..Self::default()
         }
     }
-    #[allow(dead_code)]
     pub fn changed(&self) {
         if let Some(signal) = self.changes.as_ref() {
             signal.set();

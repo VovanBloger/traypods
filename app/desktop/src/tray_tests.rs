@@ -630,6 +630,20 @@ fn tray_save_restart() {
             drop(guard);
         }
         assert_eq!(app.settings, original);
+        // A failed change must not replace the error with the previous radius,
+        // or cancel an unrelated connection while automatic selection is off.
+        assert!(app.menu_action(ui::RADIUS));
+        assert_eq!(app.ui.popup.content.as_ref().unwrap().title, SAVE_ERROR);
+        assert_eq!(app.settings, original);
+        assert!(!app.settings.automatic);
+        app.pending = Some(Request {
+            target: app.list[2].id.clone(),
+            previous: app.current.clone(),
+            until: u64::MAX,
+        });
+        assert!(app.menu_action(ui::AUTO));
+        assert!(app.pending.take().is_some());
+        assert_eq!(app.settings, original);
         assert!(app.menu_action(ui::FIRST + 2));
         assert_eq!(app.settings, original);
         let mut edited = original.clone();

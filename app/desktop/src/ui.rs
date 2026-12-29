@@ -373,16 +373,15 @@ impl Ui {
         self.unregister();
         let mut failed = 0;
         for (i, r) in settings.rules.iter().enumerate() {
+            let Some(c) = r.hot else { continue };
             if i > 1 && !devices.iter().any(|d| d.id == r.id) {
                 continue;
             }
-            if let Some(c) = r.hot {
-                let id = BIND + i as i32;
-                if unsafe { RegisterHotKey(self.host, id, c.mods | MOD_NOREPEAT, c.vk) } != 0 {
-                    self.registered.push(id)
-                } else {
-                    failed += 1
-                }
+            let id = BIND + i as i32;
+            if unsafe { RegisterHotKey(self.host, id, c.mods | MOD_NOREPEAT, c.vk) } != 0 {
+                self.registered.push(id)
+            } else {
+                failed += 1
             }
         }
         failed

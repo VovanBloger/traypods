@@ -236,7 +236,6 @@ impl<P: Platform> Control<P> {
     // An outstanding Bluetooth worker needs frequent polling. Between failed
     // attempts, no progress is possible until Startup::due. The original
     // retry schedule and the separate post-routing checks remain authoritative.
-    #[allow(dead_code)]
     pub fn waiting_ms(&self, now: u64) -> Option<u32> {
         let a = self.auto.as_ref()?;
         (self.pending.is_none() && a.selected.is_none() && a.due > now)

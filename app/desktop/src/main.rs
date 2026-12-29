@@ -5,7 +5,6 @@
 extern crate alloc;
 mod app;
 mod art;
-#[allow(dead_code)]
 #[cfg_attr(feature = "mini2", path = "../../src/audio.rs")]
 #[cfg_attr(not(feature = "mini2"), path = "../../src/endpoints.rs")]
 mod audio;
@@ -31,7 +30,6 @@ mod mini;
 mod model_file;
 mod models;
 mod noise;
-#[allow(dead_code)]
 #[path = "../../src/os.rs"]
 mod os;
 mod placement;

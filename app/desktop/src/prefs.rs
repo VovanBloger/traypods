@@ -8,6 +8,7 @@ use crate::{
     theme::Theme,
 };
 use alloc::{string::String, vec::Vec};
+use core::fmt::Write;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
 const FILE: &str = "TrayPods.ini";
 pub const SWITCH: &str = "cycle";
@@ -262,15 +263,16 @@ impl Settings {
         );
         for r in &self.rules {
             let k = r.hot.unwrap_or(Chord { mods: 0, vk: 0 });
-            out.push_str(&format!(
+            let _ = write!(
+                out,
                 "bind {} {} {} {} {}",
                 r.id, r.auto as u8, r.in_cycle as u8, k.mods, k.vk
-            ));
+            );
             if let Some(c) = r.color {
                 out.push(' ');
                 out.push_str(c.token());
             } else if r.finish != 0 {
-                out.push_str(&format!(" paint{}", r.finish))
+                let _ = write!(out, " paint{}", r.finish);
             }
             out.push('\n');
         }

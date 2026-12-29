@@ -10,7 +10,7 @@ use crate::{
     events::{self, AudioEvents, Bluetooth},
     models::{Appearance, StationColor},
     os::{self, Handle, Task},
-    placement::{CardSize, Position},
+    placement::{CardSize, CardStyle, Position},
     policy::{self, Decision, Policy, Progress, Request},
     prefs::{Chord, Settings, OSD, SWITCH},
     theme::{self, Theme},
@@ -29,6 +29,7 @@ use windows_sys::{
 };
 const STOP_NAME: *const u16 = w!("Local\\TrayPods.Audio.Stop.1");
 const MENU_NAME: *const u16 = w!("Local\\TrayPods.Audio.Menu.1");
+const SAVE_ERROR: &str = "Настройки не сохранены";
 const RECHECK: usize = 4;
 const UPDATE_TIMER: usize = 7;
 // Keep the first deadline in a burst. Changing ids makes a queued WM_TIMER
@@ -642,14 +643,16 @@ impl App {
         }
     }
     fn check_request(&mut self, now: u64) {
-        let Some(req) = &self.pending else { return };
-        let id = req.target.clone();
-        let active = self.device(&id).is_some_and(|d| d.active);
+        let Some(req) = self.pending.take() else {
+            return;
+        };
+        let active = self.device(&req.target).is_some_and(|d| d.active);
         let result = req.poll(&self.current, active, now);
         if result == Progress::Wait {
+            self.pending = Some(req);
             return;
         }
-        self.pending = None;
+        let id = req.target;
         self.ui.timer(RECHECK, 0);
         self.policy.remember(&id, now);
         match result {
@@ -820,34 +823,31 @@ impl App {
             self.command(&r.id.clone())
         }
     }
-    fn save(&mut self, next: Settings, for_id: Option<&str>) {
+    fn commit_settings(&mut self, next: Settings, failure: &str) -> bool {
+        if !next.save() {
+            self.status(failure, "Нет доступа к папке программы");
+            return false;
+        }
+        self.ui.primary = next.primary;
+        self.ui.style = next.style;
+        self.settings = next;
+        true
+    }
+    fn save_hotkey(&mut self, index: usize, hot: Option<Chord>) {
         if !self.normal() {
             return;
         }
+        let mut next = self.settings.clone();
+        next.rules[index].hot = hot;
         self.ui.register(&next, &self.list);
-        let failed = for_id
-            .and_then(|id| next.rules.iter().enumerate().find(|(_, r)| r.id == id))
-            .is_some_and(|(i, r)| r.hot.is_some() && !self.ui.reserved(ui::BIND + i as i32));
-        if !failed && next.save() {
-            self.ui.primary = next.primary;
-            self.ui.style = next.style;
-            self.settings = next;
-            if let Some(id) = for_id {
-                let text = self
-                    .settings
-                    .rule(id)
-                    .and_then(|r| r.hot)
-                    .map_or_else(|| "Сочетание удалено".into(), |k| k.label());
-                self.status("Клавиши сохранены", &text);
-            }
-        } else {
-            self.ui.register(&self.settings, &self.list);
-            if failed {
-                self.status("Сочетание уже занято", "Предыдущие клавиши сохранены")
-            } else {
-                self.status("Настройки не сохранены", "Нет доступа к папке программы")
-            }
+        if hot.is_some() && !self.ui.reserved(ui::BIND + index as i32) {
+            self.status("Сочетание уже занято", "Предыдущие клавиши сохранены")
+        } else if self.commit_settings(next, SAVE_ERROR) {
+            let text = hot.map_or_else(|| "Сочетание удалено".into(), Chord::label);
+            self.status("Клавиши сохранены", &text);
+            return;
         }
+        self.ui.register(&self.settings, &self.list);
     }
     fn editor(&mut self, id: &str) {
         self.edit = Some(id.into());
@@ -864,7 +864,9 @@ impl App {
         }
     }
     fn keydown(&mut self, vk: u32) {
-        let Some(id) = self.edit.clone() else { return };
+        let Some(id) = self.edit.as_deref() else {
+            return;
+        };
         if matches!(vk,16..=18|91|92|160..=165) {
             return;
         }
@@ -882,7 +884,7 @@ impl App {
                 }
                 return;
             };
-            if self.settings.conflict(&id, c) {
+            if self.settings.conflict(id, c) {
                 if let Some(v) = self.ui.popup.content.as_mut() {
                     v.line = "Уже назначено другой команде".into();
                     self.ui.paint(os::clock(), true)
@@ -891,11 +893,10 @@ impl App {
             }
             Some(c)
         };
+        let index = self.settings.rules.iter().position(|r| r.id == id);
         self.dismiss();
-        let mut next = self.settings.clone();
-        if let Some(r) = next.edit(&id) {
-            r.hot = hot;
-            self.save(next, Some(&id))
+        if let Some(i) = index {
+            self.save_hotkey(i, hot)
         }
     }
     fn dismiss(&mut self) {
@@ -924,26 +925,19 @@ impl App {
             rule.finish = 0;
             color.label()
         };
-        // Keep the active hotkeys and routing intact. Commit this one change
-        // only once the replacement file has been written successfully.
-        if !next.save() {
-            self.status("Цвет не сохранён", "Нет доступа к папке программы");
-            return;
+        if self.commit_settings(next, "Цвет не сохранён") {
+            self.device_card(id, Some(&format!("Цвет · {label}")));
         }
-        self.settings = next;
-        self.device_card(id, Some(&format!("Цвет · {label}")));
     }
-    fn card_example(&mut self, next: Settings) {
-        // Preview is deliberately inert, including when an audio connection
-        // is already pending. Keep the last real card for "Replay".
-        if next.primary != self.settings.primary || next.style != self.settings.style {
-            if !next.save() {
-                self.status("Карточка не сохранена", "Нет доступа к папке программы");
+    fn card_example(&mut self, primary: bool, style: CardStyle) {
+        // Preview alone must not write preferences or affect routing.
+        if primary != self.settings.primary || style != self.settings.style {
+            let mut next = self.settings.clone();
+            next.primary = primary;
+            next.style = style;
+            if !self.commit_settings(next, "Карточка не сохранена") {
                 return;
             }
-            self.ui.primary = next.primary;
-            self.ui.style = next.style;
-            self.settings = next;
         }
         let mut c = Card::status("Аудиовыход", "Предпросмотр");
         c.panel = Panel::Device(Kind::Speaker);
@@ -1010,29 +1004,28 @@ impl App {
         // Apply the whole selection before dispatching e.g. "Next output".
         // Changing membership alone never rebinds keys or routes audio.
         if let Some(next) = cycle {
-            if next.save() {
-                self.settings = next;
-            } else {
-                self.status("Выходы не сохранены", "Нет доступа к папке программы");
+            if !self.commit_settings(next, "Выходы не сохранены") {
                 return cmd != ui::EXIT;
             }
         }
         self.menu_action(cmd)
     }
+    fn show_from_menu(&mut self, id: &str) {
+        let pending = self
+            .pending_target()
+            .is_some_and(|t| t.eq_ignore_ascii_case(id));
+        self.device_card(id, pending.then_some("Подключение…"));
+    }
     fn menu_action(&mut self, cmd: u32) -> bool {
         if !self.normal() {
             return true;
         }
-        let mut prefs = self.settings.clone();
         match cmd {
             ui::EXIT => return false,
             ui::UPDATE_AUTO => {
+                let mut prefs = self.settings.clone();
                 prefs.auto_updates = !prefs.auto_updates;
-                if prefs.save() {
-                    self.settings = prefs;
-                } else {
-                    self.status("Настройки не сохранены", "Нет доступа к папке программы");
-                }
+                self.commit_settings(prefs, SAVE_ERROR);
             }
             ui::UPDATE_CHECK => {
                 if self.updater.check(true) {
@@ -1068,84 +1061,81 @@ impl App {
                     .or_else(|| self.list.first())
                     .map(|d| d.id.clone());
                 if let Some(id) = target {
-                    self.device_card(
-                        &id,
-                        if self
-                            .pending_target()
-                            .is_some_and(|t| t.eq_ignore_ascii_case(&id))
-                        {
-                            Some("Подключение…")
-                        } else {
-                            None
-                        },
-                    )
+                    self.show_from_menu(&id);
                 }
             }
             ui::PRIMARY | ui::CURSOR | ui::CARD_PREVIEW => {
-                if cmd != ui::CARD_PREVIEW {
-                    prefs.primary = cmd == ui::PRIMARY;
-                }
-                self.card_example(prefs)
+                let primary = if cmd == ui::CARD_PREVIEW {
+                    self.settings.primary
+                } else {
+                    cmd == ui::PRIMARY
+                };
+                self.card_example(primary, self.settings.style)
             }
             n if (ui::CARD_THEME..ui::CARD_THEME + Theme::ALL.len() as u32).contains(&n) => {
-                prefs.style.theme = Theme::ALL[(n - ui::CARD_THEME) as usize];
-                self.card_example(prefs)
+                let mut style = self.settings.style;
+                style.theme = Theme::ALL[(n - ui::CARD_THEME) as usize];
+                self.card_example(self.settings.primary, style)
             }
             n if (ui::CARD_SIZE..ui::CARD_SIZE + CardSize::ALL.len() as u32).contains(&n) => {
-                prefs.style.size = CardSize::ALL[(n - ui::CARD_SIZE) as usize];
-                self.card_example(prefs)
+                let mut style = self.settings.style;
+                style.size = CardSize::ALL[(n - ui::CARD_SIZE) as usize];
+                self.card_example(self.settings.primary, style)
             }
             n if (ui::CARD_POSITION..ui::CARD_POSITION + Position::ALL.len() as u32)
                 .contains(&n) =>
             {
-                prefs.style.position = Position::ALL[(n - ui::CARD_POSITION) as usize];
-                self.card_example(prefs)
+                let mut style = self.settings.style;
+                style.position = Position::ALL[(n - ui::CARD_POSITION) as usize];
+                self.card_example(self.settings.primary, style)
             }
             ui::EDIT_CYCLE => self.editor(SWITCH),
             ui::EDIT_VOLUME => self.editor(OSD),
             #[cfg(feature = "mini2")]
             ui::MINI_START | ui::MINI_BUFFER => {
-                self.station_setting(cmd, prefs);
+                self.station_setting(cmd, self.settings.clone());
             }
             ui::AUTO => {
+                let mut prefs = self.settings.clone();
                 prefs.automatic = !prefs.automatic;
-                self.save(prefs, None);
-                if !self.settings.automatic {
+                if self.commit_settings(prefs, SAVE_ERROR) && !self.settings.automatic {
                     self.cancel_generic()
                 }
             }
             ui::HUD_BOTTOM | ui::HUD_ISLAND => {
-                prefs.island = cmd == ui::HUD_ISLAND;
-                // No rediscovery, hotkey registration, endpoint changes or test tones.
-                if prefs.island != self.settings.island {
-                    if !prefs.save() {
-                        self.status("Настройки не сохранены", "Нет доступа к папке программы");
+                let island = cmd == ui::HUD_ISLAND;
+                if island != self.settings.island {
+                    let mut prefs = self.settings.clone();
+                    prefs.island = island;
+                    if !self.commit_settings(prefs, SAVE_ERROR) {
                         return true;
                     }
-                    self.settings = prefs;
                 }
                 self.show_volume(true)
             }
             ui::HUD => {
+                let mut prefs = self.settings.clone();
                 prefs.hud = !prefs.hud;
-                self.save(prefs, None)
+                self.commit_settings(prefs, SAVE_ERROR);
             }
             ui::RADIUS => {
+                let mut prefs = self.settings.clone();
                 prefs.threshold = match prefs.threshold {
                     -55 => -48,
                     -48 => -65,
                     _ => -55,
                 };
-                self.save(prefs, None);
-                self.presence.forget();
-                self.status(
-                    "Поиск AirPods и Beats",
-                    match self.settings.threshold {
-                        -48 => "Только вблизи",
-                        -65 => "Увеличенное расстояние",
-                        _ => "Обычное расстояние",
-                    },
-                )
+                if self.commit_settings(prefs, SAVE_ERROR) {
+                    self.presence.forget();
+                    self.status(
+                        "Поиск AirPods и Beats",
+                        match self.settings.threshold {
+                            -48 => "Только вблизи",
+                            -65 => "Увеличенное расстояние",
+                            _ => "Обычное расстояние",
+                        },
+                    )
+                }
             }
             ui::RESTART => {
                 self.ble = None;
@@ -1169,28 +1159,21 @@ impl App {
                     match (n - ui::FIRST) % ui::ACTIONS {
                         0 => self.command(&id),
                         1 => self.editor(&id),
-                        4 => self.device_card(
-                            &id,
-                            if self
-                                .pending_target()
-                                .is_some_and(|t| t.eq_ignore_ascii_case(&id))
-                            {
-                                Some("Подключение…")
-                            } else {
-                                None
-                            },
-                        ),
+                        4 => self.show_from_menu(&id),
                         opt @ (2 | 3) => {
+                            let mut prefs = self.settings.clone();
                             if let Some(r) = prefs.edit(&id) {
                                 if opt == 2 {
                                     r.in_cycle = !r.in_cycle
                                 } else {
                                     r.auto = !r.auto
                                 }
-                                self.save(prefs, None);
+                                self.commit_settings(prefs, SAVE_ERROR);
                             }
                         }
-                        opt => self.set_color(prefs, &id, (opt - ui::COLOR) as usize),
+                        opt => {
+                            self.set_color(self.settings.clone(), &id, (opt - ui::COLOR) as usize)
+                        }
                     }
                 }
             }
