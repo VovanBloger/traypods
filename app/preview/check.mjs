@@ -23,6 +23,8 @@ function rgba(index,ms) {
 assert.notEqual(parse("x".repeat(4097)),0);
 assert.notEqual(parse("traypods 1\nname Other\nscript start program"),0);
 const models=["studio-4","arc-one","dot-air","twin-eight","pulse"];
+// The site also offers a starter template without a native reference capture.
+if(!frames) models.push("vault-white");
 const cases=models.map(name=>readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../examples/"+name+".traypods"),"utf8"));
 let peak=0, different=0;
 for(const [i,data] of cases.entries()){

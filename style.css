@@ -234,7 +234,10 @@ footer{border-top:1px solid var(--line)}
 
 /* Measurements and source */
 .hero{padding-bottom:clamp(46px,5vw,68px)}
-.tools{right:auto}
+.vault-link{order:1;display:flex;align-items:center;gap:6px;border-radius:24px;padding:10px 15px;font-weight:610;font-size:clamp(12px,2.5cqw,15px);letter-spacing:-.015em;color:#392483;background:#ffffffe6;box-shadow:0 3px 12px #22155415}
+.vault-link:hover{background:white}
+@container (max-width:430px){.vault-link{padding:8px 11px;gap:3px}}
+#vault-intro .text-link{display:inline}
 nav{gap:clamp(22px,2.55vw,44px);padding-right:12px}
 .text-link{display:inline-flex;align-items:center;gap:.24em;color:var(--link);font-weight:570;letter-spacing:-.012em}
 .text-link .icon{font-size:.93em;stroke-width:2.1}
@@ -340,6 +343,8 @@ nav{gap:clamp(22px,2.55vw,44px);padding-right:12px}
 .picks button:hover,.picks button[aria-pressed=true]{background:#fff;box-shadow:0 2px 10px #29116513}
 .picks button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #7150f9,0 3px 9px #34198614}
 .picks img{width:84%;height:auto}
+[data-pick=vault]{position:relative}
+[data-device=vault]::after,[data-pick=vault]::after{content:"";position:absolute;right:3%;bottom:4%;width:27%;aspect-ratio:1;border-radius:50%;background:linear-gradient(white,white) center / 54% 1.5px no-repeat,linear-gradient(white,white) center / 1.5px 54% no-repeat,#6745e6;box-shadow:0 0 0 1.5px white;pointer-events:none}
 .placement{background:#ffffff78;border-color:#fff7}
 .placement button{color:#594c79}
 .placement button[aria-pressed=true]{color:#5836d0}
@@ -431,6 +436,13 @@ html:not(.js) .desk{max-width:730px;margin-inline:auto}
 .work-form :is(input[type=text],textarea){display:block;resize:vertical;width:100%;font:inherit;letter-spacing:-.012em;color:var(--text);background:white;border:1px solid #dadae8;border-radius:15px;padding:16px 18px;line-height:1.4;box-shadow:0 2px 3px #21184405}
 .work-form textarea[rows]{font:14px/1.52 Consolas,monospace;background:#f7f7fd;overflow-wrap:anywhere}
 .work-form input::placeholder,.work-form textarea::placeholder{color:#747588;opacity:1}
+#use-vault{display:flex;align-items:center;gap:12px;width:100%;margin-top:13px;border-radius:16px;padding:12px 18px 12px 13px;text-align:left;background:#eeebff;color:#5334be;letter-spacing:-.015em;font-weight:620}
+#use-vault:hover{background:#e6dfff}
+#use-vault img{flex:none;background:white;border-radius:12px;padding:4px}
+#use-vault small{display:block;margin-top:2px;color:#60597e;font-size:14px;font-weight:450}
+#use-vault .icon{margin-left:auto;font-size:20px}
+.alternative{display:flex;align-items:center;gap:13px;margin:23px 0 0;font-size:14px;color:var(--muted)}
+.alternative::before,.alternative::after{content:"";height:1px;background:var(--line);flex:1}
 .work-form textarea:focus-visible{outline:3px solid #6246ee;outline-offset:3px}
 .work-form button.solid,.work-form button.secondary{display:flex;align-items:center;justify-content:center;gap:10px;min-height:55px;background:var(--link);color:#fff;font-weight:590;letter-spacing:-.012em;font-size:17px;border-radius:16px;width:100%;margin:22px 0 12px;padding:12px}
 .work-form .solid:hover:not(:disabled){background:#5c38dd;box-shadow:0 4px 12px #5632be26}
@@ -512,6 +524,9 @@ html:not(.js) .desk{max-width:730px;margin-inline:auto}
  .sample-face{width:min(86%,270px);border-radius:32px}
 }
 @media(max-width:430px){
+ #use-vault{padding:10px;gap:9px;font-size:14px}
+ #use-vault small{font-size:12px}
+ #use-vault img{width:40px;height:40px}
  .stages{gap:3px}
  .stages button{font-size:13px;gap:4px;padding:6px 0 15px}
  .stages button span{font-size:12px;width:19px;height:19px}

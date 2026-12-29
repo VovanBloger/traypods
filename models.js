@@ -11,6 +11,7 @@
   const product = $("#product"), shade = $("#shade"), local = $("#local-key");
   const stepSave = $(".stages [data-page=save]");
   const example = $("#examples");
+  const vault = "vault-white";
   const turn = $("#turn");
   const colors = $("#paints");
   const consent = $("#permit");
@@ -181,10 +182,10 @@
   function present(model) {
     active = model;
     colors.replaceChildren();
-    preview.setAttribute("aria-label", "Поворот модели " + model.name);
-    $("#sample-title").textContent = model.name;
-    $("#sample-title").title = model.name;
-    $("#sample-tag").textContent = model.sample ? "Пример" : "Ваша модель";
+    const title = model.sample ? example.selectedOptions[0].dataset.title || model.name : model.name;
+    preview.setAttribute("aria-label", "Поворот модели " + title);
+    $("#sample-title").textContent = $("#sample-title").title = title;
+    $("#sample-tag").textContent = model.sample === vault ? "Пример для наушников" : model.sample ? "Пример" : "Ваша модель";
     $("#sample-picker").hidden = !model.sample;
     $("#sample-info").textContent = model.paints.length === 1 ? "Файл содержит одну расцветку." : "Выберите цвет, который будет показан первым.";
     $("#local-note").textContent=localHelp;
@@ -276,22 +277,27 @@
       $("#catalog").hidden = !known.children.length;
     } catch { /* The offline prompt and local files still work. */ }
   }
+  function loadExample(key) {
+    if (!sampleCache.has(key)) {
+      sampleCache.set(key, fetch("./app/examples/" + key + ".traypods?v=020").then(r => {
+        if (!r.ok) throw Error();
+        return r.text();
+      }).then(tidy).catch(error => {
+        sampleCache.delete(key);
+        throw error;
+      }));
+    }
+    return sampleCache.get(key);
+  }
   async function openExample(key) {
     if (!engine || !catalog.has(key)) return;
     const id = ++sceneToken;
-    if (!sampleCache.has(key)) {
-      sampleCache.set(key, fetch("./app/examples/" + key + ".traypods?v=019").then(r => {
-        if (!r.ok) throw Error();
-        return r.text();
-      }));
-    }
     try {
-      const text = tidy(await sampleCache.get(key));
+      const text = await loadExample(key);
       if (id !== sceneToken || code.value.trim()) return;
       if (parse(text)) throw Error();
-      present(describe(text,true));
+      present(describe(text,key));
     } catch {
-      sampleCache.delete(key);
       if (id===sceneToken) $("#maker-error").textContent = "Не удалось открыть пример. Попробуйте другую модель.";
     }
   }
@@ -318,14 +324,64 @@
     return pending;
   }
   example.addEventListener("change", () => openExample(example.value));
-  $("#see-code").addEventListener("click", () => {
-    if (!active?.sample || code.value.trim()) return;
-    const text = active.text;
-    showForm("check");
+  for (const link of all(".vault-link, #vault-intro a")) link.addEventListener("click", () => {
+    showForm("ask");
+    if (!code.value.trim() && example.value !== vault) {
+      example.value = vault;
+      openExample(vault);
+    }
+  });
+  function editExample(text, paint) {
+    clearTimeout(delayed);
     code.value = text;
     $("#pasted").hidden = true;
+    showForm("check");
     checkCode();
-    code.focus({preventScroll:true});
+    if (valid && paint) color(paint,false);
+  }
+  product.addEventListener("keydown", event => {
+    if (event.key !== "Enter" || event.isComposing || active?.sample !== vault || shade.value.trim()) return;
+    event.preventDefault();
+    $("#use-vault").click();
+  });
+  $("#use-vault").addEventListener("click", async () => {
+    const name = product.value.trim();
+    if (!name || /vault white/i.test(name)) {
+      product.setCustomValidity(name ? "У Vault White уже есть карточка. Введите название своих наушников." : "Введите название своих наушников.");
+      product.reportValidity();
+      return;
+    }
+    const existing = code.value;
+    if (existing.trim() && !window.confirm("Заменить текущий код примером Vault White? Чтобы сохранить правки, сначала скачайте файл.")) return;
+    await initialize();
+    if (!engine || form !== "ask" || existing !== code.value) return;
+    const id = ++sceneToken;
+    try {
+      const raw = await loadExample(vault);
+      if (id !== sceneToken || form !== "ask" || existing !== code.value || name !== product.value.trim()) return;
+      const text = raw.replace(/^name .+$/m, () => "name " + name);
+      if (parse(text)) {
+        if (active) parse(active.text);
+        product.setCustomValidity("Укажите точную марку и модель, например HyperX Cloud II. Допустимо от 3 до 80 знаков.");
+        product.reportValidity();
+        return;
+      }
+      editExample(text, active?.sample === vault ? selected : 0);
+      $("#to-save").focus({preventScroll:true});
+    } catch {
+      if (id === sceneToken) $("#maker-error").textContent = "Не удалось открыть пример Vault White. Попробуйте ещё раз.";
+    }
+  });
+  $("#see-code").addEventListener("click", () => {
+    if (!active?.sample || code.value.trim()) return;
+    const template = active.sample === vault;
+    editExample(active.text, selected);
+    if (template) {
+      const start = code.value.indexOf("name ") + 5;
+      code.setSelectionRange(start, start + active.name.length);
+      message(status,"Вместо «Мои наушники» впишите название своей модели. Форму и цвет можно изменить.","ok");
+    }
+    code.focus();
   });
   const instructions = "Вставьте блок от строки «traypods 1» до последней детали. Проверка проходит на этом устройстве.";
   function lock() {

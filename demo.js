@@ -25,7 +25,7 @@
   const hint = {
     max: "примерный заряд 80%",
     pro: "примерный заряд 90%, футляр около 60%",
-    vault: "подключены", mini: "подключена", tower: "подключена"
+    vault: "подключены, пример для своих наушников", mini: "подключена", tower: "подключена"
   };
   let device = "max";
   let theme = "light";
@@ -90,6 +90,8 @@
     choose(devices, key, "device");
     choose(routes, key, "audio");
     choose(picks, key, "pick");
+    $(".vault-link").hidden = $("#vault-intro").hidden = key !== "vault";
+    $("#card-intro").hidden = key === "vault";
     choose(themes, theme, "theme");
     studio.dataset.theme = stage.dataset.theme = theme;
     $("#menu").src = root + "menu-" + device + "-" + theme + ".webp";
