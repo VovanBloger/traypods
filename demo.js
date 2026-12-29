@@ -1,160 +1,296 @@
 "use strict";
 (() => {
-  const $ = (selector) => document.querySelector(selector);
-  const all = (selector) => Array.from(document.querySelectorAll(selector));
+  const $ = selector => document.querySelector(selector);
+  const all = selector => [...document.querySelectorAll(selector)];
   const stage = $(".showroom");
+  const studio = $(".studio");
+  const glass = $(".glass");
   const card = $(".device-card");
-  const poster = $(".poster");
-  const motion = $("#motion");
   const restore = $("#restore");
-  const devices = all("[data-device]");
   const themes = all("button[data-theme]");
+  const devices = all("[data-device]");
+  const picks = all("[data-pick]");
   const routes = all("[data-audio]");
-  const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const label = (name) => devices.find(b => b.dataset.device === name).dataset.label;
-  const setPressed = (buttons, active) => buttons.forEach(button =>
-    button.setAttribute("aria-pressed", String(button === active)));
-  const selected = (buttons) => buttons.find(b => b.getAttribute("aria-pressed") === "true");
-  const pop = (element) => {
-    if (!media.matches && element.animate) {
-      element.animate([{ opacity: .65, transform: "scale(.95) translateY(7px)" },
-        { opacity: 1, transform: "scale(1) translateY(0)" }],
-        { duration: 290, easing: "cubic-bezier(.22,.9,.33,1)" });
-    }
+  const steps = all("button[data-scene]");
+  const volume = $("#volume");
+  const placements = all("button[data-place]");
+  const tour = $("#tour");
+  const zoom = $(".zoom");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const root = "./media/desktop/";
+  const visible = new Set();
+  const session = new Map();
+  const choose = (buttons, value, prop) => buttons.forEach(button =>
+    button.setAttribute("aria-pressed", String(button.dataset[prop] === value)));
+  const hint = {
+    max: "примерный заряд 80%",
+    pro: "примерный заряд 90%, футляр около 60%",
+    vault: "подключены", mini: "подключена", tower: "подключена"
   };
-  let paused = media.matches;
-  let visible = true;
-  let clip = $(".clip");
-  let source = "";
-  let lastFrame = 0;
-  const syncMotion = () => {
-    const title = paused ? "Воспроизвести анимацию" : "Приостановить анимацию";
-    motion.setAttribute("aria-label", title);
-    motion.title = title;
-    motion.classList.toggle("is-paused", paused);
-    const video = clip;
-    if (paused || !visible || card.hidden || document.hidden) {
+  let device = "max";
+  let theme = "light";
+  let scene = "card";
+  let timer, keyReset, levelFrame;
+  let autoLevel = false;
+  let renderTick = 0;
+  const title = () => devices.find(b => b.dataset.device === device).dataset.label;
+  const canShow = element => visible.has(element) && !document.hidden;
+  const pop = (target, offset = "translateY(8px) scale(.93)") => {
+    if (reduced.matches || !target.animate) return;
+    target.getAnimations().forEach(animation => animation.cancel());
+    target.animate([
+      { opacity: .28, transform: offset },
+      { opacity: 1, transform: "none" }
+    ], { duration: 380, easing: "cubic-bezier(.18,.91,.28,1)" });
+  };
+  function syncClip(box, active) {
+    const video = box.querySelector("video");
+    if (!active || reduced.matches) {
       video.pause();
       return;
     }
-    if (!video.hasAttribute("src")) video.src = source;
-    video.play().catch(error => {
-      if (video !== clip || error.name === "AbortError") return;
-      paused = true;
-      syncMotion();
-    });
-  };
-  function showDevice(announce = true) {
-    const dev = selected(devices).dataset.device;
-    const theme = selected(themes).dataset.theme;
-    const key = dev + "-" + theme;
-    const copy = {
-      max: "примерный заряд 80%",
-      pro: "примерный заряд 90%, футляр около 60%",
-      vault: "подключены",
-      mini: "подключена",
-      tower: "подключена"
-    };
-    const name = label(dev) + ", " + copy[dev];
-    stage.dataset.theme = theme;
-    poster.src = "./media/" + key + ".webp";
-    poster.alt = name;
-    clip.pause();
-    const video = clip.cloneNode(false);
-    video.removeAttribute("src");
-    video.classList.remove("ready");
+    if (!video.hasAttribute("src")) video.src = video.dataset.source;
     video.muted = true;
-    video.addEventListener("playing", () => {
-      const reveal = () => { if (video === clip) video.classList.add("ready"); };
-      if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(reveal);
-      else requestAnimationFrame(reveal);
-    }, {once: true});
-    video.addEventListener("error", () => {
-      if (video === clip) video.classList.remove("ready");
+    video.play().catch(() => {
+      if (video.paused) video.classList.remove("ready");
     });
-    clip.replaceWith(video);
-    clip.removeAttribute("src");
-    clip.load();
-    clip = video;
-    source = "./media/" + key + ".mp4";
-    card.hidden = false;
-    restore.hidden = true;
-    motion.hidden = false;
-    if (announce) {
-      $("#card-state").textContent = name + (theme === "light" ? ", светлая тема" : ", тёмная тема");
-      pop(card);
-    }
-    syncMotion();
   }
-  devices.forEach(btn => btn.addEventListener("click", () => {
-    setPressed(devices, btn);
-    showDevice();
-  }));
+  // Keep a still image visible until the browser actually presents a frame.
+  function clips() {
+    const src = "./media/" + device + "-" + theme;
+    for (const box of [card, $("#demo-card")]) {
+      const image = box.querySelector(".poster");
+      image.src = src + ".webp";
+      image.alt = title() + ", " + hint[device];
+      const old = box.querySelector("video");
+      if (old.dataset.source === src + ".mp4") continue;
+      old.pause();
+      const video = old.cloneNode(false);
+      video.classList.remove("ready");
+      video.removeAttribute("src");
+      video.dataset.source = src + ".mp4";
+      video.muted = true;
+      video.addEventListener("playing", () => {
+        const ready = () => video.classList.add("ready");
+        if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(ready);
+        else requestAnimationFrame(ready);
+      }, {once:true});
+      video.addEventListener("error", () => video.classList.remove("ready"));
+      old.replaceWith(video);
+      old.removeAttribute("src");
+      old.load();
+    }
+  }
+  function syncVideo() {
+    syncClip(card, canShow(stage) && !card.hidden);
+    syncClip($("#demo-card"), canShow(studio) && scene === "card");
+  }
+  function changeDevice(key, origin) {
+    device = key;
+    choose(devices, key, "device");
+    choose(routes, key, "audio");
+    choose(picks, key, "pick");
+    choose(themes, theme, "theme");
+    studio.dataset.theme = stage.dataset.theme = theme;
+    $("#menu").src = root + "menu-" + device + "-" + theme + ".webp";
+    $("#menu").alt = "Меню TrayPods. Выбран выход " + title();
+    if (origin === "hero") {
+      restore.hidden = true;
+      card.hidden = false;
+      $("#card-state").textContent = title() + ", " + hint[device] +
+        (theme === "light" ? ", светлая тема" : ", тёмная тема");
+      pop(card);
+    } else if (origin === "desk") {
+      $("#route-state").textContent = "Выбран выход " + title();
+      if (scene === "card") pop($("#demo-card"));
+    }
+    clips();
+    if (scene === "sound") paintLevel();
+    syncVideo();
+  }
+  devices.forEach(btn => btn.addEventListener("click", () => changeDevice(btn.dataset.device, "hero")));
   themes.forEach(btn => btn.addEventListener("click", () => {
-    setPressed(themes, btn);
-    showDevice();
-    renderMenu();
+    theme = btn.dataset.theme;
+    changeDevice(device, "hero");
   }));
-  $(".close").addEventListener("click", () => {
-    card.hidden = motion.hidden = true;
+  $(".device-card .close").addEventListener("click", () => {
+    card.hidden = true;
     restore.hidden = false;
-    syncMotion();
+    syncVideo();
     restore.focus({preventScroll:true});
   });
   restore.addEventListener("click", () => {
-    showDevice();
-    $(".close").focus({preventScroll:true});
+    changeDevice(device, "hero");
+    $(".device-card .close").focus({preventScroll:true});
   });
-  motion.addEventListener("click", () => { paused = !paused; syncMotion(); });
-  document.addEventListener("visibilitychange", syncMotion);
-  if (media.addEventListener) media.addEventListener("change", e => {
-    if (e.matches) { paused = true; syncMotion(); }
-  });
-  if ("IntersectionObserver" in window) {
-    const watcher = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      syncMotion();
-    });
-    watcher.observe(stage);
-  }
 
-  function renderMenu() {
-    const output = selected(routes);
-    const title = "Выбран выход " + output.getAttribute("aria-label");
-    $("#menu").src = "./media/tray-" + output.dataset.audio + "-" + stage.dataset.theme + ".webp";
-    $("#menu").alt = "Меню TrayPods. " + title;
-    $("#route-state").textContent = title;
+  // Compose the two native raster layers instead of storing a video of every volume.
+  function asset(file) {
+    if (!session.has(file)) {
+      const image = new Image();
+      image.src = root + file + ".webp";
+      session.set(file, image);
+    }
+    return session.get(file);
   }
-  function choose(button) {
-    setPressed(routes, button);
-    renderMenu();
-  }
-  function next() {
-    choose(routes[(routes.indexOf(selected(routes)) + 1) % routes.length]);
-    $(".shortcut").classList.add("pressed");
-    clearTimeout(lastFrame);
-    lastFrame = setTimeout(() => $(".shortcut").classList.remove("pressed"), 140);
-  }
-  routes.forEach(button => button.addEventListener("click", () => choose(button)));
-  $(".shortcut").addEventListener("click", next);
-  $(".cycle").addEventListener("click", next);
-
-  const volume = $("#volume");
-  const placements = all("button[data-place]");
   function paintLevel() {
     const value = Number(volume.value);
-    $(".hud").style.backgroundPosition =
-      ((value % 10) / 9 * 100) + "% " + Math.floor(value / 10) * 10 + "%";
     volume.setAttribute("aria-valuetext", value + "%");
+    const tick = ++renderTick;
+    const skin = glass.dataset.place === "island" ? "island" : "bottom-" + theme;
+    const face = asset(skin + "-" + device);
+    const levels = asset(skin + "-levels");
+    if (!face.complete || !levels.complete) {
+      Promise.all([face.decode(), levels.decode()]).then(() => {
+        if (tick === renderTick) paintLevel();
+      }).catch(() => {});
+      return;
+    }
+    const w = face.naturalWidth, h = face.naturalHeight;
+    if (!w || !h || !levels.naturalWidth) return;
+    const canvas = $(".hud canvas");
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    const context = canvas.getContext("2d");
+    context.clearRect(0, 0, w, h);
+    context.drawImage(face, 0, 0);
+    context.drawImage(levels, value % 10 * w, Math.floor(value / 10) * h, w, h, 0, 0, w, h);
   }
+  function volumeSweep() {
+    if (reduced.matches || !tour.checked || !canShow(studio)) return;
+    autoLevel = true;
+    const start = performance.now(), from = Number(volume.value);
+    const step = t => {
+      const progress = Math.min(1, Math.max(0, (t - start - 200) / 2000));
+      const next = Math.round(from + (84 - from) * Math.sin(progress * Math.PI) ** 2);
+      if (next !== Number(volume.value)) { volume.value = next; paintLevel(); }
+      if (progress < 1) levelFrame = requestAnimationFrame(step);
+      else autoLevel = false;
+    };
+    levelFrame = requestAnimationFrame(step);
+  }
+  function stopSweep() {
+    cancelAnimationFrame(levelFrame);
+    if (autoLevel) {
+      volume.value = volume.defaultValue;
+      autoLevel = false;
+      if (scene === "sound") paintLevel();
+    }
+  }
+  function schedule() {
+    clearTimeout(timer);
+    if (canShow(studio) && tour.checked && !reduced.matches) {
+      const index = steps.findIndex(b => b.dataset.scene === scene);
+      timer = setTimeout(() => reveal(steps[(index + 1) % steps.length].dataset.scene), 5100);
+    }
+  }
+  function manual() {
+    tour.checked = false;
+    clearTimeout(timer);
+    stopSweep();
+  }
+  function reveal(key) {
+    stopSweep();
+    scene = studio.dataset.scene = key;
+    choose(steps, key, "scene");
+    for (const box of all(".scene-window")) box.hidden = box.id !== "demo-" + key;
+    for (const copy of all(".explain [data-for]")) copy.hidden = copy.dataset.for !== key;
+    if (key === "sound") { paintLevel(); volumeSweep(); }
+    const shift = key === "sound" && glass.dataset.place === "island" ? "-18px" : "14px";
+    pop($("#demo-" + key), "translateY(" + shift + ") scale(.91)");
+    syncVideo();
+    schedule();
+  }
+  function next() {
+    manual();
+    const idx = routes.findIndex(btn => btn.dataset.audio === device);
+    changeDevice(routes[(idx + 1) % routes.length].dataset.audio, "desk");
+    $(".shortcut").classList.add("pressed");
+    clearTimeout(keyReset);
+    keyReset = setTimeout(() => $(".shortcut").classList.remove("pressed"), 165);
+  }
+  for (const button of all(".step, [data-open]")) button.addEventListener("click", () => {
+    manual();
+    const destination = button.dataset.open || button.dataset.scene;
+    reveal(destination);
+    if (button.closest(".scene-window")) {
+      steps.find(b => b.dataset.scene === destination).focus({preventScroll:true});
+    }
+  });
+  for (const button of [...routes, ...picks]) button.addEventListener("click", () => {
+    manual();
+    changeDevice(button.dataset.audio || button.dataset.pick, "desk");
+  });
+  $(".shortcut").addEventListener("click", next);
+  $(".cycle").addEventListener("click", next);
   placements.forEach(btn => btn.addEventListener("click", () => {
-    setPressed(placements, btn);
-    $(".volume-screen").dataset.place = btn.dataset.place;
+    manual();
+    glass.dataset.place = btn.dataset.place;
+    choose(placements, btn.dataset.place, "place");
     paintLevel();
+    pop($(".hud"), "scale(.87)");
   }));
-  volume.addEventListener("input", paintLevel);
-  paintLevel();
-
+  volume.addEventListener("input", () => {
+    autoLevel = false;
+    manual();
+    volume.defaultValue = volume.value;
+    paintLevel();
+  });
+  // Do not let the scene change between a press and a click or steal focus.
+  studio.addEventListener("pointerdown", e => {
+    if (!e.target.closest(".auto")) manual();
+  });
+  studio.addEventListener("focusin", e => {
+    if (e.target.closest(".explain,.scene-window")) manual();
+  });
+  function expand(on) {
+    studio.classList.toggle("enlarged", on);
+    zoom.setAttribute("aria-expanded", String(on));
+    zoom.title = on ? "Уменьшить" : "Увеличить";
+    zoom.setAttribute("aria-label", zoom.title + " демонстрацию");
+  }
+  zoom.addEventListener("click", () => {
+    manual();
+    expand(!studio.classList.contains("enlarged"));
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") expand(false);
+  });
+  function observe() {
+    if (!canShow(studio) || !tour.checked || reduced.matches) stopSweep();
+    syncVideo();
+    schedule();
+  }
+  tour.checked = !reduced.matches;
+  tour.addEventListener("change", () => {
+    if (tour.checked && reduced.matches) {
+      tour.checked = false;
+      $("#route-state").textContent = "В системе включено уменьшение движения";
+    }
+    observe();
+  });
+  document.addEventListener("visibilitychange", observe);
+  if (reduced.addEventListener) reduced.addEventListener("change", e => {
+    if (e.matches) tour.checked = false;
+    observe();
+  });
+  if ("IntersectionObserver" in window) {
+    const observer = new IntersectionObserver(entries => {
+      for (const e of entries) {
+        const active = e.isIntersecting && (e.target === stage || e.intersectionRatio >= .24);
+        if (active) visible.add(e.target);
+        else visible.delete(e.target);
+      }
+      observe();
+    }, {threshold: [0, .24]});
+    observer.observe(stage);
+    observer.observe(studio);
+  } else {
+    visible.add(stage);
+    visible.add(studio);
+  }
   const copy = $("#copy");
   let reset;
   copy.addEventListener("click", async () => {
@@ -177,5 +313,6 @@
     }, 2100);
   });
   document.documentElement.classList.add("js");
-  showDevice(false);
+  changeDevice("max");
+  observe();
 })();

@@ -55,8 +55,16 @@ pub const CARD_POSITION: u32 = 40;
 pub const CARD_THEME: u32 = 50;
 pub const FIRST: u32 = 100;
 pub const COLOR: u32 = 5;
-pub const ACTIONS: u32 = COLOR + StationColor::ALL.len() as u32;
-type MenuImages = Vec<((Kind, bool, Option<StationColor>), Glyph)>;
+pub const ACTIONS: u32 = COLOR + crate::model_file::FINISHES as u32;
+type MenuImages = Vec<(
+    (
+        Kind,
+        bool,
+        Option<StationColor>,
+        Option<crate::model_file::Look<'static>>,
+    ),
+    Glyph,
+)>;
 // Each context menu has its own owner. Only the source lists belong to
 // root. All menus must be destroyed before their shared bitmaps.
 struct MenuTree {
@@ -749,11 +757,23 @@ impl Ui {
         let mut devices = Vec::with_capacity(ds.len());
         let mut icon = |menu: &Menu, cmd: u32, d: &Device, color: Option<StationColor>| {
             let vault = d.name.eq_ignore_ascii_case("Vault White");
-            let key = (d.kind, vault, color);
+            let look = s.look(d);
+            let key = (d.kind, vault, color, look);
             let bitmap = if let Some((_, g)) = glyphs.iter().find(|(k, _)| *k == key) {
                 g.0
             } else {
-                let Some(g) = Canvas::glyph(d.kind, dpi, vault, color) else {
+                let image = if let Some(look) = look {
+                    Canvas::make_glyph(
+                        d.kind,
+                        dpi,
+                        crate::models::Appearance::Custom(look),
+                        22,
+                        true,
+                    )
+                } else {
+                    Canvas::glyph(d.kind, dpi, vault, color)
+                };
+                let Some(g) = image else {
                     return;
                 };
                 let handle = g.0;
@@ -854,7 +874,17 @@ impl Ui {
                 opts.add(key + 4, "Показать карточку", false, true);
                 opts.add(key + 1, &item(&d.id, "Назначить клавиши…"), false, true);
                 opts.add(key + 3, "Выбирать при подключении", r.auto, true);
-                if let Some(chosen) = finish {
+                if let Some(look) = s.look(d).filter(|look| look.model.finishes.len() > 1) {
+                    opts.line();
+                    for (i, palette) in look.model.finishes.iter().enumerate() {
+                        opts.add(
+                            key + COLOR + i as u32,
+                            &palette.label,
+                            i == look.index as usize,
+                            true,
+                        )
+                    }
+                } else if let Some(chosen) = finish {
                     opts.line();
                     for (i, color) in StationColor::ALL.into_iter().enumerate() {
                         let action = key + COLOR + i as u32;
@@ -1025,6 +1055,25 @@ impl Ui {
                 assert_eq!(GetMenuItemID(pal, 0), key + 4);
                 assert_eq!(GetMenuItemID(pal, 1), key + 1);
                 assert_eq!(GetMenuItemID(pal, 2), key + 3);
+                if let Some(look) = s.look(d).filter(|v| v.model.finishes.len() > 1) {
+                    assert_eq!(
+                        GetMenuItemCount(pal) as usize,
+                        4 + look.model.finishes.len()
+                    );
+                    let mut ids = vec![];
+                    for (i, p) in look.model.finishes.iter().enumerate() {
+                        let cmd = key + COLOR + i as u32;
+                        assert_eq!(GetMenuItemID(pal, 4 + i as i32), cmd);
+                        assert_eq!(title(pal, 4 + i as i32), p.label);
+                        assert_eq!(
+                            (GetMenuState(pal, cmd, MF_BYCOMMAND) & MF_CHECKED) != 0,
+                            i == look.index as usize
+                        );
+                        ids.push(cmd)
+                    }
+                    result.push((d.name.clone(), ids));
+                    continue;
+                }
                 let Some(chosen) = s.station_color(d) else {
                     assert_eq!(GetMenuItemCount(pal), 3);
                     continue;

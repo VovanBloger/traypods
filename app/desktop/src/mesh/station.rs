@@ -28,6 +28,9 @@ fn wave(turns: f32) -> f32 {
 fn tent(x: f32) -> f32 {
     let p = x + 512.;
     // Local cloth coordinates stay within the cylinder/box surface.
+    #[cfg(target_arch = "wasm32")]
+    let whole = p as i32;
+    #[cfg(target_arch = "x86_64")]
     let whole = unsafe {
         use core::arch::x86_64::*;
         _mm_cvttss_si32(_mm_set_ss(p))

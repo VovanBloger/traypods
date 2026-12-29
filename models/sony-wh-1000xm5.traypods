@@ -1,0 +1,10 @@
+traypods 1
+name Sony WH-1000XM5
+match WH-1000XM5
+color 313134 3B3C3F 202124 B79065 Чёрный
+color D7D4CB D0CCC3 C7C4B9 AC8B6C Платиновое серебро
+color 283549 29374E 1D2635 BD986F Тёмно-синий
+color DDBDBB D9B9B5 CCA6A6 B18978 Дымчато-розовый
+phones 70 86 22 17
+oval 3 -73 -38 6 3 9 2
+oval 3 73 -38 6 3 9 2

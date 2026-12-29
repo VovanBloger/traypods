@@ -4,6 +4,7 @@
 use crate::devices::Kind;
 use crate::models::{Appearance, BeatsStyle, StationColor};
 mod beats;
+pub(crate) mod community;
 mod earbuds;
 mod headset;
 mod max;
@@ -14,6 +15,9 @@ use core::{
     ops::{Add, Mul, Sub},
 };
 fn root(x: f32) -> f32 {
+    #[cfg(target_arch = "wasm32")]
+    return x.max(0.).sqrt();
+    #[cfg(target_arch = "x86_64")]
     unsafe {
         use core::arch::x86_64::*;
         _mm_cvtss_f32(_mm_sqrt_ss(_mm_set_ss(x.max(0.))))
@@ -99,6 +103,7 @@ impl V {
 }
 #[derive(Clone, Copy)]
 enum Finish {
+    Tint(u32),
     Cloth,
     Microfiber,
     Earpad,
@@ -179,6 +184,15 @@ impl Finish {
         let gray = |a: f32| V(a, a, a);
         let bar = |x: f32| sq(unit(1. - x.abs()));
         match self {
+            Self::Tint(rgb) => {
+                let channel = |shift: u32| ((rgb >> shift) & 255) as f32;
+                let base = V(channel(16), channel(8), channel(0));
+                // Broad softbox, a narrow edge light and a polished highlight.
+                base * (0.46 + 0.33 * key + 0.17 * aside + 0.14 * n.2 - 0.07 * rim)
+                    + gray(
+                        20. * window + 36. * left + 28. * strip + 34. * sun + 13. * rim + 6. * n.1,
+                    )
+            }
             Self::Cloth => {
                 let key = unit(n.dot(V(-0.45, 0.37, 0.82)));
                 let sky = unit(n.dot(V(0.78, 0.17, 0.60)));
@@ -465,7 +479,11 @@ impl Scene {
         let t = 1. / det;
         let dx = left as f32 + 0.5 - a.p.0;
         let (du, dv) = (v.1 * t, -u.1 * t);
+        #[cfg(target_arch = "x86_64")]
         use core::arch::x86_64::*;
+        #[cfg(target_arch = "wasm32")]
+        let pack = |c: V| c;
+        #[cfg(target_arch = "x86_64")]
         // BGR and the unused layer byte. SSE2 is guaranteed on Windows x64.
         let pack = |c: V| unsafe { _mm_set_ps(0., c.0, c.1, c.2) };
 
@@ -518,6 +536,9 @@ impl Scene {
                             }
                             _ => 0.,
                         };
+                        #[cfg(target_arch = "wasm32")]
+                        let rgb = (c0 + c1 * s + c2 * q + V(noise, noise, noise)).rgb();
+                        #[cfg(target_arch = "x86_64")]
                         let rgb = unsafe {
                             // Same operation order and truncation as V::rgb().
                             let p = _mm_add_ps(c0, _mm_mul_ps(c1, _mm_set1_ps(s)));
@@ -710,7 +731,9 @@ impl Scene {
         }
     }
     fn product(&mut self, kind: Kind, appearance: Appearance, t: f32) {
-        if kind == Kind::Speaker {
+        if let Appearance::Custom(look) = appearance {
+            self.community(look)
+        } else if kind == Kind::Speaker {
             self.monitor()
         } else if matches!(kind, Kind::Mini | Kind::Tower) {
             self.station(kind, appearance, t)
@@ -735,6 +758,11 @@ pub fn glyph(out: &mut [u32], size: usize, kind: Kind, appearance: Appearance) {
         Kind::Buds => (0.07, 0.05, 1.02),
         Kind::Max => (-0.74, 0.055, 1.04),
         Kind::Speaker => (-0.32, 0.105, 1.075),
+    };
+    let (turn, tilt, scale) = if let Appearance::Custom(look) = appearance {
+        community::camera(look, 5.4, true)
+    } else {
+        (turn, tilt, scale)
     };
     let mut scene = Scene::new(size * ss, turn, tilt, scale);
     scene.product(kind, appearance, 5.4);
@@ -798,7 +826,9 @@ pub fn render_in(
     }
     let buds = kind == Kind::Buds;
     let ss = if size <= 432 { 2 } else { 1 };
-    let (turn, tilt, scale) = if kind == Kind::Speaker {
+    let (turn, tilt, scale) = if let Appearance::Custom(look) = appearance {
+        community::camera(look, t, false)
+    } else if kind == Kind::Speaker {
         (
             0.48 - 1.03 * smooth(t / 3.1) + 0.29 * smooth((t - 3.1) / 2.3),
             0.115,
@@ -836,7 +866,7 @@ pub fn render_in(
         size * ss,
         turn,
         tilt,
-        if kind == Kind::Max {
+        if kind == Kind::Max || matches!(appearance, Appearance::Custom(_)) {
             scale
         } else {
             scale * (0.86 + 0.14 * smooth((t + 0.01) / 0.51))

@@ -1,0 +1,11 @@
+traypods 1
+name North Pulse
+color 0F5968 1A3039 242D34 E97943 Бирюза
+color E0D4C2 FAEDDE 202D3C 284262 Песок
+cylinder 1 0 0 0 102 140 102
+cylinder 2 0 67 0 101 13 101
+cylinder 4 0 59 0 102 3 102
+cylinder 2 0 -68 0 102 13 102
+box 4 0 0 51 19 23 3 4
+rod 2 -5 0 53 5 0 53 1
+rod 2 0 -5 53 0 5 53 1

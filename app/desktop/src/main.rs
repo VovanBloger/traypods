@@ -10,11 +10,14 @@ mod art;
 mod audio;
 mod battery;
 mod card;
+mod catalog;
 #[path = "../../src/com.rs"]
 mod com;
 mod devices;
 mod events;
+mod kind;
 mod mesh;
+mod model_file;
 mod models;
 mod noise;
 #[allow(dead_code)]

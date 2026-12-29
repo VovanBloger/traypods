@@ -3,7 +3,7 @@
 use crate::{
     audio::{self, Endpoint, System},
     com::{invoke, Object, Raw},
-    models::{beats, AirPods, BeatsStyle, StationColor},
+    models::{beats, AirPods, BeatsStyle},
     os::{text, wide},
 };
 use alloc::{
@@ -20,27 +20,7 @@ use windows_sys::{
     },
 };
 
-#[derive(Clone, Copy, PartialEq, Debug, Eq)]
-pub enum Kind {
-    Max,
-    Buds,
-    Phones,
-    Mini,
-    Tower,
-    Speaker,
-}
-impl Kind {
-    pub fn station_default(self) -> Option<StationColor> {
-        match self {
-            Self::Mini => Some(StationColor::White),
-            Self::Tower => Some(StationColor::Navy),
-            _ => None,
-        }
-    }
-    pub fn headphone(self) -> bool {
-        matches!(self, Self::Phones | Self::Max | Self::Buds)
-    }
-}
+pub use crate::kind::Kind;
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Device {
     pub id: String,

@@ -1,5 +1,4 @@
-//! Small Win32 building blocks. File access is limited to the application,
-//! the speaker identity note and explicitly located local helper executables.
+//! Small Win32 helpers shared by the application and its local configuration.
 use alloc::{boxed::Box, string::String, sync::Arc, vec::Vec};
 use core::{
     mem::size_of,

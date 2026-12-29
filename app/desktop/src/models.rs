@@ -90,6 +90,7 @@ pub enum Appearance {
     OpenFit,
     Station(StationColor),
     Beats(BeatsStyle),
+    Custom(crate::model_file::Look<'static>),
 }
 impl AirPods {
     pub fn appearance(self, color: Option<u8>) -> Appearance {

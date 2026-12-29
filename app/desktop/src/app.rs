@@ -85,6 +85,9 @@ impl App {
         } else {
             Settings::load()
         };
+        if !demo {
+            settings.catalog = crate::catalog::startup()
+        }
         ui.primary = settings.primary;
         ui.style = settings.style;
         // At sign-in the audio service can still be starting. Keep the tray alive.
@@ -246,6 +249,9 @@ impl App {
         self.list.iter().find(|d| d.id == id)
     }
     fn appearance(&self, d: &Device) -> crate::models::Appearance {
+        if let Some(look) = self.settings.look(d) {
+            return Appearance::Custom(look);
+        }
         if let Some(color) = self.settings.station_color(d) {
             return Appearance::Station(color);
         }
@@ -856,16 +862,28 @@ impl App {
         self.edit = None;
         self.ui.hide()
     }
-    fn set_station_color(&mut self, mut next: Settings, id: &str, color: StationColor) {
-        if self
-            .device(id)
-            .and_then(|d| next.station_color(d))
-            .is_none()
-        {
-            return;
-        }
-        let Some(rule) = next.edit(id) else { return };
-        rule.color = Some(color);
+    fn set_color(&mut self, mut next: Settings, id: &str, index: usize) {
+        let Some(d) = self.device(id) else { return };
+        let label = if let Some(look) = next.look(d) {
+            let Some(palette) = look.model.finishes.get(index) else {
+                return;
+            };
+            let Some(rule) = next.edit(id) else { return };
+            rule.finish = index as u8;
+            rule.color = None;
+            palette.label.as_str()
+        } else {
+            if next.station_color(d).is_none() {
+                return;
+            }
+            let Some(&color) = StationColor::ALL.get(index) else {
+                return;
+            };
+            let Some(rule) = next.edit(id) else { return };
+            rule.color = Some(color);
+            rule.finish = 0;
+            color.label()
+        };
         // Keep the active hotkeys and routing intact. Commit this one change
         // only once the replacement file has been written successfully.
         if !next.save() {
@@ -873,7 +891,7 @@ impl App {
             return;
         }
         self.settings = next;
-        self.device_card(id, Some(&format!("Цвет · {}", color.label())));
+        self.device_card(id, Some(&format!("Цвет · {label}")));
     }
     fn card_example(&mut self, next: Settings) {
         // Preview is deliberately inert, including when an audio connection
@@ -1072,11 +1090,7 @@ impl App {
                                 self.save(prefs, None);
                             }
                         }
-                        opt => self.set_station_color(
-                            prefs,
-                            &id,
-                            StationColor::ALL[(opt - ui::COLOR) as usize],
-                        ),
+                        opt => self.set_color(prefs, &id, (opt - ui::COLOR) as usize),
                     }
                 }
             }

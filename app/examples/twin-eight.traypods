@@ -1,0 +1,13 @@
+traypods 1
+name North Twin 8
+color 8D5234 222732 252932 BF8D63 Орех
+color DFE7F6 353843 191C22 C9CEDD Лёд
+box 1 -43 0 0 72 126 58 5
+box 2 -43 0 29 65 124 4 4
+driver 4 -43 34 31 14
+driver 3 -43 -20 31 29
+box 1 43 0 0 72 126 58 5
+box 2 43 0 29 65 124 4 4
+driver 4 43 34 31 14
+driver 3 43 -20 31 29
+oval 4 43 -55 32 5 5 5

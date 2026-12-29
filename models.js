@@ -1,0 +1,490 @@
+"use strict";
+// Inputs stay in this tab. Only the explicit GitHub button opens an outside URL.
+(() => {
+  const $ = selector => document.querySelector(selector);
+  const all = selector => [...document.querySelectorAll(selector)];
+  const section = $("#models");
+  const studio = $(".sample-view");
+  const preview = $("#sample-canvas");
+  const context = preview.getContext("2d", {alpha:false});
+  const code = $("#model-code"), status = $("#code-status");
+  const product = $("#product"), shade = $("#shade"), local = $("#local-key");
+  const stepSave = $(".stages [data-page=save]");
+  const example = $("#examples");
+  const turn = $("#turn");
+  const colors = $("#paints");
+  const consent = $("#permit");
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const encoder = new TextEncoder();
+  const message = (node, text, state = "") => {
+    node.textContent = text;
+    node.dataset.state = state;
+  };
+  const promptText = fetch("./PROMPT.md?v=018").then(r => {
+    if (!r.ok) throw Error();
+    return r.text();
+  }).catch(() => "");
+  const catalog = new Set([...example.options].map(o => o.value));
+  const repo = "https://github.com/VovanBloger/traypods";
+  const errors = [
+    "",
+    "Файл должен занимать не больше 4096 байт.",
+    "Первая строка должна быть traypods 1. Скопируйте только блок модели.",
+    "Неизвестная команда. Допускаются только имя, привязка, цвета и детали из инструкции.",
+    "В файле должно быть одно название name.",
+    "Нужно точное имя модели, от 3 до 80 знаков. Общее имя выхода можно добавить на шаге 3.",
+    "В color нужны четыре цвета по 6 знаков HEX и подпись до 28 знаков.",
+    "Повторяется имя устройства, название цвета или набор оттенков.",
+    "Проверьте число полей, пробелы, номер материала 1–4 и целые числа.",
+    "Проверьте размеры и координаты по инструкции. У стержня должны отличаться концы.",
+    "Допускается до 24 деталей, 12 цветов и 6 дополнительных имён.",
+    "Для пары наушников нужна только одна строка phones или buds.",
+    "Добавьте name, хотя бы один color и хотя бы одну деталь.",
+    "Проверьте кодировку UTF-8. Вместо табуляции используйте пробелы.",
+    "В модели может быть только одна локальная привязка."
+  ];
+  const localHelp = $("#local-note").textContent;
+  const fixLabel = $("#copy-fix").textContent;
+  let engine, pending, prompt = "", form = "ask", valid = false;
+  let active = null, selected = 0, publicText = "", downloadText = "", fileName = "";
+  let visible = false, sceneToken = 0, frameId = 0, pointer = null, still = false;
+  const sampleCache = new Map();
+  function refreshPrompt() {
+    const name = product.value.trim();
+    const pref = shade.value.trim();
+    $("#prompt").value = prompt
+      .replace("{{MODEL}}", () => name || "{{MODEL}}")
+      .replace("{{COLOR}}", () => pref || "все подтверждённые расцветки");
+  }
+  promptText.then(text => {
+    prompt = text;
+    refreshPrompt();
+    if (!text) $("#prompt").value = "Откройте запрос по ссылке ниже.";
+  });
+  [product, shade].forEach(el => el.addEventListener("input", () => {
+    el.setCustomValidity("");
+    refreshPrompt();
+    $("#pasted").hidden = true;
+  }));
+  function showForm(step) {
+    if (step === "save" && !valid) return;
+    form = step;
+    for (const button of all("[data-page]")) button.setAttribute("aria-pressed", String(button.dataset.page === step));
+    for (const panel of all("[data-form]")) panel.hidden = panel.dataset.form !== step;
+    $("#maker-error").textContent = "";
+    if (step === "save") prepareDownload();
+    if (step === "check") initialize();
+  }
+  all("[data-page]").forEach(b => b.addEventListener("click", () => showForm(b.dataset.page)));
+  async function copy(text, target) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      if (target) {
+        const wrap = target.closest("details");
+        if (wrap) wrap.open = true;
+        target.focus();
+        target.select();
+      }
+      return false;
+    }
+  }
+  $("#make-prompt").addEventListener("submit", async e => {
+    e.preventDefault();
+    if (!product.value.trim()) {
+      product.setCustomValidity("Укажите марку и модель.");
+      product.reportValidity();
+      return;
+    }
+    if (!prompt) prompt = await promptText;
+    if (!prompt) {
+      $(".prompt-view").open = true;
+      $("#maker-error").textContent = "Не удалось загрузить текст. Откройте шаблон на GitHub.";
+      return;
+    }
+    refreshPrompt();
+    if (await copy($("#prompt").value, $("#prompt"))) {
+      showForm("check");
+      $("#pasted").hidden = false;
+    } else {
+      $("#maker-error").textContent = "Браузер не дал доступ к буферу обмена. Текст выделен, скопируйте его вручную.";
+    }
+  });
+
+  function tidy(raw) {
+    const cleaned = raw.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trim();
+    // Accept one fenced response, never run any code. The parser checks every line.
+    const fence = cleaned.match(/^`{3}(?:text|plain(?:text)?|traypods)?[ \t]*\n([\s\S]*?)\n`{3}$/i);
+    return (fence ? fence[1] : cleaned).trim();
+  }
+  function parse(text) {
+    const data = encoder.encode(text);
+    if (data.length > 4096) return errors[1];
+    const address = engine.input();
+    new Uint8Array(engine.memory.buffer, address, data.length).set(data);
+    const issue = engine.parse(data.length);
+    if (!issue) return "";
+    const line = issue >>> 8;
+    return (line ? "Строка " + line + ". " : "") + (errors[issue & 255] || "Проверьте формат.");
+  }
+  function describe(text, sample) {
+    const lines = text.split("\n").map(s => s.trim()).filter(Boolean);
+    const paints = lines.filter(s => s.startsWith("color ")).map(s => {
+      const [, hex, , , , ...rest] = s.split(/ +/);
+      return {hex: "#" + hex.replace(/^#/, ""), label: rest.join(" "), line:s};
+    });
+    return {
+      name: lines.find(s => s.startsWith("name ")).slice(5).trim(),
+      alias: (lines.find(s => s.startsWith("local ")) || "").slice(6).trim(),
+      common: lines.filter(s => !s.startsWith("local ")).join("\n"),
+      parts: lines.filter(s => !/^(color|local) /.test(s)),
+      paints, sample, text
+    };
+  }
+  function draw(ms) {
+    if (!engine || !active) return;
+    const address = engine.frame(selected, ms, studio.dataset.paper === "dark" ? 0x202126 : 0xfbfbfd);
+    if (!address) return;
+    const rgba = new Uint8ClampedArray(engine.memory.buffer, address, 216*216*4);
+    context.putImageData(new ImageData(rgba, 216, 216), 0, 0);
+    turn.value = String(ms);
+    turn.setAttribute("aria-valuetext", Math.round(ms / 54) + "% поворота");
+  }
+  function animate(restart = false) {
+    cancelAnimationFrame(frameId);
+    if (!visible || document.hidden || !active) return;
+    if (motion.matches || (still && !restart)) {
+      draw(restart ? 3200 : Number(turn.value));
+      return;
+    }
+    const start = performance.now();
+    let last = 0;
+    const tick = now => {
+      const time = Math.min(5400, Math.max(0, Math.round(now - start)));
+      if (now - last >= 31 || time >= 5400) {
+        draw(time);
+        last = now;
+      }
+      if (time < 5400) frameId = requestAnimationFrame(tick);
+      else still = true;
+    };
+    frameId = requestAnimationFrame(tick);
+  }
+  function color(index, restart) {
+    selected = index;
+    [...colors.children].forEach((b,i) => b.setAttribute("aria-pressed", String(i === index)));
+    $("#paint-caption").textContent = active.paints[index].label;
+    draw(restart ? 480 : Number(turn.value));
+    if (form === "save") prepareDownload();
+  }
+  function present(model) {
+    active = model;
+    colors.replaceChildren();
+    preview.setAttribute("aria-label", "Поворот модели " + model.name);
+    $("#sample-title").textContent = model.name;
+    $("#sample-title").title = model.name;
+    $("#sample-tag").textContent = model.sample ? "Пример" : "Ваша модель";
+    $("#sample-picker").hidden = !model.sample;
+    $("#sample-info").textContent = model.paints.length === 1 ? "Файл содержит одну расцветку." : "Выберите цвет, который будет показан первым.";
+    $("#local-note").textContent=localHelp;
+    $("#sample-info").hidden = model.sample;
+    model.paints.forEach((paint,i) => {
+      const b = document.createElement("button"), dot = document.createElement("span");
+      b.type = "button";
+      b.title = paint.label;
+      b.setAttribute("aria-label", paint.label);
+      dot.style.setProperty("--paint",paint.hex);
+      b.append(dot);
+      b.addEventListener("click", () => color(i,false));
+      colors.append(b);
+    });
+    still = false;
+    color(0,true);
+    animate(true);
+  }
+  function turnTo(t) {
+    still = true;
+    cancelAnimationFrame(frameId);
+    draw(Math.max(0, Math.min(5400, t)));
+  }
+  turn.addEventListener("input", () => turnTo(Number(turn.value)));
+  preview.addEventListener("pointerdown", e => {
+    if (!active) return;
+    pointer = [e.clientX,Number(turn.value)];
+    preview.setPointerCapture(e.pointerId);
+    turnTo(pointer[1]);
+  });
+  preview.addEventListener("pointermove", e => {
+    if (pointer && preview.hasPointerCapture(e.pointerId)) {
+      turnTo(pointer[1] - (e.clientX-pointer[0]) * 3600 / preview.clientWidth);
+    }
+  });
+  preview.addEventListener("lostpointercapture", () => {pointer=null});
+  $("#turn-reset").addEventListener("click", () => {still=false;animate(true)});
+  for (const btn of all("button[data-paper]")) btn.addEventListener("click", () => {
+    studio.dataset.paper = btn.dataset.paper;
+    all("button[data-paper]").forEach(b => b.setAttribute("aria-pressed",String(b===btn)));
+    draw(Number(turn.value));
+  });
+  let indexLoaded = false;
+  let fromCatalog = "";
+  async function showCatalog() {
+    if (indexLoaded) return;
+    indexLoaded = true;
+    try {
+      const r = await fetch("./models/index.json");
+      if (!r.ok) return;
+      const index = await r.json();
+      const known = $("#known");
+      for (const item of index) {
+        if (!/^[a-z0-9]+(?:-[a-z0-9]+)*\.traypods$/.test(item.file)) continue;
+        const button = document.createElement("button");
+        button.textContent = item.name;
+        button.type = "button";
+        button.setAttribute("aria-pressed","false");
+        button.addEventListener("click", async () => {
+          if (code.value.trim() && code.value.trim() !== fromCatalog &&
+              !window.confirm("Открыть модель из каталога вместо текущего кода? Если хотите сохранить правки, сначала скачайте файл.")) return;
+          const revision = ++sceneToken;
+          const existing = code.value;
+          try {
+            const response = await fetch("./models/" + item.file);
+            if (!response.ok) throw Error();
+            const raw = await response.text();
+            if (revision !== sceneToken || existing !== code.value) return;
+            clearTimeout(delayed);
+            local.value = hadLocal = "";
+            fromCatalog = tidy(raw);
+            code.value = fromCatalog;
+            $("#pasted").hidden = true;
+            showForm("check");
+            checkCode();
+            if (!valid) return;
+            showForm("save");
+            for (const entry of known.children) entry.setAttribute("aria-pressed", String(entry === button));
+            $("#sample-tag").textContent = "Из каталога";
+            if (item.file === "defender-aurora-s30.traypods") {
+              $("#local-note").textContent = "Для подключения через кабель укажите точное имя выхода из меню TrayPods. Этот рисунок будет обозначать всё, что подключено к разъёму.";
+            }
+          } catch {
+            $("#maker-error").textContent = "Не удалось открыть модель. Файлы доступны в каталоге на GitHub.";
+          }
+        });
+        known.append(button);
+      }
+      $("#catalog").hidden = !known.children.length;
+    } catch { /* The offline prompt and local files still work. */ }
+  }
+  async function openExample(key) {
+    if (!engine || !catalog.has(key)) return;
+    const id = ++sceneToken;
+    if (!sampleCache.has(key)) {
+      sampleCache.set(key, fetch("./app/examples/" + key + ".traypods?v=018").then(r => {
+        if (!r.ok) throw Error();
+        return r.text();
+      }));
+    }
+    try {
+      const text = tidy(await sampleCache.get(key));
+      if (id !== sceneToken || code.value.trim()) return;
+      if (parse(text)) throw Error();
+      present(describe(text,true));
+    } catch {
+      sampleCache.delete(key);
+      if (id===sceneToken) $("#maker-error").textContent = "Не удалось открыть пример. Попробуйте другую модель.";
+    }
+  }
+  function fail(text) {
+    $("#maker-error").textContent = text;
+    $("#sample-tag").textContent = "Предпросмотр недоступен";
+  }
+  async function initialize() {
+    if (engine) return;
+    if (!pending) {
+      pending = fetch("./model.wasm?v=018").then(r => {
+        if (!r.ok) throw Error();
+        return r.arrayBuffer();
+      }).then(bytes => WebAssembly.instantiate(bytes,{})).then(result => {
+        engine = result.instance.exports;
+        showCatalog();
+        if (code.value.trim()) checkCode();
+        else openExample(example.value);
+      }).catch(() => {
+        pending = null;
+        fail("Для проверки модели нужен браузер с поддержкой WebAssembly. Проверьте загрузку страницы или откройте инструкцию на GitHub.");
+      });
+    }
+    return pending;
+  }
+  example.addEventListener("change", () => openExample(example.value));
+  $("#see-code").addEventListener("click", () => {
+    if (!active?.sample || code.value.trim()) return;
+    const text = active.text;
+    showForm("check");
+    code.value = text;
+    $("#pasted").hidden = true;
+    checkCode();
+    code.focus({preventScroll:true});
+  });
+  const instructions = "Вставьте блок от строки «traypods 1» до последней детали. Проверка проходит на этом устройстве.";
+  function lock() {
+    valid = false;
+    publicText = downloadText = "";
+    stepSave.disabled = $("#get-model").disabled = $("#to-save").disabled = true;
+    $("#share").open = false;
+    consent.checked = false;
+    $("#submit-model").disabled = true;
+    $("#public-code").value = "";
+    $("#share-note").textContent = "";
+    $("#copy-fix").hidden = true;
+    $("#copy-fix").textContent = fixLabel;
+    for(const b of $("#known").children) b.setAttribute("aria-pressed","false");
+  }
+  let hadLocal = "";
+  function checkCode() {
+    lock();
+    ++sceneToken;
+    $("#maker-error").textContent = "";
+    if (!engine) {initialize();return;}
+    const text = tidy(code.value);
+    if (!text) {
+      message(status,instructions);
+      local.value = hadLocal = "";
+      openExample(example.value);
+      return;
+    }
+    const error = parse(text);
+    if (error) {
+      message(status,error,"invalid");
+      $("#copy-fix").hidden = false;
+      if (active) {
+        parse(active.text);
+        $("#sample-tag").textContent = active.sample ? "Пример" : "Предыдущая версия";
+      }
+      return;
+    }
+    const model = describe(text,false);
+    if (model.alias !== hadLocal || active?.name !== model.name) local.value = model.alias;
+    hadLocal = model.alias;
+    present(model);
+    valid = true;
+    stepSave.disabled = $("#to-save").disabled = false;
+    message(status,"Модель готова. Выберите цвет на карточке и перейдите к установке.","ok");
+  }
+  let delayed;
+  code.addEventListener("input", () => {
+    lock();
+    $("#pasted").hidden = true;
+    clearTimeout(delayed);
+    delayed = setTimeout(checkCode,155);
+  });
+  $("#copy-fix").addEventListener("click",async()=>{
+    const text = "Исправь только исходный файл модели TrayPods. Проверка вернула ошибку. " +
+      status.textContent + " Верни один полный блок text по прежней спецификации traypods 1. Без дополнительных команд и файлов.";
+    if (await copy(text)) $("#maker-error").textContent = "";
+    else $("#maker-error").textContent = "Скопируйте текст ошибки и отправьте его нейросети.";
+    if (!$("#maker-error").textContent) $("#copy-fix").textContent = "Просьба скопирована";
+  });
+  $("#from-file").addEventListener("click",()=>$("#import").click());
+  $("#import").addEventListener("change",async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    e.target.value = "";
+    clearTimeout(delayed);
+    lock();
+    try {
+      if (file.size>4096) throw Error(errors[1]);
+      code.value = new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
+      $("#pasted").hidden = true;
+      checkCode();
+    } catch (err) {
+      message(status,file.size>4096 ? errors[1] : errors[13],"invalid");
+    }
+  });
+  $("#to-save").addEventListener("click", () => showForm("save"));
+  function prepareDownload() {
+    if (!valid || !active || active.sample) return;
+    const lines = active.parts.slice();
+    const after = lines.findIndex(s => !/^(traypods|name|match) /.test(s));
+    const ordered=[active.paints[selected], ...active.paints.filter((_,i)=>i!==selected)];
+    lines.splice(after<0 ? lines.length : after,0,...ordered.map(c=>c.line));
+    // Only parsed common lines can be shared. No local binding, paths or form data.
+    const publicLines = active.common.split("\n");
+    const personal = local.value.trim();
+    const publicDoc = publicLines.join("\n");
+    const personalDoc = lines.join("\n") + (personal ? "\nlocal "+personal : "");
+    const error = parse(personalDoc);
+    parse(active.text); // restore the original palette order in the interactive preview
+    $("#get-model").disabled = !!error;
+    if (publicText !== publicDoc) {
+      consent.checked = false;
+      $("#submit-model").disabled = true;
+    }
+    publicText = publicDoc;
+    $("#public-code").value = publicDoc;
+    if (error) {
+      downloadText = "";
+      message($("#size-info"),error.includes("4096") ? errors[1] : "Проверьте имя выхода. Используйте 3–80 знаков без служебных символов или оставьте поле пустым.","invalid");
+      return;
+    }
+    downloadText = personalDoc;
+    const size = encoder.encode(downloadText).length;
+    const slug=active.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,"-").replace(/^-|-$/g,"").slice(0,70);
+    fileName="traypods-"+(slug || "device")+".traypods";
+    message($("#size-info"),fileName + " · " + size + " Б · " + active.paints[selected].label);
+  }
+  local.addEventListener("input", prepareDownload);
+  $("#get-model").addEventListener("click", () => {
+    prepareDownload();
+    if (!downloadText || !valid) return;
+    const url=URL.createObjectURL(new Blob([downloadText],{type:"application/octet-stream"}));
+    const a=document.createElement("a");
+    a.href=url;
+    a.download=fileName;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+  });
+  consent.addEventListener("change", () => {
+    $("#submit-model").disabled = !(valid && publicText && consent.checked);
+  });
+  $("#copy-public").addEventListener("click", async () => {
+    if (!valid || !publicText) return;
+    $("#share-note").textContent = await copy(publicText,$("#public-code"))
+      ? "Код скопирован." : "Текст выделен. Скопируйте вручную.";
+  });
+  $("#submit-model").addEventListener("click", async () => {
+    if (!consent.checked || !publicText || !valid || !active) return;
+    const target = new URL(repo+"/issues/new");
+    target.searchParams.set("title","Модель · "+active.name);
+    const head = "Предлагаю добавить в каталог модель "+active.name+".\n\n"+
+      "Разрешаю распространение этого описания по лицензии MIT.\n\n";
+    const tail="\n\nПроверка в TrayPods и ссылки на расцветки (дополню перед отправкой)\n";
+    target.searchParams.set("body",head+"```text\n"+publicText+"\n```"+tail);
+    if (target.href.length > 6500) {
+      target.searchParams.set("body",head+"[Вставьте сюда код модели из поля на сайте]"+tail);
+      $("#share-note").textContent = "Модель длинная. Скопируйте код кнопкой ниже и вставьте в заявку вручную.";
+    } else {
+      $("#share-note").textContent = "Откроется черновик. На GitHub проверьте текст и нажмите Create. Если код не перенёсся, скопируйте его отсюда.";
+    }
+    window.open(target.href,"_blank","noopener,noreferrer");
+  });
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(entries=>{
+      for (const entry of entries) {
+        if (entry.target===section && entry.isIntersecting) initialize();
+      }
+    },{rootMargin:"500px"}).observe(section);
+    new IntersectionObserver(([entry])=>{
+      visible=entry.isIntersecting;
+      animate();
+    }).observe(preview);
+  } else {
+    visible = true;
+    initialize();
+  }
+  document.addEventListener("visibilitychange",()=>animate());
+  if (motion.addEventListener) motion.addEventListener("change",()=>animate());
+})();

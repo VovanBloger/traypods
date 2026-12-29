@@ -1,18 +1,26 @@
 [![TrayPods — переключайте наушники и колонки из трея Windows или с клавиатуры](media/cover.png)](https://vovanbloger.github.io/traypods/)
 
 <p align="center">
-  <strong><a href="https://github.com/VovanBloger/traypods/releases/download/v0.1.7/TrayPods.exe">Скачать TrayPods.exe</a></strong>
+  <strong><a href="https://github.com/VovanBloger/traypods/releases/download/v0.1.8/TrayPods.exe">Скачать TrayPods.exe</a></strong>
   &nbsp; · &nbsp; <a href="https://vovanbloger.github.io/traypods/">Попробовать в браузере</a>
-  &nbsp; · &nbsp; <a href="https://github.com/VovanBloger/traypods/releases/tag/v0.1.7">Выпуск 0.1.7</a>
+  &nbsp; · &nbsp; <a href="https://github.com/VovanBloger/traypods/releases/tag/v0.1.8">Выпуск 0.1.8</a>
 </p>
+
+**Бесплатно · [открытый исходный код](app/) · [MIT](LICENSE) · 268 КиБ · Windows x64**
 
 TrayPods живёт в трее Windows. Выберите наушники или колонки одним кликом, назначьте сочетания клавиш и посмотрите заряд поддерживаемых устройств прямо на карточке подключения.
 
 [![Демонстрация карточек AirPods Pro, Станции Мини 2 и Vault White в двух темах](media/devices.gif)](https://vovanbloger.github.io/traypods/#devices)
 
+## Не нашли свою модель?
+
+[Откройте мастер](https://vovanbloger.github.io/traypods/#models). Выберите готовую модель или напишите название устройства. Скопируйте запрос в свою нейросеть, вставьте её ответ в мастер и проверьте поворот и цвета. Скачайте файл `.traypods`, положите его рядом с `TrayPods.exe` и перезапустите программу. Собирать приложение заново не нужно.
+
+[Пошаговая инструкция](MODELS.md) · [Готовый запрос](PROMPT.md) · [Каталог моделей](models/) · [Предложить свою модель](CONTRIBUTING.md)
+
 ## Первый запуск
 
-1. Сохраните [TrayPods.exe](https://github.com/VovanBloger/traypods/releases/download/v0.1.7/TrayPods.exe) в папку, в которую можно записывать файлы. Установка не требуется.
+1. Сохраните [TrayPods.exe](https://github.com/VovanBloger/traypods/releases/download/v0.1.8/TrayPods.exe) в папку, в которую можно записывать файлы. Установка не требуется.
 2. Подключите наушники или колонку к Windows. Запустите EXE и найдите фиолетовую звуковую волну возле часов. Значок может находиться под стрелкой вверх.
 3. Откройте меню и выберите устройство. Левый клик переключает звук, правый открывает настройки выбранного выхода.
 
@@ -32,14 +40,20 @@ TrayPods живёт в трее Windows. Выберите наушники ил�
 
 ## Файл и обновление
 
-Версия **0.1.7** для **Windows x64** занимает **263 680 байт**. Цифровой подписи нет, при первом запуске возможно предупреждение о неизвестном издателе. [Контрольная сумма SHA-256](https://github.com/VovanBloger/traypods/releases/download/v0.1.7/SHA256SUMS.txt)
+Версия **0.1.8** для **Windows x64** занимает **274 432 байт**. Цифровой подписи нет, при первом запуске возможно предупреждение о неизвестном издателе. [Контрольная сумма SHA-256](https://github.com/VovanBloger/traypods/releases/download/v0.1.8/SHA256SUMS.txt)
 
 ```text
-f4c2ed4bc1e9d3865bab0605cde0166619ddf89fdf037d4fc1dc698aeb6ba6e2
+7691c375850abae7caa004d4c6289f9f7d140c54b304d2804404620e4781314e
 ```
 
-Настройки хранятся в `TrayPods.ini` в папке с программой. Для обновления выберите **Закрыть приложение** в трее, замените EXE и снова запустите его. Чтобы удалить TrayPods, закройте приложение и удалите оба файла.
+Настройки хранятся в `TrayPods.ini` в папке с программой. Для обновления выберите **Закрыть приложение** в трее, замените EXE и снова запустите его. Для удаления закройте TrayPods и удалите эти два файла. Свои модели `.traypods` можно сохранить отдельно.
 
-Этот репозиторий содержит страницу и примеры работы TrayPods. Для запуска нужен только файл **TrayPods.exe** из раздела [Releases](https://github.com/VovanBloger/traypods/releases). Автоматические архивы GitHub содержат материалы страницы. Исходный код приложения закрыт.
+В тесте на одном компьютере собственная физическая память 0.1.8 в трее составила около 2,22 МиБ, с общими страницами Windows — 16,59 МиБ. Медиана времени подготовки меню за 100 повторов с тестовыми устройствами составила 6,03 мс. Результаты зависят от компьютера. [Условия замера и сборка](app/README.md).
 
-[Компоненты приложения](THIRD-PARTY-NOTICES.txt) · [Лицензия шрифта Onest](fonts/OFL.txt)
+## Разработка
+
+- [Код приложения на Rust и команды сборки](app/).
+- [Формат модели](MODELS.md), [примеры](app/examples/) и [правила предложений](CONTRIBUTING.md).
+- [Исходники 0.1.7](https://github.com/VovanBloger/traypods/tree/488c630c8191295abb40824e286e3383eb1f9290/app). У старого тега `v0.1.7` автоматический архив содержит только исходную версию сайта.
+
+[Лицензия MIT](LICENSE) · [Компоненты приложения](THIRD-PARTY-NOTICES.txt) · [Лицензия шрифта Onest](fonts/OFL.txt)

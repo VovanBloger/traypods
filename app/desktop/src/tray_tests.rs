@@ -833,3 +833,77 @@ fn volume_style_restart() {
     assert!(a.job.is_none() && a.pending.is_none());
     assert_eq!(unsafe { IsWindowVisible(a.ui.screen) }, 0);
 }
+
+#[test]
+fn installed_looks_follow_the_card_and_both_volume_panels() {
+    let mut ds = station_fixture();
+    ds[0].name = "North Studio 4 USB".into();
+    ds[0].kind = Kind::Speaker;
+    ds[0].bluetooth = false;
+    let mut settings = Settings::default();
+    let model =
+        crate::model_file::Model::parse(include_str!("../../examples/studio-4.traypods")).unwrap();
+    settings.catalog = Box::leak(vec![model].into_boxed_slice());
+    let mut app = fixture(settings, ds);
+    let id = app.current.clone();
+    app.settings.edit(&id).unwrap().finish = 1;
+    let look = app.settings.look(&app.list[0]).unwrap();
+    assert_eq!(look.index, 1);
+    let choices = app.ui.verify_color_menu(&app.list, &app.settings);
+    assert_eq!(
+        choices[0].1,
+        vec![
+            ui::FIRST + ui::COLOR,
+            ui::FIRST + ui::COLOR + 1,
+            ui::FIRST + ui::COLOR + 2
+        ]
+    );
+    for island in [false, true] {
+        app.ui.hide();
+        app.settings.island = island;
+        app.show_volume(true);
+        let card = app.ui.popup.content.as_ref().unwrap();
+        assert!(card.panel.volume());
+        assert_eq!(card.appearance, Appearance::Custom(look));
+    }
+    app.ui.hide();
+    app.device_card(&id, None);
+    let visible = app.ui.popup.content.as_ref().unwrap();
+    assert_eq!(visible.appearance, Appearance::Custom(look));
+    assert_eq!(app.current, id);
+    assert!(app.pending.is_none() && app.job.is_none());
+    assert_eq!(app.last_level, Some((42, false)));
+}
+
+#[test]
+#[ignore = "run only in a dedicated model-check directory with example .traypods files"]
+fn model_round_trip() {
+    let file = std::path::PathBuf::from(os::app_path("TrayPods.ini").unwrap());
+    assert_eq!(file.parent().unwrap().file_name().unwrap(), "model-check");
+    let mut ds = station_fixture();
+    ds[0].name = "North Arc One".into();
+    let mut settings = Settings::load();
+    settings.catalog = crate::catalog::startup();
+    assert_eq!(settings.catalog.len(), 5);
+    let mut app = fixture(settings, ds);
+    let rows = app.ui.verify_color_menu(&app.list, &app.settings);
+    let phase = std::env::var("TRAYPODS_ROUND_TRIP").unwrap();
+    let first = app.current.clone();
+    if phase == "choose" {
+        assert!(!file.exists());
+        assert_eq!(app.settings.look(&app.list[0]).unwrap().index, 0);
+        assert!(app.menu_action(rows[0].1[2]));
+        let card = app.ui.popup.content.as_ref().unwrap();
+        assert_eq!(card.appearance, app.appearance(&app.list[0]));
+        assert_eq!(app.current, first);
+        assert!(app.pending.is_none() && app.job.is_none());
+        assert_eq!(app.last_level, Some((42, false)));
+    }
+    assert!(file.is_file());
+    assert_eq!(app.settings.look(&app.list[0]).unwrap().index, 2);
+    assert_eq!(
+        app.settings.look(&app.list[0]).unwrap().model.finishes[2].label,
+        "Морской синий"
+    );
+    assert_eq!(app.current, first);
+}

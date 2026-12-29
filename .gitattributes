@@ -6,3 +6,5 @@
 *.jpg binary
 *.mp4 binary
 *.woff2 binary
+*.wasm binary
+*.traypods text eol=lf

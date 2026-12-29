@@ -206,7 +206,7 @@ impl Canvas {
         let custom = matches!(appearance, Appearance::Station(c) if kind.station_default().is_some_and(|initial| initial != c));
         Self::make_glyph(kind, dpi, appearance, 22, custom)
     }
-    fn make_glyph(
+    pub(crate) fn make_glyph(
         kind: Kind,
         dpi: u32,
         appearance: Appearance,

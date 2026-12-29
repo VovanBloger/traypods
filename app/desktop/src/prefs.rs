@@ -67,6 +67,7 @@ pub struct Rule {
     pub in_cycle: bool,
     pub hot: Option<Chord>,
     pub color: Option<StationColor>,
+    pub finish: u8,
 }
 impl Rule {
     fn command(id: &str, hot: Option<Chord>) -> Self {
@@ -76,12 +77,14 @@ impl Rule {
             in_cycle: false,
             hot,
             color: None,
+            finish: 0,
         }
     }
 }
 #[derive(PartialEq, Eq, Debug, Clone)]
 pub struct Settings {
     pub rules: Vec<Rule>,
+    pub catalog: &'static [crate::model_file::Model],
     pub hud: bool,
     pub island: bool,
     pub primary: bool,
@@ -94,6 +97,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            catalog: &[],
             rules: vec![
                 Rule::command(SWITCH, Chord::new(MOD_CONTROL | MOD_ALT, 32)),
                 Rule::command(OSD, None),
@@ -188,18 +192,22 @@ impl Settings {
                     let hot = Chord::new(mods, vk).filter(|&c| !result.conflict(id, c));
                     // Optional final field. Old files have no finish and older
                     // readers can still use every shortcut in the same file.
-                    let color = f
-                        .next()
-                        .filter(|_| id != SWITCH && id != OSD)
-                        .and_then(|token| {
-                            StationColor::ALL.into_iter().find(|c| c.token() == token)
-                        });
+                    let token = f.next().filter(|_| id != SWITCH && id != OSD);
+                    let color = token.and_then(|token| {
+                        StationColor::ALL.into_iter().find(|c| c.token() == token)
+                    });
+                    let finish = token
+                        .and_then(|s| s.strip_prefix("paint"))
+                        .and_then(|s| s.parse::<u8>().ok())
+                        .filter(|v| (*v as usize) < crate::model_file::FINISHES)
+                        .unwrap_or(0);
                     let rule = Rule {
                         id: id.into(),
                         auto,
                         in_cycle,
                         hot,
                         color,
+                        finish,
                     };
                     if let Some(r) = result.edit(id) {
                         *r = rule
@@ -236,6 +244,8 @@ impl Settings {
             if let Some(c) = r.color {
                 out.push(' ');
                 out.push_str(c.token());
+            } else if r.finish != 0 {
+                out.push_str(&format!(" paint{}", r.finish))
             }
             out.push('\n');
         }
@@ -269,6 +279,7 @@ impl Settings {
                     in_cycle: !dev.auxiliary,
                     hot: None,
                     color: None,
+                    finish: 0,
                 })
             }
         }
