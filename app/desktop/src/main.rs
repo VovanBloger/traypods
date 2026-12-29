@@ -15,7 +15,6 @@ mod battery;
 mod blue;
 mod card;
 mod catalog;
-#[cfg(feature = "mini2")]
 #[path = "../../src/child.rs"]
 mod child;
 #[path = "../../src/com.rs"]
@@ -54,6 +53,7 @@ mod runtime;
 mod station;
 mod theme;
 mod ui;
+mod update;
 #[cfg(not(test))]
 fn run() -> i32 {
     app::execute(&os::arguments())

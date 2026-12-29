@@ -1,6 +1,6 @@
 # Станция Мини 2 в TrayPods
 
-С версии **0.1.9** один [TrayPods.exe](https://github.com/VovanBloger/traypods/releases/download/v0.1.9/TrayPods.exe) подходит для обычных аудиоустройств и для Станции Мини 2 с заранее настроенным локальным управлением. Звук идёт по Bluetooth.
+С версии **0.1.9** один [TrayPods.exe](https://github.com/VovanBloger/traypods/releases/download/v0.1.10/TrayPods.exe) подходит для обычных аудиоустройств и для Станции Мини 2 с заранее настроенным локальным управлением. Звук идёт по Bluetooth.
 
 **Обычные наушники или колонка со штатной прошивкой?** Подключите устройство через Windows и выберите его в трее. Другие файлы и Android Platform Tools для этого не нужны. Оформление можно изменить с помощью [моделей](MODELS.md).
 

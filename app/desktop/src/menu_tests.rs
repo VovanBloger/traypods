@@ -179,6 +179,55 @@ unsafe fn render(ui: &Ui, menu: &Prepared, level: HMENU, hot: &str, name: Option
 }
 
 #[test]
+fn updates_offer_one_action_and_disable_busy_items() {
+    let mut ui = Ui::new().unwrap();
+    ui.offscreen = true;
+    let version = crate::update::Version::parse("0.1.11").unwrap();
+    for theme in [Theme::Dark, Theme::Light] {
+        for state in [View::Checking, View::Available(version), View::Downloading] {
+            ui.release = state;
+            let menu = fixture(&ui, theme, 120);
+            let root = menu.root();
+            let prefs = submenu(&menu, root, "Настройки");
+            let update = submenu(&menu, prefs, "Обновления");
+            let offer: Vec<_> = menu
+                .style
+                .as_ref()
+                .unwrap()
+                .rows
+                .iter()
+                .filter(|row| {
+                    row.menu == root
+                        && unsafe { GetMenuItemID(root, row.index as i32) } == UPDATE_INSTALL
+                })
+                .collect();
+            let active = matches!(state, View::Available(_));
+            assert_eq!(
+                unsafe { GetMenuState(update, UPDATE_CHECK, MF_BYCOMMAND) } & MF_GRAYED == 0,
+                active
+            );
+            if state == View::Checking {
+                assert!(offer.is_empty());
+            } else {
+                assert_eq!(offer.len(), 1);
+                assert_eq!(
+                    unsafe { GetMenuState(root, UPDATE_INSTALL, MF_BYCOMMAND) } & MF_GRAYED == 0,
+                    active
+                );
+                assert_eq!(
+                    title(offer[0]),
+                    if active {
+                        "Обновить до 0.1.11"
+                    } else {
+                        "Загружаю обновление…"
+                    }
+                );
+                assert_ne!(offer[0].symbol, 0);
+            }
+        }
+    }
+}
+#[test]
 fn device_options_are_separate_from_global_settings_and_exit_is_text_only() {
     let mut ui = Ui::new().unwrap();
     ui.offscreen = true;
@@ -195,7 +244,7 @@ fn device_options_are_separate_from_global_settings_and_exit_is_text_only() {
         .filter(|r| r.menu == prefs)
         .map(title)
         .collect();
-    assert_eq!(general.len(), 7);
+    assert_eq!(general.len(), 9);
     assert_eq!(
         &general[..5],
         [
@@ -208,6 +257,18 @@ fn device_options_are_separate_from_global_settings_and_exit_is_text_only() {
     );
     assert!(general[5].starts_with("Поиск AirPods и Beats"));
     assert_eq!(general[6], "Обновить поиск AirPods и Beats");
+    assert_eq!(&general[7..], ["", "Обновления"]);
+    let updates = submenu(&menu, prefs, "Обновления");
+    unsafe {
+        assert_eq!(GetMenuItemID(updates, 0), UPDATE_VERSION);
+        assert_eq!(GetMenuItemID(updates, 1), UPDATE_CHECK);
+        assert_eq!(GetMenuItemID(updates, 2), UPDATE_AUTO);
+        assert_ne!(
+            GetMenuState(updates, UPDATE_AUTO, MF_BYCOMMAND) & MF_CHECKED,
+            0
+        );
+        assert_eq!(GetMenuState(root, UPDATE_INSTALL, MF_BYCOMMAND), u32::MAX);
+    }
     let root_rows: Vec<_> = style.rows.iter().filter(|r| r.menu == root).collect();
     assert!(!root_rows
         .iter()
@@ -361,6 +422,7 @@ fn review_menu() {
         } else {
             Theme::Light
         };
+        ui.release = View::Available(crate::update::Version::parse("0.1.11").unwrap());
         let menu = fixture_at(&ui, theme, 96, true);
         let root = menu.root();
         menu.with_owner(ui.host, || unsafe {
@@ -374,6 +436,12 @@ fn review_menu() {
                 (submenu(&menu, opts, "Переключение выходов"), "", "cycle"),
                 (menu.native.options_for(root, 2).unwrap(), "", "max-colors"),
                 (opts, "", "prefs"),
+                (
+                    submenu(&menu, opts, "Обновления"),
+                    "Проверить сейчас",
+                    "updates",
+                ),
+                (root, "Обновить до", "offer"),
                 (menu.native.options_for(root, 1).unwrap(), "", "mini-prefs"),
                 (
                     menu.native.options_for(root, 3).unwrap(),

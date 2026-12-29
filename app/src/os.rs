@@ -85,16 +85,19 @@ pub fn system_path(suffix: &str) -> Option<String> {
         (n > 0 && n < buf.len()).then(|| format!("{}\\{}", text(&buf), suffix))
     }
 }
-pub fn app_path(suffix: &str) -> Option<String> {
+pub fn executable() -> Option<String> {
     unsafe {
         let mut buf = vec![0u16; 1024];
         let n = GetModuleFileNameW(null_mut(), buf.as_mut_ptr(), buf.len() as u32) as usize;
         if n == 0 || n >= buf.len() {
             return None;
         }
-        let path = text(&buf);
-        Some(format!("{}\\{}", path.rsplit_once('\\')?.0, suffix))
+        String::from_utf16(&buf[..n]).ok()
     }
+}
+pub fn app_path(suffix: &str) -> Option<String> {
+    let path = executable()?;
+    Some(format!("{}\\{}", path.rsplit_once('\\')?.0, suffix))
 }
 pub fn exists(path: &str) -> bool {
     let a = unsafe { GetFileAttributesW(wide(path).as_ptr()) };

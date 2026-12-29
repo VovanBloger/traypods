@@ -9,6 +9,7 @@ use crate::{
     placement::{CardSize, CardStyle, Frame, Position},
     prefs::{Settings, OSD, SWITCH},
     theme::{self, Palette, Theme},
+    update::{View, CURRENT},
 };
 use alloc::{string::String, vec::Vec};
 use core::ptr::{null, null_mut};
@@ -57,6 +58,10 @@ pub const HUD_ISLAND: u32 = 27;
 pub const CARD_SIZE: u32 = 30;
 pub const CARD_POSITION: u32 = 40;
 pub const CARD_THEME: u32 = 50;
+pub const UPDATE_CHECK: u32 = 60;
+pub const UPDATE_AUTO: u32 = 61;
+pub const UPDATE_INSTALL: u32 = 62;
+const UPDATE_VERSION: u32 = 63;
 pub const FIRST: u32 = 100;
 pub const COLOR: u32 = 5;
 pub const ACTIONS: u32 = COLOR + crate::model_file::FINISHES as u32;
@@ -116,7 +121,12 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRE
             // must not be re-entered from the Shell, COM or a modal menu.
             if matches!(
                 lp as u32 & 0xffff,
-                NIN_SELECT | KEY_SELECT | WM_CONTEXTMENU | WM_LBUTTONUP | WM_RBUTTONUP
+                NIN_SELECT
+                    | KEY_SELECT
+                    | WM_CONTEXTMENU
+                    | WM_LBUTTONUP
+                    | WM_RBUTTONUP
+                    | NIN_BALLOONUSERCLICK
             ) {
                 PostMessageW(h, TRAY_OPEN, wp, lp);
             }
@@ -210,6 +220,7 @@ pub struct Ui {
     icon: HICON,
     pub taskbar: u32,
     pub shell_ok: bool,
+    pub release: View,
     v4: bool,
     pub popup: Popup,
     pub primary: bool,
@@ -279,6 +290,7 @@ impl Ui {
                 offscreen: false,
                 #[cfg(test)]
                 menus_built: core::cell::Cell::new(0),
+                release: View::Idle,
                 registered: Vec::new(),
             };
             (!icon.is_null()).then_some(this)
@@ -320,19 +332,32 @@ impl Ui {
     }
     #[cfg(feature = "mini2")]
     pub fn mini_warning(&self, body: &str) {
+        self.notification("Станция Мини 2", body, NIIF_WARNING)
+    }
+    pub fn release_notice(&self, version: &str) {
+        self.notification(
+            &format!("Доступен TrayPods {version}"),
+            "Откройте меню в трее и нажмите «Обновить».",
+            NIIF_INFO | NIIF_NOSOUND,
+        )
+    }
+    fn notification(&self, title: &str, body: &str, flags: u32) {
         if !self.shell_ok {
             return;
         }
         let mut info = self.data();
         info.uFlags = NIF_INFO;
-        info.dwInfoFlags = NIIF_WARNING;
-        put(&mut info.szInfoTitle, "Станция Мини 2");
+        info.dwInfoFlags = flags;
+        put(&mut info.szInfoTitle, title);
         put(&mut info.szInfo, body);
         unsafe {
             Shell_NotifyIconW(NIM_MODIFY, &info);
         }
     }
     pub fn gesture(&self, event: u32) -> bool {
+        if event == NIN_BALLOONUSERCLICK {
+            return true;
+        }
         if self.v4 {
             matches!(event, NIN_SELECT | KEY_SELECT | WM_CONTEXTMENU)
         } else {
@@ -1033,6 +1058,41 @@ impl Ui {
             false,
             true,
         );
+        let mut updates = Menu::new();
+        updates.add(
+            UPDATE_VERSION,
+            &format!("Установлена версия {CURRENT}"),
+            false,
+            false,
+        );
+        let checking = matches!(self.release, View::Checking);
+        let downloading = matches!(self.release, View::Downloading);
+        updates.add(
+            UPDATE_CHECK,
+            if checking {
+                "Проверяю…"
+            } else {
+                "Проверить сейчас"
+            },
+            false,
+            !checking && !downloading,
+        );
+        updates.add(UPDATE_AUTO, "Проверять автоматически", s.auto_updates, true);
+        prefs.line();
+        prefs.sub(&mut updates, "Обновления");
+        if !updates.0.is_null() {
+            return None;
+        }
+        if let View::Available(version) = self.release {
+            m.add(
+                UPDATE_INSTALL,
+                &format!("Обновить до {}", version.label()),
+                false,
+                true,
+            );
+        } else if downloading {
+            m.add(UPDATE_INSTALL, "Загружаю обновление…", false, false);
+        }
         m.sub(&mut prefs, "Настройки");
         if !prefs.0.is_null() {
             return None;
@@ -1066,7 +1126,8 @@ impl Ui {
             assert!(!(0..GetMenuItemCount(root.0)).any(|i| title(root.0, i) == "Цвет Станции"));
             let submenu = (0..GetMenuItemCount(root.0)).find(|&i| title(root.0, i) == "Настройки");
             let prefs = GetSubMenu(root.0, submenu.unwrap());
-            assert_eq!(GetMenuItemCount(prefs), 7);
+            assert_eq!(GetMenuItemCount(prefs), 9);
+            assert_eq!(title(prefs, 8), "Обновления");
             assert_eq!(title(prefs, 0), "Переключение выходов");
             let mut result = Vec::new();
             assert_eq!(

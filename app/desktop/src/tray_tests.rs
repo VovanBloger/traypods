@@ -42,6 +42,7 @@ fn fixture(mut settings: Settings, list: Vec<Device>) -> App {
         fake_level: Some((42, false)),
         last_level: Some((42, false)),
         updates: VolumeUpdates::default(),
+        updater: Updater::new(u64::MAX),
         sink: None,
         ble: None,
         next_scan: u64::MAX,

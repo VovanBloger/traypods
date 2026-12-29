@@ -87,6 +87,7 @@ pub struct Settings {
     pub catalog: &'static [crate::model_file::Model],
     pub hud: bool,
     pub island: bool,
+    pub auto_updates: bool,
     pub primary: bool,
     pub style: CardStyle,
     pub automatic: bool,
@@ -108,6 +109,7 @@ impl Default for Settings {
             ],
             hud: true,
             island: false,
+            auto_updates: true,
             primary: true,
             style: CardStyle::default(),
             automatic: true,
@@ -176,7 +178,10 @@ impl Settings {
                         result.reserved = slots.map(|v| v == Some("1"));
                     }
                     // Older readers ignore the trailing OSD choice.
-                    result.island = f.next() == Some("island");
+                    let display = f.next();
+                    result.island = display == Some("island");
+                    result.auto_updates =
+                        display != Some("manual-updates") && f.next() != Some("manual-updates");
                     result.style = CardStyle {
                         theme: Theme::ALL
                             .into_iter()
@@ -238,7 +243,7 @@ impl Settings {
     fn encode(&self) -> String {
         let slots = self.reserved;
         let mut out = format!(
-            "v1 {} {} {} {} {} {} {} {} {}{}\n",
+            "v1 {} {} {} {} {} {} {} {} {}{}{}\n",
             self.hud as u8,
             self.automatic as u8,
             self.threshold,
@@ -248,7 +253,12 @@ impl Settings {
             self.style.theme.token(),
             slots[0] as u8,
             slots[1] as u8,
-            if self.island { " island" } else { "" }
+            if self.island { " island" } else { "" },
+            if self.auto_updates {
+                ""
+            } else {
+                " manual-updates"
+            }
         );
         for r in &self.rules {
             let k = r.hot.unwrap_or(Chord { mods: 0, vk: 0 });
@@ -331,6 +341,20 @@ mod tests {
             apple: None,
             battery: None,
             auxiliary: aux,
+        }
+    }
+    #[test]
+    fn update_opt_out_keeps_display_keys_and_device_rules() {
+        let mut s = Settings::default();
+        s.discover(&[new(USB, false, true)]);
+        for island in [true, false] {
+            s.island = island;
+            let previous = s.encode();
+            assert!(Settings::parse(&previous).auto_updates);
+            s.auto_updates = false;
+            assert_eq!(Settings::parse(&s.encode()), s);
+            s.auto_updates = true;
+            assert_eq!(s.encode(), previous);
         }
     }
     #[test]

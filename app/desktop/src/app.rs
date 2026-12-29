@@ -15,6 +15,7 @@ use crate::{
     prefs::{Chord, Settings, OSD, SWITCH},
     theme::{self, Theme},
     ui::{self, Ui},
+    update::{self, Action, Failure, Updater},
 };
 use alloc::{string::String, vec::Vec};
 use core::ptr::{null, null_mut};
@@ -29,6 +30,7 @@ use windows_sys::{
 const STOP_NAME: *const u16 = w!("Local\\TrayPods.Audio.Stop.1");
 const MENU_NAME: *const u16 = w!("Local\\TrayPods.Audio.Menu.1");
 const RECHECK: usize = 4;
+const UPDATE_TIMER: usize = 7;
 // Keep the first deadline in a burst. Changing ids makes a queued WM_TIMER
 // harmless after KillTimer, even if another endpoint is already bound.
 const FIRST_VOLUME_TIMER: usize = 0x1000;
@@ -72,6 +74,7 @@ struct App {
     fake_level: Option<(u8, bool)>,
     last_level: Option<(u8, bool)>,
     updates: VolumeUpdates,
+    updater: Updater,
     sink: Option<AudioEvents>,
     ble: Option<Bluetooth>,
     next_scan: u64,
@@ -130,6 +133,7 @@ impl App {
             fake_level: None,
             last_level: None,
             updates: VolumeUpdates::default(),
+            updater: Updater::new(os::clock()),
             sink,
             ble: None,
             next_scan: 0,
@@ -954,12 +958,41 @@ impl App {
         self.ui.show(c);
         self.ui.popup.preview = true;
     }
+    fn poll_updates(&mut self) -> Option<update::Handoff> {
+        if !self.normal() || self.edit.is_some() || self.pending_target().is_some() {
+            return None;
+        }
+        let was_busy = self.updater.busy();
+        let action = self.updater.poll(os::clock(), self.settings.auto_updates);
+        if was_busy && !self.updater.busy() {
+            self.ui.timer(UPDATE_TIMER, 0);
+        }
+        match action {
+            Action::Quiet => {}
+            Action::Switch(handoff) => return Some(handoff),
+            Action::UpToDate => self.status(
+                &format!("TrayPods {}", update::CURRENT),
+                "У вас последняя версия",
+            ),
+            Action::Offer(version) => self.ui.release_notice(&version.label()),
+            Action::Error(failure) => self.status(
+                "Обновление не выполнено",
+                match failure {
+                    Failure::Network => "GitHub недоступен. Повторите позже",
+                    Failure::Authenticity => "Файл не прошёл проверку",
+                    Failure::Folder => "Проверьте доступ к папке EXE",
+                },
+            ),
+        }
+        None
+    }
     fn menu(&mut self) -> bool {
         if !self.normal() {
             return true;
         }
         self.dismiss();
         self.refresh(os::clock(), false);
+        self.ui.release = self.updater.view();
         let (cmd, cycle) = self.ui.menu(
             &self.list,
             &self.settings,
@@ -993,6 +1026,33 @@ impl App {
         let mut prefs = self.settings.clone();
         match cmd {
             ui::EXIT => return false,
+            ui::UPDATE_AUTO => {
+                prefs.auto_updates = !prefs.auto_updates;
+                if prefs.save() {
+                    self.settings = prefs;
+                } else {
+                    self.status("Настройки не сохранены", "Нет доступа к папке программы");
+                }
+            }
+            ui::UPDATE_CHECK => {
+                if self.updater.check(true) {
+                    self.ui.timer(UPDATE_TIMER, 140);
+                    self.status("Проверяю обновления…", "GitHub · TrayPods")
+                } else {
+                    self.status("Проверка недоступна", "Повторите позже")
+                }
+            }
+            ui::UPDATE_INSTALL => {
+                if self.updater.download() {
+                    self.ui.timer(UPDATE_TIMER, 140);
+                    self.status("Загружаю обновление…", "Настройки останутся на месте")
+                } else {
+                    self.status(
+                        "Не удалось начать обновление",
+                        "Проверьте обновления ещё раз",
+                    )
+                }
+            }
             ui::CANCEL => self.cancel(),
             ui::CYCLE => self.command(SWITCH),
             ui::SHOW => self.command(OSD),
@@ -1191,6 +1251,7 @@ impl App {
                 WM_HOTKEY => self.hotkey(wp as i32, lp),
                 WM_TIMER if lp == 0 => match wp {
                     ui::WAKE_TIMER => self.tick(now),
+                    UPDATE_TIMER => {} // polled by execute after the message loop unwinds
                     #[cfg(feature = "mini2")]
                     MINI_TIMER => self.poll_mini(now),
                     ui::FRAME_TIMER => {
@@ -1270,6 +1331,8 @@ fn mode(args: &[String]) -> Option<Mode> {
         [] => Some(Mode::Normal),
         [s] if s == "--tray" || s == "--live" => Some(Mode::Normal),
         [s, k] if s == "--tray" && k == "--keep-output" => Some(Mode::Normal),
+        [s] if s == "--rollback" => Some(Mode::Normal),
+        _ if update_ticket(args).is_some() => Some(Mode::Normal),
         [s] if s == "--observe" => Some(Mode::Observe),
         [s] if s == "--demo" => Some(Mode::Demo(Kind::Max, Appearance::SpaceGray)),
         [s] if s == "--demo-pro" => Some(Mode::Demo(Kind::Buds, Appearance::Neutral)),
@@ -1280,6 +1343,14 @@ fn mode(args: &[String]) -> Option<Mode> {
             Appearance::Station(StationColor::White),
         )),
         [s] if s == "--demo-vault" => Some(Mode::Demo(Kind::Phones, Appearance::Vault)),
+        _ => None,
+    }
+}
+fn update_ticket(args: &[String]) -> Option<u64> {
+    match args {
+        [s, ticket, expected] if s == "--updated" && expected == update::CURRENT => {
+            ticket.parse().ok().filter(|&n| n != 0)
+        }
         _ => None,
     }
 }
@@ -1311,6 +1382,9 @@ fn wait_input(stop: &Handle, menu: Option<&Handle>) -> u32 {
     }
 }
 pub fn execute(args: &[String]) -> i32 {
+    if matches!(args,[s] if s=="--update-feed") {
+        return if update::send_feed() { 0 } else { 13 };
+    }
     #[cfg(feature = "mini2")]
     match args {
         [s] if s == "--inspect" => return mini::inspect(),
@@ -1374,6 +1448,10 @@ pub fn execute(args: &[String]) -> i32 {
             Mode::Observe => 15000,
             _ => 0,
         };
+    let mut ticket = update_ticket(args);
+    if matches!(args,[s] if s=="--rollback") {
+        app.status("Обновление отменено", "Возвращена предыдущая версия");
+    }
     let mut msg = MSG::default();
     loop {
         match wait_input(&stop, show.as_ref()) {
@@ -1392,6 +1470,32 @@ pub fn execute(args: &[String]) -> i32 {
         }
         if msg.message == WM_QUIT || !app.receive(&msg) {
             break;
+        }
+        if msg.message == WM_TIMER
+            && msg.hwnd == app.ui.host
+            && matches!(msg.wParam, ui::WAKE_TIMER | UPDATE_TIMER)
+            && msg.lParam == 0
+            && app.normal()
+        {
+            if let Some(id) = ticket {
+                if app.ui.shell_ok {
+                    if !update::acknowledge(id) {
+                        return 14;
+                    }
+                    ticket = None;
+                    app.status(
+                        &format!("TrayPods {}", update::CURRENT),
+                        "Обновление установлено",
+                    );
+                }
+            } else if let Some(handoff) = app.poll_updates() {
+                drop(app);
+                drop(_rt);
+                drop(stop);
+                drop(show);
+                drop(_lock);
+                return handoff.finish();
+            }
         }
         if matches!(mode, Mode::Demo(..)) && app.ui.popup.content.is_none() {
             break;
@@ -1412,6 +1516,27 @@ pub fn execute(args: &[String]) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn handoff_requires_the_expected_version_and_never_routes_on_login() {
+        for args in [
+            vec!["--updated".into(), "1".into(), update::CURRENT.into()],
+            vec!["--rollback".into()],
+        ] {
+            assert_eq!(mode(&args), Some(Mode::Normal));
+            #[cfg(feature = "mini2")]
+            assert!(!login(&args));
+        }
+        for ticket in ["0", "", "abc", "-1"] {
+            assert_eq!(
+                mode(&["--updated".into(), ticket.into(), update::CURRENT.into()]),
+                None
+            );
+        }
+        assert_eq!(
+            mode(&["--updated".into(), "1".into(), "0.0.0".into()]),
+            None
+        );
+    }
     #[test]
     #[cfg(feature = "mini2")]
     fn only_login_requests_station_and_probe_never_opens_the_tray() {

@@ -243,6 +243,7 @@ fn root_symbol(cmd: u32, title: &str, branch: bool) -> u16 {
     }
     match cmd {
         CYCLE => 0xe8ab,
+        UPDATE_INSTALL => 0xe896,
         CANCEL => 0xe711,
         _ => 0,
     }
