@@ -179,6 +179,31 @@ unsafe fn render(ui: &Ui, menu: &Prepared, level: HMENU, hot: &str, name: Option
 }
 
 #[test]
+fn startup_checkmark_tracks_the_shortcut_independently_of_updates_and_devices() {
+    use crate::startup::State;
+    let mut ui = Ui::new().unwrap();
+    ui.offscreen = true;
+    for (theme, dpi) in [(Theme::Dark, 96), (Theme::Light, 144)] {
+        for state in [State::Off, State::On, State::Conflict, State::Unavailable] {
+            ui.startup = state;
+            let menu = fixture(&ui, theme, dpi);
+            let prefs = submenu(&menu, menu.root(), "Настройки");
+            let updates = submenu(&menu, prefs, "Обновления");
+            unsafe {
+                let status = GetMenuState(prefs, STARTUP, MF_BYCOMMAND);
+                assert_ne!(status, u32::MAX);
+                assert_eq!(status & MF_CHECKED != 0, state == State::On);
+                assert_eq!(GetMenuState(prefs, AUTO, MF_BYCOMMAND) & MF_CHECKED, 0);
+                assert_ne!(
+                    GetMenuState(updates, UPDATE_AUTO, MF_BYCOMMAND) & MF_CHECKED,
+                    0
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn updates_offer_one_action_and_disable_busy_items() {
     let mut ui = Ui::new().unwrap();
     ui.offscreen = true;
@@ -244,7 +269,7 @@ fn device_options_are_separate_from_global_settings_and_exit_is_text_only() {
         .filter(|r| r.menu == prefs)
         .map(title)
         .collect();
-    assert_eq!(general.len(), 9);
+    assert_eq!(general.len(), 10);
     assert_eq!(
         &general[..5],
         [
@@ -257,7 +282,14 @@ fn device_options_are_separate_from_global_settings_and_exit_is_text_only() {
     );
     assert!(general[5].starts_with("Поиск AirPods и Beats"));
     assert_eq!(general[6], "Обновить поиск AirPods и Beats");
-    assert_eq!(&general[7..], ["", "Обновления"]);
+    assert_eq!(
+        &general[7..],
+        ["", "Запускать вместе с Windows", "Обновления"]
+    );
+    unsafe {
+        assert_eq!(GetMenuItemID(prefs, 8), STARTUP);
+        assert_eq!(GetMenuState(prefs, STARTUP, MF_BYCOMMAND) & MF_CHECKED, 0);
+    }
     let updates = submenu(&menu, prefs, "Обновления");
     unsafe {
         assert_eq!(GetMenuItemID(updates, 0), UPDATE_VERSION);
@@ -422,7 +454,8 @@ fn review_menu() {
         } else {
             Theme::Light
         };
-        ui.release = View::Available(crate::update::Version::parse("0.1.11").unwrap());
+        ui.startup = crate::startup::State::On;
+        ui.release = View::Available(crate::update::Version::parse("0.1.13").unwrap());
         let menu = fixture_at(&ui, theme, 96, true);
         let root = menu.root();
         menu.with_owner(ui.host, || unsafe {

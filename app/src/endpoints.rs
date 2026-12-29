@@ -79,7 +79,7 @@ impl Drop for Apartment {
 }
 
 impl Object {
-    fn create(clsid: u128, iid: u128) -> Option<Self> {
+    pub(crate) fn create(clsid: u128, iid: u128) -> Option<Self> {
         let mut obj = null_mut();
         let hr = unsafe {
             CoCreateInstance(

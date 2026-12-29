@@ -46,6 +46,7 @@ mod radio;
 #[cfg(not(test))]
 #[path = "../../src/runtime.rs"]
 mod runtime;
+mod startup;
 #[cfg(feature = "mini2")]
 #[path = "../../src/station.rs"]
 mod station;

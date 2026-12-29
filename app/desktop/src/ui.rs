@@ -62,6 +62,7 @@ pub const UPDATE_CHECK: u32 = 60;
 pub const UPDATE_AUTO: u32 = 61;
 pub const UPDATE_INSTALL: u32 = 62;
 const UPDATE_VERSION: u32 = 63;
+pub const STARTUP: u32 = 64;
 pub const FIRST: u32 = 100;
 pub const COLOR: u32 = 5;
 pub const ACTIONS: u32 = COLOR + crate::model_file::FINISHES as u32;
@@ -221,6 +222,7 @@ pub struct Ui {
     pub taskbar: u32,
     pub shell_ok: bool,
     pub release: View,
+    pub startup: crate::startup::State,
     v4: bool,
     pub popup: Popup,
     pub primary: bool,
@@ -291,6 +293,7 @@ impl Ui {
                 #[cfg(test)]
                 menus_built: core::cell::Cell::new(0),
                 release: View::Idle,
+                startup: crate::startup::State::Off,
                 registered: Vec::new(),
             };
             (!icon.is_null()).then_some(this)
@@ -1078,6 +1081,12 @@ impl Ui {
         );
         updates.add(UPDATE_AUTO, "Проверять автоматически", s.auto_updates, true);
         prefs.line();
+        prefs.add(
+            STARTUP,
+            "Запускать вместе с Windows",
+            self.startup == crate::startup::State::On,
+            true,
+        );
         prefs.sub(&mut updates, "Обновления");
         if !updates.0.is_null() {
             return None;
@@ -1125,8 +1134,9 @@ impl Ui {
             assert!(!(0..GetMenuItemCount(root.0)).any(|i| title(root.0, i) == "Цвет Станции"));
             let submenu = (0..GetMenuItemCount(root.0)).find(|&i| title(root.0, i) == "Настройки");
             let prefs = GetSubMenu(root.0, submenu.unwrap());
-            assert_eq!(GetMenuItemCount(prefs), 9);
-            assert_eq!(title(prefs, 8), "Обновления");
+            assert_eq!(GetMenuItemCount(prefs), 10);
+            assert_eq!(title(prefs, 8), "Запускать вместе с Windows");
+            assert_eq!(title(prefs, 9), "Обновления");
             assert_eq!(title(prefs, 0), "Переключение выходов");
             let mut result = Vec::new();
             assert_eq!(

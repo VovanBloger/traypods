@@ -987,6 +987,7 @@ impl App {
         self.dismiss();
         self.refresh(os::clock(), false);
         self.ui.release = self.updater.view();
+        self.ui.startup = crate::startup::current();
         let (cmd, cycle) = self.ui.menu(
             &self.list,
             &self.settings,
@@ -1022,6 +1023,23 @@ impl App {
         }
         match cmd {
             ui::EXIT => return false,
+            ui::STARTUP => {
+                use crate::startup::State;
+                self.ui.startup = crate::startup::change(self.ui.startup);
+                match self.ui.startup {
+                    State::On => self.status("Автозагрузка включена", "При входе в Windows"),
+                    State::Off => {
+                        self.status("Автозагрузка выключена", "TrayPods останется в трее")
+                    }
+                    State::Conflict => {
+                        self.status("Ярлык уже занят", "Проверьте TrayPods.lnk в автозагрузке")
+                    }
+                    State::Unavailable => self.status(
+                        "Автозагрузка недоступна",
+                        "Проверьте доступ к папке автозагрузки",
+                    ),
+                }
+            }
             ui::UPDATE_AUTO => {
                 let mut prefs = self.settings.clone();
                 prefs.auto_updates = !prefs.auto_updates;
