@@ -1,0 +1,9 @@
+**/target/
+*.ini
+*.exe
+*.zip
+*.pdb
+*.bak
+*.log
+**/menu-signal.csv
+__pycache__/

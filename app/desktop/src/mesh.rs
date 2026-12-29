@@ -1,0 +1,1134 @@
+//! Small CPU renderer for the short product animation. Surface normals,
+//! depth and lighting are recomputed as the camera moves. This path never
+//! starts a graphics driver context and keeps no scene resident at rest.
+use crate::devices::Kind;
+use crate::models::{Appearance, BeatsStyle, StationColor};
+mod beats;
+mod earbuds;
+mod headset;
+mod max;
+mod station;
+use alloc::vec::Vec;
+use core::{
+    f32::consts::{FRAC_PI_2, PI, TAU},
+    ops::{Add, Mul, Sub},
+};
+fn root(x: f32) -> f32 {
+    unsafe {
+        use core::arch::x86_64::*;
+        _mm_cvtss_f32(_mm_sqrt_ss(_mm_set_ss(x.max(0.))))
+    }
+}
+fn sq(x: f32) -> f32 {
+    x * x
+}
+fn unit(x: f32) -> f32 {
+    x.clamp(0., 1.)
+}
+fn smooth(x: f32) -> f32 {
+    let t = unit(x);
+    t * t * (3. - 2. * t)
+}
+pub(crate) fn sin(mut x: f32) -> f32 {
+    if x > PI {
+        x -= TAU
+    }
+    if x < -PI {
+        x += TAU
+    }
+    if x > FRAC_PI_2 {
+        x = PI - x
+    }
+    if x < -FRAC_PI_2 {
+        x = -PI - x
+    }
+    let q = x * x;
+    x * (1.
+        + q * (-0.16666667
+            + q * (0.008333326 + q * (-0.0001984 + q * (0.00000275255 - q * 0.00000002389)))))
+}
+pub(crate) fn cos(t: f32) -> f32 {
+    sin(t + FRAC_PI_2)
+}
+fn rounded(x: f32) -> f32 {
+    let a = root(x.abs());
+    (a * root(a)).copysign(x)
+}
+#[derive(Copy, Clone, Default)]
+struct V(f32, f32, f32);
+const X: V = V(1., 0., 0.);
+const Y: V = V(0., 1., 0.);
+const Z: V = V(0., 0., 1.);
+impl Add for V {
+    type Output = Self;
+    fn add(self, b: Self) -> Self {
+        Self(self.0 + b.0, self.1 + b.1, self.2 + b.2)
+    }
+}
+impl Sub for V {
+    type Output = Self;
+    fn sub(self, b: Self) -> Self {
+        Self(self.0 - b.0, self.1 - b.1, self.2 - b.2)
+    }
+}
+impl Mul<f32> for V {
+    type Output = Self;
+    fn mul(self, k: f32) -> Self {
+        Self(self.0 * k, self.1 * k, self.2 * k)
+    }
+}
+impl V {
+    fn dot(self, b: Self) -> f32 {
+        self.0 * b.0 + self.1 * b.1 + self.2 * b.2
+    }
+    fn cross(self, b: Self) -> Self {
+        Self(
+            self.1 * b.2 - self.2 * b.1,
+            self.2 * b.0 - self.0 * b.2,
+            self.0 * b.1 - self.1 * b.0,
+        )
+    }
+    fn norm(self) -> Self {
+        self * (1. / root(self.dot(self)).max(1e-6))
+    }
+    #[inline(never)]
+    fn rgb(self) -> u32 {
+        let c = |x: f32| x.clamp(0., 255.) as u32;
+        (c(self.0) << 16) | (c(self.1) << 8) | c(self.2)
+    }
+}
+#[derive(Clone, Copy)]
+enum Finish {
+    Cloth,
+    Microfiber,
+    Earpad,
+    Lining,
+    Dyed(StationColor),
+    Dial,
+    Halo,
+    Ring,
+    Metal,
+    Edge,
+    Chrome,
+    Pivot,
+    Pad,
+    Mesh,
+    Dark,
+    Canopy,
+    White,
+    Gloss,
+    Silicone,
+    Engraved,
+    Port,
+    Porcelain,
+    Satin,
+    Hole,
+    Green,
+    Indigo,
+}
+#[derive(Clone, Copy)]
+struct Swatch {
+    cup: V,
+    frame: V,
+    foam: V,
+}
+impl Swatch {
+    fn from(appearance: Appearance) -> Self {
+        use Appearance::*;
+        let (cup, frame, foam) = match appearance {
+            Silver => (
+                V(207., 205., 203.),
+                V(236., 235., 232.),
+                V(217., 216., 215.),
+            ),
+            Green => (
+                V(177., 194., 170.),
+                V(218., 231., 225.),
+                V(148., 166., 142.),
+            ),
+            Pink => (V(230., 153., 149.), V(224., 79., 71.), V(188., 98., 86.)),
+            SkyBlue => (V(140., 167., 192.), V(61., 75., 94.), V(90., 107., 128.)),
+            Blue => (
+                V(143., 165., 175.),
+                V(113., 134., 146.),
+                V(113., 134., 148.),
+            ),
+            Midnight => (V(63., 71., 81.), V(40., 47., 54.), V(41., 49., 56.)),
+            Purple => (
+                V(198., 191., 206.),
+                V(182., 176., 195.),
+                V(166., 159., 181.),
+            ),
+            SpaceGray => (V(77., 75., 79.), V(49., 49., 48.), V(46., 45., 46.)),
+            _ => (V(143., 146., 152.), V(79., 81., 85.), V(74., 74., 78.)),
+        };
+        Self { cup, frame, foam }
+    }
+}
+impl Finish {
+    fn light(self, n: V, p: V, paint: &Swatch, facing: f32) -> V {
+        let n = if n.2 < 0. { n * (-1.) } else { n };
+        let key = unit(n.dot(V(-0.49, 0.76, 0.43)));
+        let aside = unit(n.dot(V(0.77, 0.32, 0.54)));
+        let rim = sq(1. - n.2);
+        let broad = unit(n.dot(V(-0.39, 0.44, 0.81)));
+        let window = sq(sq(broad));
+        let left = sq(sq(sq(unit(n.dot(V(-0.75, 0.41, 0.52))))));
+        let strip = sq(sq(sq(sq(unit(n.dot(V(0.70, 0.19, 0.69)))))));
+        let sun = sq(sq(sq(sq(sq(unit(n.dot(V(-0.29, 0.53, 0.80))))))));
+        let gray = |a: f32| V(a, a, a);
+        let bar = |x: f32| sq(unit(1. - x.abs()));
+        match self {
+            Self::Cloth => {
+                let key = unit(n.dot(V(-0.45, 0.37, 0.82)));
+                let sky = unit(n.dot(V(0.78, 0.17, 0.60)));
+                V(238., 239., 246.)
+                    * (0.624 + 0.266 * key + 0.212 * sky - 0.095 * rim + 0.016 * unit(p.1 * 0.05))
+                    + gray(19. * window + 5. * n.1)
+            }
+            Self::Dyed(color) => {
+                let (yarn, thread) = match color {
+                    StationColor::Burgundy => (V(101., 25., 44.), V(61., 37., 43.)),
+                    StationColor::Graphite => (V(45., 45., 48.), V(42., 43., 47.)),
+                    _ => (V(17., 23., 38.), V(22., 26., 38.)),
+                };
+                let sheen = unit(0.52 + 0.0064 * p.1);
+                let silk = 0.35 * sq(n.0) + 0.58 * sq(sheen) + 0.63 * left + 0.49 * strip;
+                yarn * (0.51 + 0.33 * n.2 + 0.30 * key + 0.14 * aside + 0.15 * sheen)
+                    + thread * (silk * (0.16 + 0.65 * sheen) + 0.45 * rim + 0.65 * unit(n.1))
+            }
+            Self::Dial | Self::Halo | Self::Ring => {
+                let soft = unit((p.0 + 43.) / 86.);
+                let light =
+                    0.39 * sq(1. - soft) + 0.086 * soft + 0.4 * window + 0.51 * left + 0.47 * rim;
+                V(8., 10., 15.) + V(52., 63., 82.) * light + gray(45. * strip + 20. * sun)
+            }
+            Self::Metal => {
+                // Satin aluminium in a long diffuse strip light. A second,
+                // softer overhead panel rolls across the dome at each profile.
+                let height = unit((p.1 + 92.) / 91.);
+                let side = sq(facing);
+                let u = n.0 - p.0 * (0.0002 + 0.0016 * side);
+                let v = n.1 - (0.10 + 0.13 * side);
+                let gloss = unit(1. - sq(u * (1.10 + 0.258 * side)) - sq(v * (1.28 + 0.15 * side)));
+                let power = 106. + 64. * height + side * (96. - 135. * height);
+                let reflect = sq(gloss) * power * (1. - 1.2 * side * sq(height - 0.357));
+                let lift = unit((paint.cup.0 - 78.) * 0.008);
+                paint.cup
+                    * (0.55 + 0.187 * n.1 + 0.255 * sq(sq(n.2)) + 0.18 * lift
+                        - 0.037 * sq(side - 1.) * (1. - height))
+                    + gray((reflect + 46. * rim) * (1. - 0.48 * lift))
+            }
+            Self::Edge => {
+                paint.cup * (0.39 + 0.34 * key + 0.15 * n.2 + 0.18 * aside)
+                    + gray(13. * rim + 18. * strip + 12. * left + 8. * window)
+            }
+            Self::Chrome => {
+                let stripe = n.0 + 0.15 * n.1;
+                let soft = bar((stripe + 0.38) * 2.3) + bar((stripe - 0.67) * 4.);
+                gray(38. + 138. * soft + 72. * rim + 43. * n.2 + 64. * window)
+            }
+            Self::Pivot => {
+                let stripe = sq(unit(1. - sq((n.0 + 0.17) * 1.81)));
+                gray(18. + 266. * stripe + 53. * rim)
+            }
+            Self::Pad => {
+                let h = unit((p.1 + 92.) / 91.);
+                let light = sq(h - 0.54) * 99. + 30. * n.1 + 16.5 * (1. - n.2) + 4. * window - 1.;
+                paint.foam * (0.76 + 0.06 * n.2) + gray(light + 2. * sq(facing))
+            }
+            Self::Mesh => paint.foam * (0.264 + 0.34 * key + 0.19 * aside) + gray(4. * rim),
+            Self::Dark => {
+                paint.frame * (0.48 + 0.29 * key + 0.14 * aside + 0.315 * n.2)
+                    + gray(36. * sq(rim) + 3.5 * window + 0.9 * (1. - sq(facing)))
+            }
+            Self::Canopy => {
+                paint.frame * (0.399 + 0.17 * key + 0.14 * aside + 0.23 * n.2)
+                    + gray(
+                        8. * rim
+                            + 4. * window
+                            + 5. * (1. - sq(facing))
+                            + 10. * sq(n.1)
+                            + 11. * unit((0.46 - n.2) * 3.3),
+                    )
+            }
+            Self::Microfiber | Self::Earpad => {
+                let top = unit(n.1 * 0.58 + 0.43);
+                let height = unit((p.1 + 83.) * 0.0115);
+                let trim = if matches!(self, Self::Earpad) {
+                    0.014
+                } else {
+                    0.
+                };
+                let value = 0.669 + 0.173 * top + 0.101 * n.2 + 0.066 * key + 0.049 * aside
+                    - 0.053 * rim
+                    + 0.013 * height
+                    + trim;
+                let sheen = 9. * window + 11. * strip + 5. * left + 3. * sq(n.1);
+                V(228., 229., 235.) * value + gray(sheen)
+            }
+            Self::Lining => {
+                V(128., 128., 141.) * (0.62 + 0.24 * key + 0.13 * aside + 0.16 * n.2)
+                    + gray(19. * sq(n.2))
+            }
+            Self::Gloss | Self::White => {
+                let air = if matches!(self, Self::Gloss) { 0. } else { 1. };
+                let gradient = unit(0.54 + 0.46 * n.1);
+                let k = 0.683 + 0.174 * gradient + 0.110 * n.2 - 0.086 * rim + 0.010 * air;
+                let glint = bar((n.0.abs() - 0.62) * 3.75) * unit(1.2 - n.1.abs());
+                V(232., 233., 238.) * k
+                    + gray(
+                        40. * glint
+                            + 11. * window
+                            + 22. * left
+                            + 18. * strip
+                            + 35. * sun
+                            + 16. * key,
+                    )
+                    + V(4., 4., 3.) * sq(n.2)
+            }
+            Self::Silicone => {
+                V(241., 241., 245.) * (0.769 + 0.09 * key + 0.082 * n.1 + 0.122 * n.2)
+                    + gray(9. * window)
+            }
+            Self::Porcelain => {
+                V(233., 234., 239.) * (0.778 + 0.113 * key + 0.125 * n.2)
+                    + gray(10. * strip + 8. * window)
+            }
+            Self::Satin => {
+                V(208., 209., 213.) * (0.74 + 0.14 * key + 0.115 * n.2)
+                    + gray(11. * strip + 6. * window)
+            }
+            Self::Engraved => V(144., 144., 149.) + gray(32. * key + 9. * rim),
+            Self::Port => V(20., 21., 24.) + gray(54. * key + 18. * rim + 29. * sun),
+            Self::Hole => V(11., 12., 16.) + gray(key * 7. + rim * 7.),
+            Self::Green => V(32., 196., 94.) + gray(42. * window),
+            Self::Indigo => V(124., 69., 255.) * (0.8 + 0.2 * key),
+        }
+    }
+}
+#[derive(Clone, Copy, Default)]
+struct Vertex {
+    uv: V,
+    p: V,
+    c: V,
+}
+#[derive(Clone, Copy)]
+struct Pixel {
+    depth: f32,
+    color: u32,
+}
+struct Scene {
+    paint: Swatch,
+    size: usize,
+    scale: f32,
+    lens: f32,
+    ox: f32,
+    oy: f32,
+    a: f32,
+    b: f32,
+    u: f32,
+    v: f32,
+    depth: Vec<Pixel>,
+    grid: Vec<V>,
+    verts: Vec<Vertex>,
+}
+impl Scene {
+    fn new(size: usize, yaw: f32, tilt: f32, scale: f32) -> Self {
+        Self {
+            paint: Swatch::from(Appearance::Neutral),
+            size,
+            lens: 1290.,
+            scale: size as f32 / 206. * scale,
+            ox: size as f32 * 0.5,
+            oy: size as f32 * 0.499,
+            a: cos(yaw),
+            b: sin(yaw),
+            u: cos(tilt),
+            v: sin(tilt),
+            depth: vec![
+                Pixel {
+                    depth: -500.,
+                    color: 0
+                };
+                size * size
+            ],
+            grid: Vec::new(),
+            verts: Vec::new(),
+        }
+    }
+    fn view(&self, p: V) -> V {
+        let z = self.a * p.2 - self.b * p.0;
+        V(
+            self.a * p.0 + self.b * p.2,
+            self.u * p.1 - self.v * z,
+            self.u * z + self.v * p.1,
+        )
+    }
+    fn patch(&mut self, m: usize, n: usize, f: Finish, shape: &dyn Fn(f32, f32) -> V) {
+        self.surface(m, n, f, shape, &|_, _| 1.)
+    }
+    fn surface(
+        &mut self,
+        m: usize,
+        n: usize,
+        f: Finish,
+        shape: &dyn Fn(f32, f32) -> V,
+        occlusion: &dyn Fn(f32, f32) -> f32,
+    ) {
+        let w = m + 1;
+        self.grid.clear();
+        self.verts.clear();
+        self.grid.reserve(w * (n + 1));
+        self.verts.reserve(w * (n + 1));
+        for j in 0..=n {
+            let v = j as f32 / n as f32;
+            for i in 0..=m {
+                self.grid.push(self.view(shape(i as f32 / m as f32, v)))
+            }
+        }
+        for j in 0..=n {
+            for i in 0..=m {
+                let idx = i + j * w;
+                let p = self.grid[idx];
+                // Earcup rings repeat their first vertex at the seam. Both copies
+                // need a centred tangent or the moving highlight splits in two.
+                let du = if (i == 0 || i == m)
+                    && matches!(
+                        f,
+                        Finish::Metal | Finish::Pad | Finish::Earpad | Finish::White | Finish::Edge
+                    ) {
+                    self.grid[j * w + 1] - self.grid[j * w + m - 1]
+                } else {
+                    self.grid[idx + usize::from(i < m)] - self.grid[idx - usize::from(i > 0)]
+                };
+                let dv = self.grid[idx + if j < n { w } else { 0 }]
+                    - self.grid[idx - if j > 0 { w } else { 0 }];
+                let normal = du.cross(dv).norm();
+                let c = f.light(normal, p, &self.paint, self.a)
+                    * occlusion(i as f32 / m as f32, j as f32 / n as f32);
+                let k = self.scale * self.lens / (self.lens - p.2);
+
+                let uv = match f {
+                    Finish::Microfiber => {
+                        V(i as f32 / m as f32 * 135., j as f32 / n as f32 * 51., 0.)
+                    }
+                    Finish::Lining => V(i as f32 / m as f32 * 94., j as f32 / n as f32 * 21., 0.),
+                    Finish::Earpad | Finish::Pad => {
+                        V(i as f32 / m as f32 * 163., j as f32 / n as f32 * 32.0, 0.)
+                    }
+                    Finish::Canopy => {
+                        let p = shape(i as f32 / m as f32, j as f32 / n as f32);
+                        V(58. + p.0 * 0.69, 20. + p.2 * 0.68, 0.)
+                    }
+                    Finish::Mesh => {
+                        let p = shape(i as f32 / m as f32, j as f32 / n as f32);
+                        V(51. + p.2 * 0.53, 65. + p.1 * 0.57, 0.)
+                    }
+                    _ => V(0., 0., 0.),
+                };
+                self.verts.push(Vertex {
+                    uv,
+                    p: V(self.ox + p.0 * k, self.oy - p.1 * k, p.2),
+                    c,
+                });
+            }
+        }
+        for j in 0..n {
+            for idx in j * w..j * w + m {
+                let (a, b, c, d) = (
+                    self.verts[idx],
+                    self.verts[idx + 1],
+                    self.verts[idx + w],
+                    self.verts[idx + w + 1],
+                );
+                self.triangle(a, b, d, f);
+                self.triangle(a, d, c, f)
+            }
+        }
+    }
+    fn triangle(&mut self, a: Vertex, b: Vertex, c: Vertex, f: Finish) {
+        let u = b.p - a.p;
+        let v = c.p - a.p;
+        let det = u.0 * v.1 - u.1 * v.0;
+        if det.abs() < 0.0001 {
+            return;
+        }
+        let max = self.size;
+        let left = ((a.p.0.min(b.p.0).min(c.p.0) as i32).max(0) as usize).min(max);
+        let right = ((a.p.0.max(b.p.0).max(c.p.0) as i32).max(0) as usize + 1).min(max);
+        let y0 = ((a.p.1.min(b.p.1).min(c.p.1) as i32).max(0) as usize).min(max);
+        let y1 = ((a.p.1.max(b.p.1).max(c.p.1) as i32).max(0) as usize + 1).min(max);
+        if left >= right || y0 >= y1 {
+            return;
+        }
+        let t = 1. / det;
+        let dx = left as f32 + 0.5 - a.p.0;
+        let (du, dv) = (v.1 * t, -u.1 * t);
+        use core::arch::x86_64::*;
+        // BGR and the unused layer byte. SSE2 is guaranteed on Windows x64.
+        let pack = |c: V| unsafe { _mm_set_ps(0., c.0, c.1, c.2) };
+
+        let ua = b.uv - a.uv;
+        let ub = c.uv - a.uv;
+        // Include the projected footprint. Foreshortened fabric becomes a
+        // smooth average instead of an unstable screen-space pattern.
+        let gx = ua * du + ub * dv;
+        let gy = ub * (u.0 * t) - ua * (v.0 * t);
+        let loom = smooth((0.70 - root(gx.dot(gx).max(gy.dot(gy)))) * 2.26);
+
+        let c0 = pack(a.c);
+        let c1 = pack(b.c - a.c);
+        let c2 = pack(c.c - a.c);
+        for y in y0..y1 {
+            let dy = y as i32 as f32 + 0.5 - a.p.1;
+            let mut s = (dx * v.1 - dy * v.0) * t;
+            let mut q = (dy * u.0 - dx * u.1) * t;
+            for x in left..right {
+                if s >= -0.00015 && q >= -0.00015 && q + s <= 1.00015 {
+                    let depth = a.p.2 + u.2 * s + v.2 * q;
+                    let pixel = &mut self.depth[y * max + x];
+                    if depth > pixel.depth {
+                        let mut vent = 0;
+                        let noise = match f {
+                            Finish::Earpad
+                            | Finish::Microfiber
+                            | Finish::Lining
+                            | Finish::Pad
+                            | Finish::Mesh
+                            | Finish::Canopy => {
+                                let uv = a.uv + ua * s + ub * q;
+                                let cx = uv.0 + 0.5 * (uv.1 as usize & 1) as f32;
+                                let u = cx - (cx as i32) as f32 - 0.5;
+                                let v = uv.1 - (uv.1 as i32) as f32 - 0.5;
+                                let hole = unit(1. - (sq(u) * 7.4 + sq(v) * 6.7));
+                                let thread = unit(1. - sq((sq(u) + sq(v) - 0.144) * 14.5));
+                                match f {
+                                    Finish::Canopy => {
+                                        vent = (3. + loom * (79. * sq(hole) - 4.)).max(0.) as u32;
+                                        (thread * 6. - hole * 14.) * loom
+                                    }
+                                    Finish::Lining => (thread * 6. - hole * 17. + 0.6) * loom,
+                                    Finish::Earpad | Finish::Microfiber => {
+                                        (thread * 2.8 - hole * 6.9 + 0.8) * loom
+                                    }
+                                    Finish::Mesh => (thread * 5. - hole * 18. + 1.) * loom,
+                                    _ => (thread * 7. - hole * 15. + 1.5) * loom,
+                                }
+                            }
+                            _ => 0.,
+                        };
+                        let rgb = unsafe {
+                            // Same operation order and truncation as V::rgb().
+                            let p = _mm_add_ps(c0, _mm_mul_ps(c1, _mm_set1_ps(s)));
+                            let p = _mm_add_ps(p, _mm_mul_ps(c2, _mm_set1_ps(q)));
+                            let p = _mm_add_ps(p, _mm_set1_ps(noise));
+                            let p = _mm_min_ps(_mm_max_ps(p, _mm_setzero_ps()), _mm_set1_ps(255.));
+                            let ints = _mm_cvttps_epi32(p);
+                            let words = _mm_packs_epi32(ints, ints);
+                            _mm_cvtsi128_si32(_mm_packus_epi16(words, words)) as u32 & 0xffffff
+                        };
+                        // The spare byte marks visible parts for the station
+                        // lighting pass. Hidden triangles never sample the cloth.
+                        let layer = match f {
+                            Finish::Cloth | Finish::Dyed(_) => 1,
+                            Finish::Halo => 2,
+                            Finish::Ring => 3,
+                            Finish::Canopy => vent,
+                            _ => 0,
+                        };
+                        pixel.color = rgb | (layer << 24);
+                        pixel.depth = depth;
+                    }
+                }
+                s += du;
+                q += dv;
+            }
+        }
+    }
+    fn oval(&mut self, p: V, w: V, h: V, z: V, mat: Finish) {
+        self.patch(24, 12, mat, &|i, j| {
+            let a = i * TAU;
+            let b = (j - 0.5) * 3.136;
+            p + (w * cos(a) + z * sin(a)) * cos(b) + h * sin(b)
+        })
+    }
+    fn pipe(&mut self, a: V, b: V, r: f32, material: Finish) {
+        let d = b - a;
+        let dir = if d.2.abs() > d.0.abs() { X } else { Z };
+        let u = d.cross(dir).norm();
+        let v = d.cross(u).norm();
+        self.patch(16, 1, material, &|i, j| {
+            a + d * j + (u * cos(i * TAU) + v * sin(i * TAU)) * r
+        })
+    }
+    fn shells(
+        &mut self,
+        origin: V,
+        u: V,
+        v: V,
+        normal: V,
+        rings: &[(f32, f32, f32)],
+        finish: Finish,
+        power: bool,
+    ) {
+        let n = rings.len() - 1;
+        let curve = |x: f32| {
+            if power {
+                0.925 * rounded(x) + 0.075 * x
+            } else {
+                x
+            }
+        };
+        self.surface(
+            52,
+            n,
+            finish,
+            &|i, j| {
+                let a = TAU * i;
+                let (z, w, h) = rings[(j * n as f32 + 0.5) as usize];
+                origin + u * (w * curve(cos(a))) + v * (h * curve(sin(a))) + normal * z
+            },
+            &|_, j| {
+                if matches!(finish, Finish::Earpad) {
+                    (0.72 + 0.28 * smooth(j * 5.6)) * (1. - 0.39 * smooth((j - 0.56) * 2.4))
+                } else if matches!(finish, Finish::Lining) {
+                    0.73 + 0.22 * smooth(j * 2.42)
+                } else if matches!(finish, Finish::Pad) {
+                    // Ambient occlusion inside the cushion and at its outer seam.
+                    (0.71 + 0.29 * smooth(j * 4.8)) * (1. - 0.60 * smooth((j - 0.51) * 3.80))
+                } else {
+                    1.
+                }
+            },
+        )
+    }
+    fn composite(
+        &self,
+        canvas: &mut [u32],
+        width: usize,
+        x0: usize,
+        y0: usize,
+        n: usize,
+        ss: usize,
+    ) {
+        #[inline(always)]
+        fn sample(p: Pixel, background: u32) -> u32 {
+            if p.depth > -400. {
+                p.color
+            } else {
+                background
+            }
+        }
+        debug_assert!(ss == 1 || ss == 2);
+        debug_assert_eq!(self.size, ss * n);
+        let rows = canvas[y0 * width..].chunks_exact_mut(width).take(n);
+        for (row, samples) in rows.zip(self.depth.chunks_exact(ss * self.size)) {
+            let dest = &mut row[x0..x0 + n];
+            if ss == 1 {
+                for (dst, &p) in dest.iter_mut().zip(samples) {
+                    if p.depth > -400. {
+                        *dst = 0xff000000 | p.color;
+                    }
+                }
+                continue;
+            }
+            // Four samples per pixel. The unused byte between red and blue
+            // absorbs the carry. Preserve the exact truncation of the average.
+            let (top, bottom) = samples.split_at(self.size);
+            for ((dst, a), b) in dest
+                .iter_mut()
+                .zip(top.chunks_exact(2))
+                .zip(bottom.chunks_exact(2))
+            {
+                // Do not make the transparent corners of a capsule opaque.
+                if *dst >> 24 != 255
+                    && a[0].depth <= -400.
+                    && a[1].depth <= -400.
+                    && b[0].depth <= -400.
+                    && b[1].depth <= -400.
+                {
+                    continue;
+                }
+                let (p, q, r, s) = (
+                    sample(a[0], *dst),
+                    sample(a[1], *dst),
+                    sample(b[0], *dst),
+                    sample(b[1], *dst),
+                );
+                let avg =
+                    |mask: u32| (((p & mask) + (q & mask) + (r & mask) + (s & mask)) >> 2) & mask;
+                *dst = 0xff000000 | avg(0xff00ff) | avg(0xff00);
+            }
+        }
+    }
+}
+impl Scene {
+    // A neutral two-way monitor when Windows has no matching model.
+    fn monitor(&mut self) {
+        use Finish::*;
+        self.box_rings(
+            &[
+                (-78., 0.03, 0.01),
+                (-78., 44., 5.),
+                (-76., 47., 7.),
+                (-73., 48., 8.),
+                (73., 48., 8.),
+                (76., 47., 7.),
+                (78., 44., 5.),
+                (78., 0.03, 0.01),
+            ],
+            Port,
+        );
+        for (y, r) in [(-27., 39.), (42., 21.)] {
+            let profile = [
+                (1., 47.6),
+                (1., 49.),
+                (0.966, 50.6),
+                (0.926, 51.),
+                (0.88, 50.5),
+                (0.776, 52.4),
+                (0.68, 51.8),
+                (0.56, 49.3),
+                (0.32, 48.4),
+                (0.27, 50.7),
+                (0.16, 53.1),
+                (0., 53.9),
+            ];
+            for (lo, hi, mat) in [
+                (0, 2, Dial),
+                (2, 4, Satin),
+                (4, 6, Hole),
+                (6, 8, Chrome),
+                (8, 11, Dial),
+            ] {
+                self.patch(48, hi - lo, mat, &|u, v| {
+                    let (q, z) = profile[lo + ((hi - lo) as f32 * v + 0.5) as usize];
+                    V(cos(u * TAU) * r * q, y + sin(u * TAU) * r * q, z)
+                })
+            }
+        }
+    }
+    fn product(&mut self, kind: Kind, appearance: Appearance, t: f32) {
+        if kind == Kind::Speaker {
+            self.monitor()
+        } else if matches!(kind, Kind::Mini | Kind::Tower) {
+            self.station(kind, appearance, t)
+        } else if let Appearance::Beats(style) = appearance {
+            self.beats(style)
+        } else if kind == Kind::Buds {
+            self.pods(t, appearance)
+        } else if kind == Kind::Phones {
+            self.headset(appearance == Appearance::Vault)
+        } else {
+            self.max(appearance)
+        }
+    }
+}
+// A fixed pose of the same model, averaged into a premultiplied DIB.
+// Limit the supersampled surface on high-DPI monitors.
+pub fn glyph(out: &mut [u32], size: usize, kind: Kind, appearance: Appearance) {
+    let ss = if size <= 72 { 4 } else { 2 };
+    let (turn, tilt, scale) = match kind {
+        Kind::Mini | Kind::Tower => (-0.145, 0.25, 1.10),
+        Kind::Phones => (-0.55, 0.08, 1.025),
+        Kind::Buds => (0.07, 0.05, 1.02),
+        Kind::Max => (-0.74, 0.055, 1.04),
+        Kind::Speaker => (-0.32, 0.105, 1.075),
+    };
+    let mut scene = Scene::new(size * ss, turn, tilt, scale);
+    scene.product(kind, appearance, 5.4);
+    for (i, dest) in out.iter_mut().enumerate() {
+        let start = (i / size * scene.size + i % size) * ss;
+        let (mut rb, mut g, mut a) = (0u32, 0u32, 0u32);
+        for y in 0..ss {
+            let offset = start + y * scene.size;
+            for p in &scene.depth[offset..offset + ss] {
+                if p.depth > -400. {
+                    rb += p.color & 0xff00ff;
+                    g += p.color & 0xff00;
+                    a += 255;
+                }
+            }
+        }
+        let n = (ss * ss) as u32;
+        *dest = ((a / n) << 24) | ((rb / n) & 0xff00ff) | ((g / n) & 0xff00);
+    }
+}
+#[cfg(test)]
+pub fn render(
+    canvas: &mut [u32],
+    width: usize,
+    dpi: u32,
+    kind: Kind,
+    appearance: Appearance,
+    t: f32,
+) {
+    let size = (216 * dpi / 96) as usize;
+    render_in(
+        canvas,
+        width,
+        (
+            width.saturating_sub(size) / 2,
+            (69 * dpi / 96) as usize,
+            size,
+        ),
+        kind,
+        appearance,
+        t,
+    )
+}
+// Paint a square completely inside the opaque face. Tooltip and card use
+// the same camera and materials, but can place the model independently.
+pub fn render_in(
+    canvas: &mut [u32],
+    width: usize,
+    rect: (usize, usize, usize),
+    kind: Kind,
+    appearance: Appearance,
+    t: f32,
+) {
+    let (x, y, size) = rect;
+    if size == 0
+        || size > width
+        || x > width - size
+        || y.saturating_add(size) > canvas.len() / width
+    {
+        return;
+    }
+    let buds = kind == Kind::Buds;
+    let ss = if size <= 432 { 2 } else { 1 };
+    let (turn, tilt, scale) = if kind == Kind::Speaker {
+        (
+            0.48 - 1.03 * smooth(t / 3.1) + 0.29 * smooth((t - 3.1) / 2.3),
+            0.115,
+            1.045,
+        )
+    } else if matches!(kind, Kind::Mini | Kind::Tower) {
+        station::angle(kind, t)
+    } else if matches!(appearance, Appearance::Beats(_)) && buds {
+        let sweep = smooth(t / 2.74) - smooth((t - 2.74) / 2.64);
+        (0.43 - 0.86 * sweep, 0.11 + 0.14 * sweep, 1.015)
+    } else if buds {
+        (
+            0.21 - 0.65 * smooth((t - 0.35) / 1.81) + 0.94 * smooth((t - 2.16) / 1.7)
+                - 0.50 * smooth((t - 3.86) / 1.49),
+            0.16 - 0.12 * smooth((t - 1.25) / 1.03) + 0.10 * smooth((t - 2.3) / 1.31)
+                - 0.12 * smooth((t - 3.61) / 1.74),
+            if appearance == Appearance::LongStem {
+                0.90
+            } else {
+                1.015
+            },
+        )
+    } else if kind == Kind::Phones {
+        (
+            0.82 - 1.8 * smooth(t / 3.36) + 0.19 * smooth((t - 3.36) / 1.97),
+            0.083,
+            0.97,
+        )
+    } else {
+        // Constant angular speed. The crown comes into view on the second
+        // profile. Keep the same scale during the entire card entrance.
+        (max::yaw(t), -0.007, 0.992)
+    };
+    let mut painter = Scene::new(
+        size * ss,
+        turn,
+        tilt,
+        if kind == Kind::Max {
+            scale
+        } else {
+            scale * (0.86 + 0.14 * smooth((t + 0.01) / 0.51))
+        },
+    );
+    painter.product(kind, appearance, t);
+    painter.composite(canvas, width, x, y, size, ss);
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn packed_rgb_preserves_clamping_truncation_and_material() {
+        for c in [
+            V(-50., 55.999, 255.5),
+            V(1., 127., 254.),
+            V(255., 0., 0.),
+            V(f32::NAN, 0., 223.),
+        ] {
+            let vertex = |x, y| Vertex {
+                p: V(x, y, 1.),
+                c,
+                uv: V::default(),
+            };
+            let mut scene = Scene::new(4, 0., 0., 1.);
+            scene.triangle(
+                vertex(0., 0.),
+                vertex(3., 0.),
+                vertex(0., 3.),
+                Finish::Cloth,
+            );
+            assert_eq!(scene.depth[0].color, c.rgb() | 0x0100_0000);
+        }
+    }
+    #[test]
+    fn thumbnail_silhouettes_fit_inside_the_volume_icon() {
+        use Appearance::*;
+        for (kind, finish) in [
+            (Kind::Mini, Station(StationColor::White)),
+            (Kind::Tower, Station(StationColor::Navy)),
+            (Kind::Phones, Vault),
+            (Kind::Phones, Neutral),
+            (Kind::Max, SpaceGray),
+            (Kind::Buds, Neutral),
+            (Kind::Buds, OpenFit),
+            (Kind::Buds, LongStem),
+            (Kind::Buds, Beats(BeatsStyle::Wire)),
+            (Kind::Buds, Beats(BeatsStyle::Hook)),
+            (Kind::Buds, Beats(BeatsStyle::Sport)),
+        ] {
+            for edge in [44, 66, 88] {
+                let mut bitmap = vec![0; edge * edge];
+                glyph(&mut bitmap, edge, kind, finish);
+                assert!(bitmap.iter().any(|p| *p >> 24 > 220));
+                let clipped = bitmap
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, p)| {
+                        **p >> 24 > 128
+                            && (i % edge == 0
+                                || i % edge == edge - 1
+                                || i / edge == 0
+                                || i / edge == edge - 1)
+                    })
+                    .count();
+                assert_eq!(clipped, 0, "{kind:?} {finish:?} edge {edge}");
+            }
+        }
+    }
+    #[test]
+    #[ignore = "visual check of the model silhouettes and finishes"]
+    fn sheets() {
+        use Appearance::*;
+        let dir = std::path::PathBuf::from(std::env::var_os("TRAYPODS_PREVIEW").unwrap());
+        let n = 216;
+        let w = n * 4;
+        let h = n * 2;
+        let turns = [0.33, 0.88, 1.55, 2.06, 2.75, 3.5, 4.21, 5.37];
+        let finishes = core::array::from_fn(|i| Station(StationColor::ALL[i % 4]));
+        let samples = [1.95, 1.95, 1.95, 1.95, 5.4, 5.4, 5.4, 5.4];
+        let mut pixels = vec![0xfffbfbfcu32; w * h];
+        for (name, kind, time, swatches) in [
+            ("mini-finishes", Kind::Mini, samples, finishes),
+            ("tower-finishes", Kind::Tower, samples, finishes),
+            (
+                "earphones",
+                Kind::Buds,
+                samples,
+                [
+                    Beats(BeatsStyle::InEar),
+                    Beats(BeatsStyle::Hook),
+                    Beats(BeatsStyle::Wing),
+                    Beats(BeatsStyle::Wire),
+                    Beats(BeatsStyle::Sport),
+                    Beats(BeatsStyle::Hook),
+                    Beats(BeatsStyle::Wing),
+                    Beats(BeatsStyle::Wire),
+                ],
+            ),
+            ("miniature", Kind::Mini, turns, [Neutral; 8]),
+            ("midnight", Kind::Tower, turns, [Neutral; 8]),
+            ("headset", Kind::Phones, turns, [Vault; 8]),
+            ("metal", Kind::Max, turns, [SpaceGray; 8]),
+            (
+                "paint",
+                Kind::Max,
+                [5.4; 8],
+                [
+                    SpaceGray, Silver, Green, SkyBlue, Pink, Blue, Purple, Midnight,
+                ],
+            ),
+            (
+                "case",
+                Kind::Buds,
+                [0.2, 0.45, 0.72, 0.95, 1.35, 2.25, 3.3, 5.33],
+                [Neutral; 8],
+            ),
+            (
+                "shapes",
+                Kind::Buds,
+                [0.25, 1.15, 2.52, 5.3, 0.25, 1.15, 2.52, 5.3],
+                [
+                    LongStem, LongStem, LongStem, LongStem, OpenFit, OpenFit, OpenFit, OpenFit,
+                ],
+            ),
+        ] {
+            for (i, &t) in time.iter().enumerate() {
+                let mut data = vec![0xfffbfbfc; 380 * 392];
+                render(&mut data, 380, 96, kind, swatches[i], t);
+                for row in 0..n {
+                    let offset = (i / 4 * n + row) * w + (i % 4) * n;
+                    let idx = (69 + row) * 380 + 82;
+                    pixels[offset..offset + n].copy_from_slice(&data[idx..idx + n]);
+                }
+            }
+            let (w, h) = (w as i32, h as i32);
+            let mut file = b"BM".to_vec();
+            for n in [
+                54 + w * h * 4,
+                0,
+                54,
+                40,
+                w,
+                -h,
+                0x200001,
+                0,
+                w * h * 4,
+                0,
+                0,
+                0,
+                0,
+            ] {
+                file.extend(n.to_le_bytes())
+            }
+            for &px in &pixels {
+                file.extend(px.to_le_bytes())
+            }
+            std::fs::write(dir.join(format!("{name}.bmp")), file).unwrap();
+        }
+    }
+    #[test]
+    fn sin_accuracy() {
+        for k in -128..=128 {
+            let v = k as f32 * TAU / 128.;
+            assert!((v.sin() - sin(v)).abs() < 0.00001)
+        }
+    }
+    #[test]
+    fn animation_moves_without_clipping() {
+        use Appearance::*;
+        for (kind, appearance) in [
+            (Kind::Mini, Neutral),
+            (Kind::Tower, Neutral),
+            (Kind::Tower, Station(StationColor::White)),
+            (Kind::Tower, Station(StationColor::Graphite)),
+            (Kind::Tower, Station(StationColor::Burgundy)),
+            (Kind::Mini, Station(StationColor::Navy)),
+            (Kind::Mini, Station(StationColor::Graphite)),
+            (Kind::Mini, Station(StationColor::Burgundy)),
+            (Kind::Max, SpaceGray),
+            (Kind::Buds, Neutral),
+            (Kind::Buds, OpenFit),
+            (Kind::Buds, LongStem),
+            (Kind::Phones, Neutral),
+            (Kind::Phones, Vault),
+            (Kind::Speaker, Neutral),
+        ] {
+            let mut prev = None;
+            for t in [0.25, 1.3, 3.4, 5.4] {
+                let mut data = vec![0xffffffff; 380 * 392];
+                render(&mut data, 380, 96, kind, appearance, t);
+                let mut coverage = 0;
+                for i in 0..data.len() {
+                    if data[i] != 0xffffffff {
+                        let (x, y) = (i % 380, i / 380);
+                        assert!(
+                            x > 82 && x < 297 && y > 69 && y < 284,
+                            "{kind:?} {appearance:?} t={t} x={x} y={y}"
+                        );
+                        coverage += 1
+                    }
+                }
+                assert!(
+                    coverage > 4900,
+                    "{kind:?} {appearance:?} t={t} coverage={coverage}"
+                );
+                if let Some(p) = prev {
+                    assert_ne!(coverage, p)
+                }
+                prev = Some(coverage)
+            }
+        }
+    }
+    #[test]
+    #[ignore = "full rotation and every clamshell frame, intended for release checks"]
+    fn every_frame_fits() {
+        use Appearance::*;
+        for (kind, appearance) in [
+            (Kind::Buds, Beats(BeatsStyle::Wing)),
+            (Kind::Buds, Beats(BeatsStyle::InEar)),
+            (Kind::Buds, Beats(BeatsStyle::Wire)),
+            (Kind::Buds, Beats(BeatsStyle::Sport)),
+            (Kind::Buds, Beats(BeatsStyle::Hook)),
+            (Kind::Phones, Beats(BeatsStyle::Headband)),
+            (Kind::Mini, Neutral),
+            (Kind::Tower, Neutral),
+            (Kind::Tower, Station(StationColor::White)),
+            (Kind::Tower, Station(StationColor::Graphite)),
+            (Kind::Tower, Station(StationColor::Burgundy)),
+            (Kind::Mini, Station(StationColor::Navy)),
+            (Kind::Mini, Station(StationColor::Graphite)),
+            (Kind::Mini, Station(StationColor::Burgundy)),
+            (Kind::Max, SpaceGray),
+            (Kind::Buds, Neutral),
+            (Kind::Buds, OpenFit),
+            (Kind::Buds, LongStem),
+            (Kind::Phones, Vault),
+            (Kind::Phones, Neutral),
+            (Kind::Speaker, Neutral),
+        ] {
+            let mut data = vec![0xff102030; 380 * 392];
+            let mut extent = (380, 392, 0, 0);
+            for ms in (0..5500).step_by(40) {
+                data.fill(0xff102030);
+                render(&mut data, 380, 96, kind, appearance, ms as f32 * 0.001);
+                for (i, &c) in data.iter().enumerate() {
+                    if c == 0xff102030 {
+                        continue;
+                    }
+                    let (x, y) = (i % 380, i / 380);
+                    assert!(
+                        x > 82 && x < 297 && y > 69 && y < 284,
+                        "{kind:?} {appearance:?} t={ms} x={x} y={y}"
+                    );
+                    if kind == Kind::Buds {
+                        assert!(
+                            y < 266,
+                            "case overlaps battery labels at {ms} ms ({x}, {y})"
+                        )
+                    }
+                    extent = (
+                        extent.0.min(x),
+                        extent.1.min(y),
+                        extent.2.max(x),
+                        extent.3.max(y),
+                    );
+                }
+            }
+            println!("checked {kind:?} {appearance:?} extent {extent:?}");
+        }
+    }
+    #[test]
+    fn different_models_drive_different_pixels() {
+        use Appearance::*;
+        let picture = |kind, appearance| {
+            let mut data = vec![0xffffffff; 380 * 392];
+            render(&mut data, 380, 96, kind, appearance, 5.4);
+            data
+        };
+        for (kind, a, b) in [
+            (Kind::Max, Neutral, SpaceGray),
+            (Kind::Max, SpaceGray, Silver),
+            (Kind::Max, SkyBlue, Blue),
+            (Kind::Buds, Neutral, OpenFit),
+            (Kind::Buds, OpenFit, LongStem),
+            (Kind::Phones, Neutral, Vault),
+            (Kind::Tower, Neutral, Station(StationColor::White)),
+            (Kind::Mini, Neutral, Station(StationColor::Navy)),
+        ] {
+            let x = picture(kind, a);
+            let y = picture(kind, b);
+            assert!(x.iter().zip(y.iter()).filter(|(a, b)| a != b).count() > 310);
+        }
+    }
+}

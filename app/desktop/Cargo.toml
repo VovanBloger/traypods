@@ -1,0 +1,55 @@
+[package]
+name = "TrayPods"
+version = "0.1.7"
+edition = "2021"
+publish = false
+license = "MIT"
+description = "Lightweight Bluetooth audio and device controls for Windows"
+default-run = "TrayPods"
+
+[features]
+default = []
+
+[dependencies.windows-sys]
+version = "=0.61.2"
+features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_Dwm",
+    "Win32_Devices_Bluetooth",
+    "Win32_Devices_DeviceAndDriverInstallation",
+    "Win32_Devices_Properties",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Environment",
+    "Win32_System_IO",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Pipes",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_UI_Accessibility",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging"
+]
+
+[dev-dependencies.windows-sys]
+version = "=0.61.2"
+features = ["Win32_System_StationsAndDesktops"]
+
+[profile.release]
+opt-level = "z"
+lto = true
+panic = "abort"
+codegen-units = 1
+strip = "symbols"
+debug = 0
+incremental = false
+
+[profile.dev]
+panic = "abort"
