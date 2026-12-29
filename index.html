@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ru" id="top">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TrayPods — наушники и колонки в трее Windows</title>
+  <meta name="description" content="Выбирайте аудиовыход, проверяйте заряд наушников и меняйте громкость. Попробуйте интерактивное демо TrayPods и скачайте приложение для Windows x64.">
+  <link rel="canonical" href="https://vovanbloger.github.io/traypods/">
+  <meta name="theme-color" content="#fafafe">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="TrayPods — весь звук в один клик">
+  <meta property="og:description" content="Переключайте наушники и колонки из трея Windows или с клавиатуры. Посмотрите, как это работает.">
+  <meta property="og:url" content="https://vovanbloger.github.io/traypods/">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:image" content="https://vovanbloger.github.io/traypods/media/cover.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="TrayPods для Windows. Карточка подключения AirPods Max на фоне фиолетовых волн.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="./traypods.svg" type="image/svg+xml">
+  <link rel="preload" href="./fonts/onest-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./fonts/onest-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./demo.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">К содержанию</a>
+  <header class="wrap nav">
+    <a class="brand" href="#top" aria-label="TrayPods, в начало"><img width="38" height="38" src="./traypods.svg" alt="">TrayPods</a>
+    <nav aria-label="Навигация">
+      <a href="#devices">Устройства</a>
+      <a href="#features">Управление</a>
+      <a href="#start">Как запустить</a>
+    </nav>
+    <a class="github" href="https://github.com/VovanBloger/traypods"><svg aria-hidden="true" focusable="false" class="icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M12 1.1a11 11 0 0 0-3.48 21.44c.55.1.75-.24.75-.53v-2.05c-3.06.66-3.71-1.3-3.71-1.3-.5-1.27-1.23-1.61-1.23-1.61-1-.68.08-.67.08-.67 1.1.08 1.69 1.14 1.69 1.14.98 1.69 2.58 1.2 3.21.92.1-.72.39-1.2.7-1.48-2.44-.28-5.01-1.22-5.01-5.44 0-1.2.43-2.18 1.14-2.95-.12-.28-.5-1.4.1-2.91 0 0 .92-.29 3.02 1.13A10.55 10.55 0 0 1 12 6.42c.93 0 1.88.12 2.75.37 2.1-1.42 3.02-1.13 3.02-1.13.6 1.51.22 2.63.11 2.91.71.77 1.14 1.75 1.14 2.95 0 4.23-2.58 5.16-5.04 5.43.4.35.75 1.02.75 2.07v2.99c0 .29.2.64.76.53A11 11 0 0 0 12 1.1Z"/></svg>GitHub<svg aria-hidden="true" focusable="false" class="icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5m-12 0h12v12"/></svg></a>
+  </header>
+  <main id="main">
+    <section class="wrap hero" id="devices" aria-labelledby="headline">
+      <div class="intro">
+        <div class="version"><a href="https://github.com/VovanBloger/traypods/releases/tag/v0.1.7">Версия 0.1.7</a><span>Для Windows x64</span></div>
+        <h1 id="headline">Весь звук<br><span>в один клик.</span></h1>
+        <p class="lead">Переключайте наушники и&nbsp;колонки из&nbsp;трея Windows. Следите за&nbsp;зарядом и&nbsp;меняйте громкость прямо на&nbsp;экране.</p>
+        <div class="action">
+          <a href="https://github.com/VovanBloger/traypods/releases/download/v0.1.7/TrayPods.exe" class="download cta-violet" download="TrayPods.exe"><svg aria-hidden="true" focusable="false" class="icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2h9.35v9.35H2zm10.65 0H22v9.35h-9.35zM2 12.65h9.35V22H2zm10.65 0H22V22h-9.35z" stroke="none" fill="currentColor"/></svg><span>Скачать TrayPods</span><svg aria-hidden="true" focusable="false" class="icon dl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg></a>
+          <span class="facts">EXE<span>258&nbsp;КБ</span>Без установки</span>
+        </div>
+      </div>
+      <div class="showroom" data-theme="light" role="group" aria-label="Демонстрация карточек устройств">
+        <div class="wallpaper"></div>
+        <div class="tools need-js">
+          <div class="switch theme" role="group" aria-label="Тема демонстрации">
+            <button type="button" data-theme="light" title="Светлая тема" aria-label="Светлая тема" aria-pressed="true"><svg aria-hidden="true" focusable="false" class="icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.3"/><path d="M12 1.7v2m0 16.6v2M1.7 12h2m16.6 0h2M4.7 4.7l1.4 1.4m11.8 11.8 1.4 1.4m0-14.6-1.4 1.4M6.1 17.9l-1.4 1.4"/></svg></button>
+            <button type="button" data-theme="dark" title="Тёмная тема" aria-label="Тёмная тема" aria-pressed="false"><svg aria-hidden="true" focusable="false" class="icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 14.7A9 9 0 0 1 9.3 3.2a9 9 0 1 0 11.5 11.5Z"/></svg></button>
+          </div>
+          <button type="button" class="motion" id="motion" title="Приостановить анимацию" aria-label="Приостановить анимацию"><svg aria-hidden="true" focusable="false" class="icon playing" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="3.6" d="M8.5 6v12m7-12v12"/></svg><svg aria-hidden="true" focusable="false" class="icon paused" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" d="m7.5 5 11 7-11 7Z"/></svg></button>
+        </div>
+        <div class="device-area">
+          <div class="device-card">
+            <img class="poster" src="./media/max-light.webp" width="596" height="618" alt="AirPods Max, примерный заряд 80%" fetchpriority="high">
+            <video class="clip" width="596" height="618" aria-hidden="true" muted playsinline loop disablepictureinpicture preload="none"></video>
+            <button type="button" class="close need-js" title="Скрыть карточку" aria-label="Скрыть карточку"></button>
+          </div>
+          <button type="button" id="restore" hidden><svg aria-hidden="true" focusable="false" class="icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 10a8.5 8.5 0 1 1 .6 6M3.8 4v6h6"/></svg>Показать карточку</button>
+        </div>
+        <div class="dock need-js" role="group" aria-label="Выберите устройство">
+          <button type="button" data-device="max" data-label="AirPods Max" aria-pressed="true" aria-label="AirPods Max"><img src="./media/icon-max.webp" alt="" width="56" height="56"><span class="tip" aria-hidden="true">AirPods Max</span></button>
+          <button type="button" data-device="pro" data-label="AirPods Pro" aria-pressed="false" aria-label="AirPods Pro"><img src="./media/icon-pro.webp" alt="" width="56" height="56"><span class="tip" aria-hidden="true">AirPods Pro</span></button>
+          <button type="button" data-device="vault" data-label="Vault White" aria-pressed="false" aria-label="Vault White"><img src="./media/icon-vault.webp" alt="" width="56" height="56"><span class="tip" aria-hidden="true">Vault White</span></button>
+          <button type="button" data-device="mini" data-label="Станция Мини 2" aria-pressed="false" aria-label="Станция Мини 2"><img src="./media/icon-mini.webp" alt="" width="56" height="56"><span class="tip" aria-hidden="true">Станция Мини 2</span></button>
+          <button type="button" data-device="tower" data-label="Станция Макс" aria-pressed="false" aria-label="Станция Макс"><img src="./media/icon-tower.webp" alt="" width="56" height="56"><span class="tip" aria-hidden="true">Станция Макс</span></button>
+        </div>
+        <p class="sr" id="card-state" aria-live="polite"></p>
+      </div>
+    </section>
+    <section id="features" class="wrap features" aria-labelledby="try">
+      <div class="section-head">
+        <h2 id="try">Попробуйте сами</h2>
+        <p class="need-js">Демо меняет только эту страницу.<br> Громкость на устройстве не изменится.</p>
+        <noscript>Для интерактивных примеров нужен JavaScript. Ссылки на скачивание работают и без него.</noscript>
+      </div>
+      <div class="duo">
+        <article class="feature">
+          <div class="feature-copy">
+            <div class="feature-title"><svg aria-hidden="true" focusable="false" class="icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 4-4M5 8l4 4M5 8h14m0 8-4 4m4-4-4-4m4 4H5"/></svg><h3>Быстрая смена выхода</h3></div>
+            <p>Нажмите на устройство или на клавиши под меню. В&nbsp;TrayPods можно выбрать выходы для переключения и&nbsp;задать своё сочетание.</p>
+          </div>
+          <div class="sample route">
+            <div class="tray" role="group" aria-label="Демонстрация переключения выходов">
+              <img id="menu" src="./media/tray-vault-light.webp" alt="Меню TrayPods, выбран выход Vault White" width="655" height="656">
+              <div class="tray-hotspots need-js">
+                <button type="button" data-audio="vault" aria-label="Vault White" aria-pressed="true"></button>
+                <button type="button" data-audio="mini" aria-label="Станция Мини 2" aria-pressed="false"></button>
+                <button type="button" data-audio="tower" aria-label="Станция Макс" aria-pressed="false"></button>
+                <button type="button" data-audio="max" aria-label="AirPods Max" aria-pressed="false"></button>
+              </div>
+              <button type="button" class="cycle need-js" aria-label="Следующий выход"></button>
+            </div>
+            <button type="button" class="shortcut need-js" aria-label="Попробовать сочетание Ctrl, Alt и Пробел">
+              <kbd>Ctrl</kbd><span>+</span><kbd>Alt</kbd><span>+</span><kbd>Пробел</kbd>
+            </button>
+            <p class="sr" id="route-state" aria-live="polite"></p>
+          </div>
+        </article>
+        <article class="feature">
+          <div class="feature-copy">
+            <div class="feature-title"><svg aria-hidden="true" focusable="false" class="icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4m4.5-8v12M12 3v18m4.5-14v10m4.5-7v4" stroke-width="2.1"/></svg><h3>Громкость на виду</h3></div>
+            <p>Передвиньте ползунок и сравните два положения панели. В&nbsp;приложении выберите «Настройки» и&nbsp;откройте раздел «Громкость».</p>
+          </div>
+          <div class="sample level">
+            <div class="volume-screen" data-place="island">
+              <div class="ripples" aria-hidden="true"></div>
+              <div class="hud">
+                <input class="need-js" type="range" min="0" max="100" value="58" id="volume" aria-label="Громкость в демонстрации">
+              </div>
+            </div>
+            <div class="switch placement need-js" role="group" aria-label="Положение панели громкости">
+              <button type="button" data-place="island" aria-pressed="true">Сверху</button>
+              <button type="button" data-place="bottom" aria-pressed="false">Снизу</button>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+    <section class="wrap setup" id="start" aria-labelledby="how">
+      <div class="help">
+        <h2 id="how">Как запустить</h2>
+        <p>Сохраните <strong>TrayPods.exe</strong> в&nbsp;папку с&nbsp;правом записи и&nbsp;откройте двойным кликом. Фиолетовый значок появится в&nbsp;трее рядом с&nbsp;часами. Если он скрыт, нажмите стрелку вверх.</p>
+        <div class="faq">
+          <details>
+            <summary>Как выбрать устройство?<svg aria-hidden="true" focusable="false" class="icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+            <p>Сначала подключите устройство к Windows. Откройте меню TrayPods и нажмите на его название левой кнопкой. Правая кнопка открывает настройки устройства. Для переключения по кругу используйте <strong>Ctrl + Alt + Пробел</strong>. Список устройств можно изменить в разделе «Настройки → Переключение выходов».</p>
+          </details>
+          <details>
+            <summary>Какие наушники и колонки подойдут?<svg aria-hidden="true" focusable="false" class="icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+            <p>TrayPods работает с выходами воспроизведения Windows, включая USB, проводные и Bluetooth-устройства. Для некоторых моделей есть отдельные анимации. Остальные получают значок по типу устройства. Для Станций доступны обычные функции Bluetooth и выбор цвета.</p>
+          </details>
+          <details>
+            <summary>Почему заряд бывает приблизительным?<svg aria-hidden="true" focusable="false" class="icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+            <p>Данные зависят от устройства и драйвера. Если наушники передают только приблизительный уровень заряда, рядом с числом появится знак ≈. Когда значение недоступно, на карточке видно состояние подключения.</p>
+          </details>
+          <details>
+            <summary>Где хранятся настройки?<svg aria-hidden="true" focusable="false" class="icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+            <p>В файле <strong>TrayPods.ini</strong> в папке с приложением. Для обновления выберите «Закрыть приложение» в трее, замените EXE и запустите его снова. Чтобы удалить программу, закройте её и удалите EXE и файл настроек.</p>
+          </details>
+        </div>
+      </div>
+      <aside class="package" aria-label="Файл для Windows">
+        <div class="package-head"><img src="./traypods.svg" width="56" height="56" alt=""><div><h3>TrayPods</h3><span>0.1.7 · Windows x64</span></div></div>
+        <a href="https://github.com/VovanBloger/traypods/releases/download/v0.1.7/TrayPods.exe" class="download cta-inverse" download="TrayPods.exe"><svg aria-hidden="true" focusable="false" class="icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2h9.35v9.35H2zm10.65 0H22v9.35h-9.35zM2 12.65h9.35V22H2zm10.65 0H22V22h-9.35z" stroke="none" fill="currentColor"/></svg><span>Скачать TrayPods</span><svg aria-hidden="true" focusable="false" class="icon dl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg></a>
+        <p class="file-note">Один EXE, 263 680&nbsp;байт. У файла нет цифровой подписи. При первом запуске Windows может показать предупреждение о неизвестном издателе.</p>
+        <div class="hash">
+          <div class="hash-head"><a href="https://github.com/VovanBloger/traypods/releases/download/v0.1.7/SHA256SUMS.txt">SHA-256<svg aria-hidden="true" focusable="false" class="icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5m-12 0h12v12"/></svg></a><button type="button" id="copy" class="need-js" aria-label="Скопировать SHA-256"><svg aria-hidden="true" focusable="false" class="icon original" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="8" width="12" height="13" rx="2.6"/><path d="M15 5V4a1.5 1.5 0 0 0-1.5-1.5h-9A1.5 1.5 0 0 0 3 4v10A1.5 1.5 0 0 0 4.5 15.5H6"/></svg><svg aria-hidden="true" focusable="false" class="icon copied" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg><span aria-live="polite">Скопировать</span></button></div>
+          <code id="digest">f4c2ed4bc1e9d3865bab0605cde0166619ddf89fdf037d4fc1dc698aeb6ba6e2</code>
+        </div>
+      </aside>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap footer-row">
+      <a class="brand" href="#top" aria-label="TrayPods, в начало"><img width="38" height="38" src="./traypods.svg" alt="">TrayPods</a>
+      <div class="foot-links">
+        <a href="https://github.com/VovanBloger/traypods/releases/tag/v0.1.7">О выпуске <svg aria-hidden="true" focusable="false" class="icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5m-12 0h12v12"/></svg></a>
+        <a href="./THIRD-PARTY-NOTICES.txt">Компоненты</a>
+        <a href="./fonts/OFL.txt">Шрифт Onest</a>
+        <a href="https://github.com/VovanBloger/traypods">GitHub <svg aria-hidden="true" focusable="false" class="icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5m-12 0h12v12"/></svg></a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

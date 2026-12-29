@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1080" viewBox="0 0 1200 1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" x2=".85" y2="1">
+      <stop stop-color="#ccbffa"/><stop offset=".35" stop-color="#b8befb"/><stop offset=".65" stop-color="#839fff"/><stop offset="1" stop-color="#6255e4"/>
+    </linearGradient>
+    <radialGradient id="day" cx=".15" cy=".05" r=".74">
+      <stop stop-color="#ffe0fc"/><stop offset=".52" stop-color="#e8d9ff" stop-opacity=".48"/><stop offset="1" stop-color="#f6e1ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="a" gradientUnits="userSpaceOnUse" x1="0" y1="210" x2="320" y2="485">
+      <stop stop-color="#e2f1ff"/><stop offset=".32" stop-color="#b6d8ff"/><stop offset=".65" stop-color="#9088fa"/><stop offset="1" stop-color="#5b50d6"/>
+    </linearGradient>
+    <linearGradient id="b" gradientUnits="userSpaceOnUse" x1="945" y1="20" x2="1270" y2="312">
+      <stop stop-color="#fff4ff"/><stop offset=".17" stop-color="#ecceff"/><stop offset=".43" stop-color="#b69afb"/><stop offset=".69" stop-color="#8066ef"/><stop offset="1" stop-color="#473fc6"/>
+    </linearGradient>
+    <linearGradient id="c" gradientUnits="userSpaceOnUse" x1="1010" y1="313" x2="1175" y2="725">
+      <stop stop-color="#ffddfc"/><stop offset=".21" stop-color="#d4a3ff"/><stop offset=".54" stop-color="#8967f1"/><stop offset="1" stop-color="#4432bc"/>
+    </linearGradient>
+    <linearGradient id="d" gradientUnits="userSpaceOnUse" x1="85" y1="433" x2="153" y2="910">
+      <stop stop-color="#8a7dfb"/><stop offset=".32" stop-color="#868fff"/><stop offset=".6" stop-color="#5550e4"/><stop offset=".99" stop-color="#342596"/>
+    </linearGradient>
+    <linearGradient id="e" gradientUnits="userSpaceOnUse" x1="375" y1="685" x2="595" y2="1060">
+      <stop stop-color="#d4fcff"/><stop offset=".12" stop-color="#98dbff"/><stop offset=".44" stop-color="#658cff"/><stop offset=".69" stop-color="#614be4"/><stop offset="1" stop-color="#392589"/>
+    </linearGradient>
+    <linearGradient id="f" gradientUnits="userSpaceOnUse" x1="785" y1="620" x2="950" y2="1050">
+      <stop stop-color="#d9b6ff"/><stop offset=".27" stop-color="#9887ff"/><stop offset=".67" stop-color="#4d54dc"/><stop offset="1" stop-color="#3938b5"/>
+    </linearGradient>
+    <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="995" y1="735" x2="1130" y2="1090">
+      <stop stop-color="#acfaff"/><stop offset=".36" stop-color="#87bcff"/><stop offset=".86" stop-color="#687bf7"/><stop offset="1" stop-color="#7264ef"/>
+    </linearGradient>
+    <linearGradient id="h" gradientUnits="userSpaceOnUse" x1="227" y1="762" x2="195" y2="1122">
+      <stop stop-color="#efd9ff"/><stop offset=".18" stop-color="#dfaaff"/><stop offset=".49" stop-color="#a471f4"/><stop offset="1" stop-color="#6140d6"/>
+    </linearGradient>
+    <radialGradient id="shadow">
+      <stop stop-color="#241071" stop-opacity=".48"/><stop offset="1" stop-color="#4231bf" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="light"><stop stop-color="#fff" stop-opacity=".47"/><stop offset="1" stop-color="#ffeaff" stop-opacity="0"/></radialGradient>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="3" stitchTiles="stitch"/></filter>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H1200V1080H0z"/>
+  <path fill="url(#day)" d="M0 0H1200V1080H0z"/>
+  <ellipse cx="670" cy="295" rx="622" ry="450" fill="url(#light)"/>
+  <g stroke="#f4efff" stroke-opacity=".52" stroke-width="1.6">
+    <path d="M-40 140C190 212 223 448 502 406S912 82 942-65H1240V1130H-40Z" fill="url(#a)"/>
+    <path d="M-60 531C258 221 466 586 747 204C827 96 920-80 1168-51L1240-45V1110H-60Z" fill="url(#b)"/>
+    <path d="M-100 255C240 362 174 750 631 636S1049 156 1275 120V1130H-100Z" fill="url(#c)"/>
+    <path d="M-100 344C142 232 399 660 713 590S1071 288 1272 269V1130H-100Z" fill="url(#d)"/>
+    <path d="M-100 686C176 399 393 804 767 619C1007 500 1136 400 1280 477V1120H-100Z" fill="url(#e)"/>
+    <path d="M-60 791C259 1097 513 492 877 531C1046 548 1097 644 1240 583V1110H-60Z" fill="url(#f)"/>
+    <path d="M-50 765C260 626 463 971 795 906S1102 613 1280 609V1130H-50Z" fill="url(#h)"/>
+    <path d="M310 1116C602 891 711 726 935 732S1167 809 1264 714V1116Z" fill="url(#g)"/>
+  </g>
+  <ellipse cx="590" cy="581" rx="490" ry="502" fill="url(#shadow)"/>
+  <path d="M0 0H1200V1080H0z" opacity=".047" filter="url(#grain)"/>
+</svg>
