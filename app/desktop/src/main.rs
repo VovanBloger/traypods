@@ -6,17 +6,29 @@ extern crate alloc;
 mod app;
 mod art;
 #[allow(dead_code)]
-#[path = "../../src/endpoints.rs"]
+#[cfg_attr(feature = "mini2", path = "../../src/audio.rs")]
+#[cfg_attr(not(feature = "mini2"), path = "../../src/endpoints.rs")]
 mod audio;
 mod battery;
+#[cfg(feature = "mini2")]
+#[path = "../../src/blue.rs"]
+mod blue;
 mod card;
 mod catalog;
+#[cfg(feature = "mini2")]
+#[path = "../../src/child.rs"]
+mod child;
 #[path = "../../src/com.rs"]
 mod com;
+#[cfg(feature = "mini2")]
+#[path = "../../src/control.rs"]
+mod control;
 mod devices;
 mod events;
 mod kind;
 mod mesh;
+#[cfg(feature = "mini2")]
+mod mini;
 mod model_file;
 mod models;
 mod noise;
@@ -24,11 +36,22 @@ mod noise;
 #[path = "../../src/os.rs"]
 mod os;
 mod placement;
+#[cfg(feature = "mini2")]
+#[path = "../../src/player.rs"]
+mod player;
 mod policy;
 mod prefs;
+#[cfg(feature = "mini2")]
+mod profile;
+#[cfg(feature = "mini2")]
+#[path = "../../src/radio.rs"]
+mod radio;
 #[cfg(not(test))]
 #[path = "../../src/runtime.rs"]
 mod runtime;
+#[cfg(feature = "mini2")]
+#[path = "../../src/station.rs"]
+mod station;
 mod theme;
 mod ui;
 #[cfg(not(test))]

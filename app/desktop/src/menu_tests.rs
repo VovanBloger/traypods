@@ -21,7 +21,14 @@ fn endpoints(theme: Theme) -> (Settings, Vec<Device>) {
     {
         devices.push(Device {
             id: {
+                #[cfg(not(feature = "mini2"))]
                 let id = format!("{{0.0.0.00000000}}.{{aaaaaaaa-bbbb-cccc-dddd-{n:012}}}");
+                #[cfg(feature = "mini2")]
+                let id = if kind == Kind::Mini {
+                    crate::audio::mini_id().into()
+                } else {
+                    format!("{{0.0.0.00000000}}.{{aaaaaaaa-bbbb-cccc-dddd-{n:012}}}")
+                };
                 id
             },
             name: name.into(),
@@ -279,6 +286,7 @@ fn draw_every_level_in_both_themes_and_with_scaling() {
                 assert_eq!(GetMenuState(card, REPLAY, MF_BYCOMMAND) & MF_GRAYED, 0);
                 let station = menu.native.options_for(root, 1).unwrap();
                 let max = menu.native.options_for(root, 2).unwrap();
+                #[cfg(not(feature = "mini2"))]
                 for (menu, n) in [(station, 1u32), (max, 2)] {
                     assert_eq!(GetMenuItemCount(menu), 8);
                     for cmd in [24, 25] {
@@ -294,6 +302,12 @@ fn draw_every_level_in_both_themes_and_with_scaling() {
                     ] {
                         assert_eq!(GetMenuItemID(menu, i), cmd);
                     }
+                }
+                #[cfg(feature = "mini2")]
+                for (pos, cmd) in [(3, MINI_START), (4, MINI_BUFFER)] {
+                    assert_eq!(GetMenuItemID(station, pos), cmd);
+                    assert_ne!(GetMenuState(station, cmd, MF_BYCOMMAND) & MF_CHECKED, 0);
+                    assert_eq!(GetMenuState(max, cmd, MF_BYCOMMAND), u32::MAX);
                 }
                 let cycle = submenu(&menu, preferences, "Переключение выходов");
                 assert_eq!(GetMenuItemID(cycle, 0), EDIT_CYCLE);
@@ -382,6 +396,7 @@ fn review_menu() {
 // Capture the actual Win32 menu at 200% with reproducible, synthetic endpoints.
 // The website can switch the highlighted row without querying the visitor's PC.
 #[test]
+#[cfg(not(feature = "mini2"))]
 #[ignore = "export menu examples to TRAYPODS_PREVIEW"]
 fn gallery() {
     let mut ui = Ui::new().unwrap();

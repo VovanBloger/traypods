@@ -1,6 +1,6 @@
 [package]
 name = "TrayPods"
-version = "0.1.8"
+version = "0.1.9"
 edition = "2021"
 publish = false
 license = "MIT"
@@ -8,7 +8,12 @@ description = "Lightweight Bluetooth audio and device controls for Windows"
 default-run = "TrayPods"
 
 [features]
-default = []
+default = ["mini2"]
+mini2 = [
+    "windows-sys/Win32_NetworkManagement_IpHelper",
+    "windows-sys/Win32_NetworkManagement_Ndis",
+    "windows-sys/Win32_Networking_WinSock",
+]
 
 [dependencies.windows-sys]
 version = "=0.61.2"

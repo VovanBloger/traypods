@@ -20,7 +20,7 @@
     node.textContent = text;
     node.dataset.state = state;
   };
-  const promptText = fetch("./PROMPT.md?v=018").then(r => {
+  const promptText = fetch("./PROMPT.md?v=019").then(r => {
     if (!r.ok) throw Error();
     return r.text();
   }).catch(() => "");
@@ -280,7 +280,7 @@
     if (!engine || !catalog.has(key)) return;
     const id = ++sceneToken;
     if (!sampleCache.has(key)) {
-      sampleCache.set(key, fetch("./app/examples/" + key + ".traypods?v=018").then(r => {
+      sampleCache.set(key, fetch("./app/examples/" + key + ".traypods?v=019").then(r => {
         if (!r.ok) throw Error();
         return r.text();
       }));
@@ -302,7 +302,7 @@
   async function initialize() {
     if (engine) return;
     if (!pending) {
-      pending = fetch("./model.wasm?v=018").then(r => {
+      pending = fetch("./model.wasm?v=019").then(r => {
         if (!r.ok) throw Error();
         return r.arrayBuffer();
       }).then(bytes => WebAssembly.instantiate(bytes,{})).then(result => {

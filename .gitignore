@@ -7,3 +7,7 @@
 *.log
 **/menu-signal.csv
 __pycache__/
+*.ini.*
+*.ini-*
+*.tmp
+bluetooth-playback.json

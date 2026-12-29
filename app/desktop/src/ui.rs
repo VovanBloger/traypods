@@ -48,6 +48,10 @@ pub const REPLAY: u32 = 20;
 pub const PRIMARY: u32 = 21;
 pub const CURSOR: u32 = 22;
 pub const CARD_PREVIEW: u32 = 23;
+#[cfg(feature = "mini2")]
+pub const MINI_START: u32 = 24;
+#[cfg(feature = "mini2")]
+pub const MINI_BUFFER: u32 = 25;
 pub const HUD_BOTTOM: u32 = 26;
 pub const HUD_ISLAND: u32 = 27;
 pub const CARD_SIZE: u32 = 30;
@@ -195,6 +199,10 @@ impl Popup {
     pub fn dark(&self) -> bool {
         self.palette.is_some_and(|p| core::ptr::eq(p, &theme::DARK))
     }
+    #[cfg(feature = "mini2")]
+    pub fn rendered_ms(&self) -> u64 {
+        self.rendered
+    }
 }
 pub struct Ui {
     pub host: HWND,
@@ -308,6 +316,20 @@ impl Ui {
                 d.Anonymous.uVersion = NOTIFYICON_VERSION_4;
                 self.v4 = Shell_NotifyIconW(NIM_SETVERSION, &d) != 0
             }
+        }
+    }
+    #[cfg(feature = "mini2")]
+    pub fn mini_warning(&self, body: &str) {
+        if !self.shell_ok {
+            return;
+        }
+        let mut info = self.data();
+        info.uFlags = NIF_INFO;
+        info.dwInfoFlags = NIIF_WARNING;
+        put(&mut info.szInfoTitle, "Станция Мини 2");
+        put(&mut info.szInfo, body);
+        unsafe {
+            Shell_NotifyIconW(NIM_MODIFY, &info);
         }
     }
     pub fn gesture(&self, event: u32) -> bool {
@@ -885,6 +907,16 @@ impl Ui {
                         )
                     }
                 } else if let Some(chosen) = finish {
+                    #[cfg(feature = "mini2")]
+                    if crate::mini::paired_device(d) {
+                        opts.add(
+                            MINI_START,
+                            "Выбирать при входе и после сна",
+                            s.mini_start,
+                            true,
+                        );
+                        opts.add(MINI_BUFFER, "Уменьшать задержку звука", s.mini_buffer, true);
+                    }
                     opts.line();
                     for (i, color) in StationColor::ALL.into_iter().enumerate() {
                         let action = key + COLOR + i as u32;

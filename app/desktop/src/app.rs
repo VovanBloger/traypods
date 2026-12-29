@@ -1,4 +1,7 @@
-//! A single STA event loop handles audio changes, tray commands and cards.
+//! One STA event loop for audio events, cards and the paired Mini 2.
+//! Manual launches keep the output. Only the login shortcut requests --tray.
+#[cfg(feature = "mini2")]
+use crate::mini::{self, Mini};
 use crate::{
     audio,
     battery::{self, Charge, Presence, Sample},
@@ -47,6 +50,11 @@ impl VolumeUpdates {
         id == self.id && core::mem::take(&mut self.armed)
     }
 }
+#[cfg(feature = "mini2")]
+const MINI_TIMER: usize = 6;
+#[cfg(feature = "mini2")]
+#[path = "mini_ui.rs"]
+mod mini_ui;
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 enum Mode {
     Normal,
@@ -70,6 +78,8 @@ struct App {
     refresh_at: u64,
     presence: Presence,
     pending: Option<Request>,
+    #[cfg(feature = "mini2")]
+    mini: Option<Mini>,
     job: Option<Task<bool>>,
     policy: Policy,
     edit: Option<String>,
@@ -90,7 +100,8 @@ impl App {
         }
         ui.primary = settings.primary;
         ui.style = settings.style;
-        // At sign-in the audio service can still be starting. Keep the tray alive.
+        // At sign-in the audio service can still be starting. Keep the tray
+        // alive and allow the station's bounded retry policy to run.
         let list = if demo {
             Vec::new()
         } else {
@@ -125,6 +136,8 @@ impl App {
             refresh_at: 0,
             presence: Presence::default(),
             pending: None,
+            #[cfg(feature = "mini2")]
+            mini: None,
             job: None,
             policy: Policy::default(),
             edit: None,
@@ -533,9 +546,15 @@ impl App {
         }
     }
     fn pending_target(&self) -> Option<&str> {
+        #[cfg(feature = "mini2")]
+        if self.mini.as_ref().is_some_and(Mini::connecting) {
+            return Some(audio::mini_id());
+        }
         self.pending.as_ref().map(|p| p.target.as_str())
     }
     fn cancel(&mut self) {
+        #[cfg(feature = "mini2")]
+        self.cancel_mini();
         self.cancel_generic()
     }
     fn cancel_generic(&mut self) {
@@ -568,6 +587,11 @@ impl App {
             self.status("Выход недоступен", "Подключите устройство заново");
             return;
         };
+        #[cfg(feature = "mini2")]
+        if mini::paired_device(d) && manual {
+            self.request_mini(now, id);
+            return;
+        }
         if d.active {
             self.choose(id);
             return;
@@ -651,6 +675,16 @@ impl App {
         };
         let id = audio::current().unwrap_or_default();
         let changed = !self.current.is_empty() && !id.is_empty() && self.current != id;
+        // A deliberate switch in the Windows flyout wins too. An automatic
+        // fallback when a device disappears during wake is not a user choice.
+        #[cfg(feature = "mini2")]
+        if changed
+            && !id.eq_ignore_ascii_case(audio::mini_id())
+            && self.mini.as_ref().is_some_and(|m| m.control.watching())
+            && ds.iter().any(|d| d.active && d.id == self.current)
+        {
+            self.cancel_mini();
+        }
         let layout =
             self.list.len() != ds.len() || self.list.iter().zip(&ds).any(|(a, b)| a.id != b.id);
         self.settings.discover(&ds);
@@ -721,6 +755,8 @@ impl App {
         if self.normal() && !self.ui.shell_ok {
             self.ui.tray()
         }
+        #[cfg(feature = "mini2")]
+        self.maintain_mini(now);
         self.sync_card_power(now);
         if !self.updates.subscribed && !self.current.is_empty() {
             let before = self.last_level;
@@ -1007,6 +1043,10 @@ impl App {
             }
             ui::EDIT_CYCLE => self.editor(SWITCH),
             ui::EDIT_VOLUME => self.editor(OSD),
+            #[cfg(feature = "mini2")]
+            ui::MINI_START | ui::MINI_BUFFER => {
+                self.station_setting(cmd, prefs);
+            }
             ui::AUTO => {
                 prefs.automatic = !prefs.automatic;
                 self.save(prefs, None);
@@ -1115,6 +1155,10 @@ impl App {
                 ui::PAUSE => {
                     self.paused = true;
                     self.cancel();
+                    #[cfg(feature = "mini2")]
+                    if let Some(mini) = self.mini.as_mut() {
+                        mini.pause();
+                    }
                     self.dismiss();
                     self.ble = None;
                     self.sink = None;
@@ -1128,8 +1172,16 @@ impl App {
                     self.restore_audio_events();
                     self.policy.settle(now, 8000);
                     self.refresh(now, false);
+                    #[cfg(feature = "mini2")]
+                    self.resume_mini(now);
                 }
-                events::DEVICES => self.ui.timer(ui::DEBOUNCE, 95),
+                events::DEVICES => {
+                    #[cfg(feature = "mini2")]
+                    if let Some(m) = &self.mini {
+                        m.changed();
+                    }
+                    self.ui.timer(ui::DEBOUNCE, 95)
+                }
                 events::VOLUME => self.volume_change(),
                 events::BEACON => {
                     if let Some(s) = events::unpack(wp, lp) {
@@ -1139,6 +1191,8 @@ impl App {
                 WM_HOTKEY => self.hotkey(wp as i32, lp),
                 WM_TIMER if lp == 0 => match wp {
                     ui::WAKE_TIMER => self.tick(now),
+                    #[cfg(feature = "mini2")]
+                    MINI_TIMER => self.poll_mini(now),
                     ui::FRAME_TIMER => {
                         self.ui.paint(now, false);
                         if self.ui.popup.content.is_none() {
@@ -1193,6 +1247,8 @@ impl App {
 impl Drop for App {
     fn drop(&mut self) {
         events::bind(null_mut());
+        #[cfg(feature = "mini2")]
+        self.mini.take();
         self.unbind_volume();
         self.ble = None;
         self.sink = None;
@@ -1204,6 +1260,10 @@ fn dispatch(m: &MSG) -> bool {
         DispatchMessageW(m);
     }
     true
+}
+#[cfg(feature = "mini2")]
+fn login(args: &[String]) -> bool {
+    matches!(args, [arg] if arg == "--tray")
 }
 fn mode(args: &[String]) -> Option<Mode> {
     match args {
@@ -1251,6 +1311,16 @@ fn wait_input(stop: &Handle, menu: Option<&Handle>) -> u32 {
     }
 }
 pub fn execute(args: &[String]) -> i32 {
+    #[cfg(feature = "mini2")]
+    match args {
+        [s] if s == "--inspect" => return mini::inspect(),
+        [s] if s == "--probe" => return mini::probe(),
+        [a, b] if a == "--probe" && b == "--inspect" => {
+            let status = mini::inspect();
+            return if status == 0 { mini::probe() } else { status };
+        }
+        _ => {}
+    }
     if matches!(args,[s] if s=="--stop") {
         let Some(stop) = Handle::from(unsafe { OpenEventW(EVENT_MODIFY_STATE, 0, STOP_NAME) })
         else {
@@ -1292,6 +1362,8 @@ pub fn execute(args: &[String]) -> i32 {
         return 7;
     };
     if mode == Mode::Normal {
+        #[cfg(feature = "mini2")]
+        app.attach_mini(login(args));
         if live && !app.menu() {
             return 0;
         }
@@ -1341,6 +1413,29 @@ pub fn execute(args: &[String]) -> i32 {
 mod tests {
     use super::*;
     #[test]
+    #[cfg(feature = "mini2")]
+    fn only_login_requests_station_and_probe_never_opens_the_tray() {
+        for (args, should_choose) in [
+            (vec![], false),
+            (vec!["--tray".into()], true),
+            (vec!["--live".into()], false),
+            (vec!["--tray".into(), "--keep-output".into()], false),
+        ] {
+            assert_eq!(mode(&args), Some(Mode::Normal));
+            assert_eq!(login(&args), should_choose);
+        }
+        assert_eq!(execute(&["--probe".into()]), 0);
+        for args in [
+            vec!["--keep-output".into()],
+            vec!["--observe".into(), "--tray".into()],
+            vec!["--probe".into(), "--tray".into()],
+            vec!["--inspect".into(), "--live".into()],
+        ] {
+            assert_eq!(execute(&args), 2);
+        }
+    }
+    #[cfg(not(feature = "mini2"))]
+    #[test]
     fn universal_build_has_no_station_commands() {
         for args in [
             vec!["--probe".into()],
@@ -1377,6 +1472,11 @@ mod tests {
         assert_eq!(mode(&["--bad".into()]), None);
     }
 }
+
+#[cfg(test)]
+#[cfg(feature = "mini2")]
+#[path = "live.rs"]
+mod live;
 
 #[cfg(test)]
 #[path = "tray_tests.rs"]

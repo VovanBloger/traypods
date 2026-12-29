@@ -91,7 +91,11 @@ pub struct Settings {
     pub style: CardStyle,
     pub automatic: bool,
     // Preserve both reserved fields when loading and saving v1 files.
-    reserved: [bool; 2],
+    pub(crate) reserved: [bool; 2],
+    #[cfg(feature = "mini2")]
+    pub mini_start: bool,
+    #[cfg(feature = "mini2")]
+    pub mini_buffer: bool,
     pub threshold: i16,
 }
 impl Default for Settings {
@@ -108,11 +112,15 @@ impl Default for Settings {
             style: CardStyle::default(),
             automatic: true,
             reserved: [false, false],
+            #[cfg(feature = "mini2")]
+            mini_start: true,
+            #[cfg(feature = "mini2")]
+            mini_buffer: true,
             threshold: -55,
         }
     }
 }
-fn valid(id: &str) -> bool {
+pub(crate) fn valid(id: &str) -> bool {
     if id == SWITCH || id == OSD {
         return true;
     }
@@ -133,11 +141,18 @@ fn valid(id: &str) -> bool {
 }
 impl Settings {
     pub fn load() -> Self {
-        os::app_path(FILE)
+        let settings = os::app_path(FILE)
             .and_then(|p| os::read_prefix(&p, 65537))
             .filter(|b| b.len() <= 65536)
             .map(|b| Self::parse(&String::from_utf8_lossy(&b)))
-            .unwrap_or_default()
+            .unwrap_or_default();
+        #[cfg(feature = "mini2")]
+        let settings = {
+            let mut settings = settings;
+            crate::profile::apply(&mut settings);
+            settings
+        };
+        settings
     }
     fn parse(doc: &str) -> Self {
         let mut result = Self::default();

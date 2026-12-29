@@ -34,6 +34,10 @@ pub struct Device {
 }
 impl Device {
     pub fn vault_white(&self) -> bool {
+        #[cfg(feature = "mini2")]
+        if self.id.eq_ignore_ascii_case(audio::vault_id()) {
+            return true;
+        }
         self.name.to_ascii_lowercase().contains("vault white")
     }
 
@@ -121,6 +125,8 @@ fn parse_device(
     let mini_name = lower.contains("станция мини")
         || lower.contains("station mini")
         || lower.contains("станция міні");
+    #[cfg(feature = "mini2")]
+    let mini_name = mini_name || id.eq_ignore_ascii_case(audio::mini_id());
     let kind = if let Some((_, style)) = apple.and_then(beats) {
         if style == BeatsStyle::Headband {
             Kind::Phones

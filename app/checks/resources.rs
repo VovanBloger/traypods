@@ -2,6 +2,36 @@
 // tools are needed. Icon layers are copied unchanged from the original ICOs.
 use std::{collections::BTreeMap, env, fs, path::PathBuf};
 type Map = BTreeMap<u32, BTreeMap<u32, Vec<u8>>>;
+// Only debug builds include a separate test transport. It accepts fixture
+// endpoints and validates the production scripts without a network connection.
+fn controller_fixture(base: &str) {
+    println!("cargo:rustc-check-cfg=cfg(has_fixture)");
+    if env::var("PROFILE").as_deref() != Ok("debug") {
+        return;
+    }
+    for file in [
+        "checks/fake_adb.rs",
+        "radio/bluetooth.sh",
+        "radio/short-buffer.sh",
+    ] {
+        println!("cargo:rerun-if-changed={base}{file}");
+    }
+    let path = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("fixture adb.exe");
+    let status = std::process::Command::new(env::var_os("RUSTC").unwrap())
+        .args([
+            "--edition=2021",
+            "--crate-name",
+            "fixture_adb",
+            "-Cstrip=symbols",
+        ])
+        .arg(format!("{base}checks/fake_adb.rs"))
+        .arg("-o")
+        .arg(path)
+        .status()
+        .expect("build fixture executable");
+    assert!(status.success());
+    println!("cargo:rustc-cfg=has_fixture");
+}
 fn word(b: &mut Vec<u8>, v: u16) {
     b.extend(v.to_le_bytes());
 }

@@ -48,6 +48,8 @@ fn fixture(mut settings: Settings, list: Vec<Device>) -> App {
         refresh_at: u64::MAX,
         presence: Presence::default(),
         pending: None,
+        #[cfg(feature = "mini2")]
+        mini: None,
         job: None,
         policy: Policy::default(),
         edit: None,
@@ -247,6 +249,153 @@ fn input_wait_wakes_for_menu_stop_and_window_messages() {
     assert_eq!(wait_input(&stop, None), 0);
 }
 
+#[cfg(feature = "mini2")]
+mod station_controls {
+    use super::*;
+    fn with_mini(connected: bool) -> App {
+        let mut ds = station_fixture();
+        ds[1].id = audio::mini_id().into();
+        ds[1].active = connected;
+        let mut app = fixture(Settings::default(), ds);
+        app.settings.automatic = false;
+        app.mini = Some(Mini::fixture(connected));
+        app
+    }
+
+    // Post only the same power messages the hidden test HWND normally receives.
+    // No OS power calls, subscriptions, audio setters, ADB or system hotkeys.
+    fn power(app: &mut App, event: u32, expected: u32) {
+        let host = app.ui.host;
+        let mut msg = MSG::default();
+        unsafe {
+            SendMessageW(host, WM_POWERBROADCAST, event as usize, 0);
+            assert_ne!(
+                PeekMessageW(&mut msg, host, expected, expected, PM_REMOVE),
+                0
+            );
+        }
+        assert!(app.receive(&msg));
+        assert!(app.sink.is_none() && app.ble.is_none() && app.volume.is_none());
+        assert_eq!(unsafe { IsWindowVisible(app.ui.screen) }, 0);
+    }
+
+    #[test]
+    fn repeat_suspend_resume_on_hidden_window() {
+        let mut a = with_mini(true);
+        a.settings.mini_start = true;
+        for _ in 0..100 {
+            power(&mut a, PBT_APMSUSPEND, ui::PAUSE);
+            power(&mut a, PBT_APMRESUMEAUTOMATIC, ui::RESUME);
+            let control = &mut a.mini.as_mut().unwrap().control;
+            assert!(control.snapshot().mini_selected);
+            control.headphones();
+            power(&mut a, PBT_APMRESUMESUSPEND, ui::RESUME);
+            assert!(a.mini.as_ref().unwrap().control.snapshot().phones_selected);
+        }
+    }
+
+    #[test]
+    fn mini_sleep_and_duplicate_resume_through_the_real_window_proc() {
+        for enabled in [true, false] {
+            let mut app = with_mini(true);
+            app.settings.mini_start = enabled;
+            let before = app.settings.clone();
+            power(&mut app, PBT_APMSUSPEND, ui::PAUSE);
+            assert!(app.paused);
+            power(&mut app, PBT_APMRESUMEAUTOMATIC, ui::RESUME);
+            assert!(!app.paused);
+            let ctl = &mut app.mini.as_mut().unwrap().control;
+            assert_eq!(ctl.snapshot().mini_selected, enabled);
+            ctl.headphones();
+            power(&mut app, PBT_APMRESUMESUSPEND, ui::RESUME);
+            assert!(
+                app.mini
+                    .as_ref()
+                    .unwrap()
+                    .control
+                    .snapshot()
+                    .phones_selected
+            );
+            power(&mut app, PBT_APMSUSPEND, ui::PAUSE);
+            power(&mut app, PBT_APMRESUMEAUTOMATIC, ui::RESUME);
+            assert_eq!(
+                app.mini.as_ref().unwrap().control.snapshot().mini_selected,
+                enabled
+            );
+            assert_eq!(app.settings, before);
+        }
+    }
+
+    #[test]
+    fn login_while_devices_are_not_yet_listed() {
+        let mut app = with_mini(false);
+        app.list.clear();
+        let t = os::clock();
+        app.mini.as_mut().unwrap().start(t, true, &app.settings);
+        app.poll_mini(t);
+        assert_eq!(app.pending_target(), Some(audio::mini_id()));
+        assert_eq!(app.mini.as_ref().unwrap().interval(), 35);
+        assert!(app.pending.is_none() && app.job.is_none());
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(4);
+        while app.pending_target().is_some() && std::time::Instant::now() < until {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            app.poll_mini(os::clock());
+        }
+        let m = app.mini.as_ref().unwrap();
+        assert!(m.control.snapshot().mini_selected);
+        assert_eq!(m.interval(), 150);
+        app.poll_mini(os::clock() + 6100);
+        assert_eq!(app.mini.as_ref().unwrap().interval(), 0);
+    }
+
+    #[test]
+    fn mini_connect_cancel_and_late_arrivals_are_isolated() {
+        let mut app = with_mini(false);
+        let action = ui::FIRST + ui::ACTIONS;
+        assert!(app.menu_action(action));
+        assert_eq!(app.pending_target(), Some(audio::mini_id()));
+        assert!(app.pending.is_none() && app.job.is_none());
+        assert_eq!(app.ui.popup.content.as_ref().unwrap().line, "Подключение…");
+        assert!(app.menu_action(action));
+        assert!(app.menu_action(ui::CANCEL));
+        assert!(app.pending_target().is_none() && app.ui.popup.content.is_none());
+        app.poll_mini(os::clock() + 40000);
+        assert!(
+            app.mini
+                .as_ref()
+                .unwrap()
+                .control
+                .snapshot()
+                .phones_selected
+        );
+        app.list[1].active = true;
+        app.settings.automatic = true;
+        app.settings.edit(audio::mini_id()).unwrap().auto = true;
+        app.arrived(1, os::clock(), false);
+        assert!(app.ui.popup.content.is_none());
+        assert!(app.job.is_none());
+    }
+
+    #[test]
+    fn manual_mini_command_is_scoped_to_the_paired_bluetooth_endpoint() {
+        let mut app = with_mini(true);
+        app.settings.mini_start = false;
+        let mut d = app.list[1].clone();
+        assert!(mini::paired_device(&d));
+        d.name = "Станция Мини 2".into();
+        d.id = app.list[2].id.clone();
+        assert!(!mini::paired_device(&d));
+        d.id = audio::mini_id().into();
+        d.auxiliary = true;
+        assert!(!mini::paired_device(&d));
+        d.auxiliary = false;
+        d.bluetooth = false;
+        assert!(!mini::paired_device(&d));
+        app.command(audio::mini_id());
+        assert!(app.mini.as_ref().unwrap().control.snapshot().mini_selected);
+        assert!(app.job.is_none() && app.pending.is_none());
+    }
+}
 #[test]
 fn clicks_build_the_native_menu_with_no_side_effects() {
     use windows_sys::Win32::UI::Shell::NIN_SELECT;
@@ -330,12 +479,26 @@ fn tray_save_restart() {
         "station-color-test"
     );
     let ds = station_fixture();
+    #[cfg(feature = "mini2")]
+    let ds = {
+        let mut ds = ds;
+        ds[1].id = audio::mini_id().into();
+        ds
+    };
     let mut ds = ds;
     let phase = std::env::var("TRAYPODS_COLOR_TEST").unwrap();
     if phase == "write" {
         assert!(!file.exists());
+        #[cfg(feature = "mini2")]
+        crate::profile::write_test_fixture();
         let mut app = fixture(Settings::default(), ds);
         app.settings.automatic = false;
+        #[cfg(feature = "mini2")]
+        assert!(app.menu_action(ui::MINI_START));
+        #[cfg(feature = "mini2")]
+        assert!(app.menu_action(ui::MINI_BUFFER));
+        #[cfg(feature = "mini2")]
+        assert!(!app.settings.mini_start && !app.settings.mini_buffer);
         // Only the USB headphones and Mini are in the rotation. One other
         // station is offline, one is active, and an auxiliary device exists.
         let mut selection = app.settings.clone();
@@ -413,6 +576,8 @@ fn tray_save_restart() {
         assert_eq!(app.ui.style.theme, Theme::Dark);
         assert!(!app.ui.primary);
         assert!(!app.settings.automatic);
+        #[cfg(feature = "mini2")]
+        assert!(!app.settings.mini_start && !app.settings.mini_buffer);
         assert_eq!(
             app.settings.next(&app.list, &app.list[1].id).unwrap().id,
             app.list[0].id
@@ -436,6 +601,33 @@ fn tray_save_restart() {
             .share_mode(1)
             .open(&file)
             .unwrap();
+        #[cfg(feature = "mini2")]
+        {
+            // A locked general file must not block the Mini 2 settings.
+            let profile = file.with_file_name("Mini2.ini");
+            let unchanged = std::fs::read(&file).unwrap();
+            for cmd in [ui::MINI_START, ui::MINI_BUFFER] {
+                assert!(app.menu_action(cmd));
+                assert_ne!(app.settings, original);
+                assert_eq!(app.settings, Settings::load());
+                assert_eq!(std::fs::read(&file).unwrap(), unchanged);
+                assert!(app.menu_action(cmd));
+                assert_eq!(app.settings, original);
+            }
+            // Conversely, a locked station profile must not be overwritten.
+            let original_data = std::fs::read(&profile).unwrap();
+            let guard = std::fs::OpenOptions::new()
+                .read(true)
+                .share_mode(1)
+                .open(&profile)
+                .unwrap();
+            for cmd in [ui::MINI_START, ui::MINI_BUFFER] {
+                assert!(app.menu_action(cmd));
+                assert_eq!(app.settings, original);
+                assert_eq!(std::fs::read(&profile).unwrap(), original_data);
+            }
+            drop(guard);
+        }
         assert_eq!(app.settings, original);
         assert!(app.menu_action(ui::FIRST + 2));
         assert_eq!(app.settings, original);
@@ -551,6 +743,57 @@ fn app_receives_windows_theme_change_without_routing_or_restarting() {
         assert_eq!(app.last_level, Some((42, false)));
         assert!(app.job.is_none() && app.pending.is_none());
     }
+}
+#[test]
+#[ignore = "show one inert card without binding real devices, hotkeys or Bluetooth"]
+#[cfg(feature = "mini2")]
+fn live_card_example() {
+    assert_eq!(
+        std::env::var("TRAYPODS_VISUAL_CHECK").as_deref(),
+        Ok("once")
+    );
+    let mut ds = station_fixture();
+    ds[0].kind = Kind::Max;
+    ds[0].active = false;
+    ds[0].apple = Some(0x200a);
+    let mut app = fixture(Settings::default(), ds);
+    app.settings.automatic = false;
+    app.ui.offscreen = false;
+    let state = app.settings.clone();
+    assert!(app.menu_action(ui::CARD_PREVIEW));
+    println!(
+        "theme={:?} resolved_dark={}",
+        app.ui.style.theme,
+        app.ui.popup.dark()
+    );
+    assert_eq!(app.ui.popup.dark(), !theme::windows_light());
+    app.paused = true;
+    let start = std::time::Instant::now();
+    let mut checked = false;
+    let mut msg = MSG::default();
+    let mut first_second = 0;
+    while app.ui.popup.content.is_some() && start.elapsed().as_millis() < 6900 {
+        while unsafe { PeekMessageW(&mut msg, null_mut(), 0, 0, PM_REMOVE) } != 0 {
+            assert!(app.receive(&msg));
+        }
+        let ms = start.elapsed().as_millis();
+        if !checked && ms >= 550 {
+            super::live::check_overlay(&app);
+            checked = true;
+        }
+        if ms <= 1000 {
+            first_second = app.ui.frames;
+        }
+        unsafe { Sleep(1) }
+    }
+    assert!(checked && app.ui.popup.content.is_none());
+    assert_eq!(app.settings, state);
+    assert!(app.ble.is_none() && app.volume.is_none() && app.sink.is_none());
+    assert!(app.pending.is_none() && app.job.is_none());
+    println!(
+        "native preview frames in first second={first_second}, lifetime={}ms",
+        start.elapsed().as_millis()
+    );
 }
 #[test]
 #[ignore = "read only: build the native menus for the local audio endpoints"]
@@ -699,9 +942,47 @@ fn output_snapshot() {
         .unwrap();
     let level = Volume::open(&d.id).unwrap().read().unwrap();
     assert_eq!(defaults, System.defaults().unwrap());
+    #[cfg(feature = "mini2")]
+    {
+        let connected = list.iter().any(|d| mini::paired_device(d) && d.active);
+        let vault = audio::vault().is_some_and(|id| id == d.id);
+        println!("audio-check kind={:?} vault={vault} station={} volume={} mute={} callsSeparate={} miniConnected={connected}",d.kind,mini::paired_device(d),level.0,level.1,defaults[0]!=defaults[2]);
+    }
+    #[cfg(not(feature = "mini2"))]
     println!(
         "audio-check kind={:?} volume={} mute={} callsSeparate={}",
         d.kind,
+        level.0,
+        level.1,
+        defaults[0] != defaults[2]
+    );
+}
+#[test]
+#[ignore = "inspect the paired speaker and active USB output without requesting a connection"]
+#[cfg(feature = "mini2")]
+fn handover_check() {
+    use crate::audio::{Endpoint, System};
+    let _com = audio::Apartment::enter().unwrap();
+    let defaults = System.defaults().unwrap();
+    let vault = audio::vault().expect("USB receiver is unavailable");
+    assert!(
+        defaults[0].eq_ignore_ascii_case(&vault),
+        "default changed, preserve the user's choice"
+    );
+    let level = Volume::open(&vault).unwrap().read().unwrap();
+    let list = devices::list().unwrap();
+    assert_eq!(
+        list.iter()
+            .filter(|d| mini::paired_device(d) && d.active)
+            .count(),
+        1
+    );
+    assert!(audio::connected() && crate::station::configured());
+    assert!(list.iter().any(|d| d.id == vault && d.active));
+    assert_eq!(defaults, System.defaults().unwrap());
+    assert_eq!(level, Volume::open(&vault).unwrap().read().unwrap());
+    println!(
+        "vault-selected mini-connected volume={} muted={} separate-calls={}",
         level.0,
         level.1,
         defaults[0] != defaults[2]
@@ -831,6 +1112,8 @@ fn volume_style_restart() {
     assert_eq!(original, a.current);
     assert_eq!(before, a.fake_level);
     assert!(a.job.is_none() && a.pending.is_none());
+    #[cfg(feature = "mini2")]
+    assert!(a.mini.is_none());
     assert_eq!(unsafe { IsWindowVisible(a.ui.screen) }, 0);
 }
 

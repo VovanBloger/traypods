@@ -251,6 +251,10 @@ fn root_symbol(cmd: u32, title: &str, branch: bool) -> u16 {
 fn device_symbol(cmd: u32) -> u16 {
     match cmd {
         EDIT_CYCLE => 0xe765, // Keyboard
+        #[cfg(feature = "mini2")]
+        MINI_START => 0xe7e8, // Power
+        #[cfg(feature = "mini2")]
+        MINI_BUFFER => 0xe702, // Bluetooth
         n if n >= FIRST => match (n - FIRST) % ACTIONS {
             1 => 0xe765, // Keyboard
             3 => 0xe703, // Connect

@@ -2,6 +2,8 @@
 #![allow(dead_code)]
 include!("../checks/resources.rs");
 fn main() {
+    #[cfg(feature = "mini2")]
+    controller_fixture("../");
     println!("cargo:rerun-if-changed=assets/TrayPods.manifest");
     println!("cargo:rerun-if-changed=../checks/resources.rs");
     println!("cargo:rerun-if-changed=../THIRD-PARTY-NOTICES.txt");
