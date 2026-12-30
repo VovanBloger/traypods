@@ -431,7 +431,13 @@ input::placeholder {
   font-size: 13px;
   line-height: 1.28;
 }
+.get {
+  container-type: inline-size;
+}
 #size {
+  font-size: 0.86em;
+  font-weight: 500;
+  color: #f1eaff;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -458,23 +464,11 @@ input::placeholder {
   justify-content: space-between;
   gap: 8px;
 }
-.modes {
-  background: var(--secondary);
-  padding: 4px;
-  border-radius: 20px;
-}
-.modes button {
-  border-radius: 18px;
+.gesture {
   font-size: 13px;
-  font-weight: 565;
   color: var(--sub);
-  padding: 7px 13px;
-  line-height: 1.28;
-}
-.modes [aria-pressed='true'] {
-  background: var(--surface);
-  box-shadow: 0 1px 4px #0f17271f;
-  color: var(--ink);
+  text-align: center;
+  user-select: none;
 }
 .finish {
   display: flex;
@@ -531,6 +525,32 @@ input::placeholder {
   color: #fff;
   background: #684aea;
   border-radius: 15px;
+}
+#size:not(:empty)::before {
+  content: '·';
+  margin-right: 8px;
+}
+@container (max-width: 360px) {
+  .primary {
+    gap: 6px;
+    font-size: 13px;
+  }
+}
+@container (max-width: 305px) {
+  .primary {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 0 7px;
+    line-height: 1.2;
+    align-content: center;
+    justify-items: center;
+  }
+  .primary svg {
+    grid-row: span 2;
+  }
+  #size:not(:empty)::before {
+    content: none;
+  }
 }
 .primary[aria-disabled='true'] {
   opacity: 0.5;
@@ -821,9 +841,6 @@ details li {
   .filters button {
     padding-inline: 6px;
     font-size: 12px;
-  }
-  .modes button {
-    padding-inline: 10px;
   }
   .lens {
     padding-inline: 14px;

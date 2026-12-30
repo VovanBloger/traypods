@@ -1,3 +1,7 @@
+import { homepod, nest } from './voice.mjs';
+import { echoDot, echoPop, echoStudio } from './echo.mjs';
+import { era } from './sonos.mjs';
+import { authentics } from './authentics.mjs';
 import { personal, pebble, logi } from './stereo.mjs';
 import { sber, hearth, capsule } from './home.mjs';
 import { miSpeaker, xb100, road, boom2 } from './road.mjs';
@@ -177,6 +181,19 @@ export const catalogue = {
   'soundcore-motion-plus': [[0.428, 0.185, 1.032, -0.921], road, 'motion', 2],
   'soundcore-2': [[-0.42, 0.268, 1.057, 0.97], road, 'anker', 1],
   'soundcore-boom-2': [[-0.62, 0.087, 0.963, 1.275], boom2],
+  'apple-homepod-2': [[-0.39, 0.39, 1.04, 1.13], homepod, false],
+  'apple-homepod-mini': [[0.425, 0.365, 1.043, -1.19], homepod, true, 2],
+  'amazon-echo-dot-5': [[-0.506, 0.333, 1.046, 1.18], echoDot, false, 2],
+  'amazon-echo-dot-max': [[0.437, 0.19, 1.05, -1.07], echoDot, true, 2],
+  'amazon-echo-pop': [[-0.482, 0.138, 1.06, 1.156], echoPop, null, 2],
+  'amazon-echo-studio': [[0.393, 0.305, 1.02, -0.934], echoStudio, null, 1],
+  'google-nest-audio': [[-0.537, 0.162, 1.055, 1.118], nest, false, 2],
+  'google-nest-mini': [[0.42, 0.499, 1.045, -1.203], nest, true, 2],
+  'sonos-era-100': [[-0.505, 0.369, 1.058, 1.15], era, false],
+  'sonos-era-300': [[0.628, 0.432, 1.008, -1.264], era, true, 1],
+  'jbl-authentics-200': [[-0.492, 0.38, 1.01, 1.155], authentics, 200, 1],
+  'jbl-authentics-300': [[0.469, 0.29, 1.01, -1.167], authentics, 300],
+  'jbl-authentics-500': [[-0.576, 0.277, 0.99, 1.19], authentics, 500],
   'sber-boom': [[0.492, 0.269, 1.023, -1.177], sber, false],
   'sber-boom-mini-2': [[-0.345, 0.414, 1.076, 0.953], sber, true],
   'sber-boom-home': [[-0.286, 0.246, 1.032, 0.761], hearth, null, 5],

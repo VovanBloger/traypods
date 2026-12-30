@@ -88,7 +88,6 @@ for (const row of index.devices) {
   assert(prints.has(inspect(row, 0, yaw, pitch, 0xffffff)));
   assert.notEqual(load(edited.subarray(0, edited.length - 1)), 0);
   assert.equal(engine.model_frame(0, 0, edge, 0, 0), 0);
-  assert.equal(load(file.subarray(6, h)), 0, 'text sketch');
   if (ids.size % 20 === 0) console.log(ids.size, frames, 'frames');
 }
 console.log({ files: ids.size, colors, unique: unique.size, frames, minMargin: min });

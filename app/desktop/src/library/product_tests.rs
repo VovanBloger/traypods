@@ -41,7 +41,7 @@ fn compiled_entries_are_unambiguous_and_scoped_to_render_devices() {
             assert!(!queue.request(&settings, &d, true));
         }
     }
-    assert_eq!((count, names), (129, 289));
+    assert_eq!((count, names), (140, 316));
     queue.begin();
     for name in [
         "Sony WH-1000XM5 custom",
@@ -59,6 +59,11 @@ fn compiled_entries_are_unambiguous_and_scoped_to_render_devices() {
         "station mini 4",
         "..",
         "JBL Charge",
+        "Amazon Echo",
+        "Echo Dot",
+        "HomePod 2",
+        "Apple HomePod mini",
+        "Nest Mini custom",
     ] {
         assert!(!queue.request(&settings, &speaker(name), true), "{name}");
     }
@@ -137,15 +142,15 @@ fn per_file_checks_match_all_published_bytes() {
             assert!(model.matches(name))
         }
         // Simulate a config save and restart, including every colour. The
-        // selected ordinal survives replacing an old local sketch with a
+        // selected ordinal survives replacing a local text model with a
         // downloaded model and does not depend on the device's first alias.
         let d = speaker(i.aliases.split('|').next_back().unwrap());
         let studio = Box::leak(Box::new(i.decode(&b).unwrap()));
         assert!(studio.detail.is_some());
         let head = u16::from_le_bytes([b[4], b[5]]) as usize;
-        let sketch = Model::decode(&b[6..6 + head]).unwrap();
-        assert!(sketch.detail.is_none());
-        let current = Box::leak(vec![sketch].into_boxed_slice());
+        let legacy = Model::decode(&b[6..6 + head]).unwrap();
+        assert!(legacy.detail.is_none());
+        let current = Box::leak(vec![legacy].into_boxed_slice());
         for k in 0..model.finishes.len() {
             let mut s = Settings {
                 catalog: current,
@@ -185,7 +190,7 @@ fn per_file_checks_match_all_published_bytes() {
             multi += 1
         }
     }
-    assert_eq!(n, 129);
+    assert_eq!(n, 140);
     println!(
         "{} checked, {} bytes, {} colorways, {} with multiple palettes",
         n, total, finishes, multi

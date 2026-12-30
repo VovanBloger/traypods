@@ -10,7 +10,7 @@ use crate::{
 use alloc::{string::String, vec::Vec};
 use core::fmt::Write;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
-const FILE: &str = "TrayPods.ini";
+pub(crate) const FILE: &str = "TrayPods.ini";
 pub const SWITCH: &str = "cycle";
 pub const OSD: &str = "volume";
 #[derive(PartialEq, Eq, Debug, Clone, Copy)]
@@ -249,7 +249,7 @@ impl Settings {
     pub(crate) fn reloaded(&self) -> Self {
         Self::parse(&self.encode())
     }
-    fn encode(&self) -> String {
+    pub(crate) fn encode(&self) -> String {
         let slots = self.reserved;
         let mut out = format!(
             "v1 {} {} {} {} {} {} {} {} {}{}{}\n",

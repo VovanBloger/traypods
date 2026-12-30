@@ -2,6 +2,8 @@
 //! verified handoff; no destination path is ever accepted on the command line.
 mod dialog;
 mod files;
+#[cfg(not(feature = "models-local"))]
+pub(crate) mod first;
 #[cfg(test)]
 mod tests;
 

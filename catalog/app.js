@@ -55,7 +55,7 @@ async function asset(id, path) {
   return new Uint8Array(await response.arrayBuffer());
 }
 async function dataSource() {
-  const bin = await asset('package', './models.dat?v=014');
+  const bin = await asset('package', './models.dat?v=016');
   if (bin.length > 5_000_000) throw Error('Invalid catalogue length');
   // A host may already have decompressed the response.
   let payload = bin;
@@ -95,7 +95,7 @@ async function dataSource() {
     item.data = payload.subarray(start, start + item.bytes);
     const end = 6 + item.data[4] + item.data[5] * 256;
     if (end < 7 || end > 4102 || end >= item.bytes) throw Error('Invalid metadata');
-    item.sketch = item.data.subarray(6, end);
+    item.headerEnd = end;
     start += item.bytes;
     item.query = normalize([...item.names, item.id, categories[item.category]].join(' '));
   }
@@ -111,7 +111,7 @@ async function start() {
   const inline = $('runner');
   const workerUrl = inline
     ? URL.createObjectURL(new Blob([atob(inline.textContent)], { type: 'text/javascript' }))
-    : './worker.js?v=014';
+    : './worker.js?v=016';
   const worker = new Worker(workerUrl);
   worker.onerror = fatal;
   worker.postMessage({ module });
@@ -122,7 +122,6 @@ async function start() {
     pending = new Set();
   let current = null,
     filter = 0,
-    sketch = false,
     drag = null,
     pose = [0, 0];
   let revision = 0,
@@ -130,7 +129,12 @@ async function start() {
     drawing = null,
     heroJob = null,
     requestNumber = 0;
-  let thumbTurn = false,
+  let motionEdge = 216,
+    slow = 0,
+    fast = 0;
+  let workerKey = null,
+    pixels = null,
+    thumbTurn = false,
     url = null,
     restore = null,
     copyTimer;
@@ -154,7 +158,7 @@ async function start() {
   function pump() {
     if (drawing || document.hidden) return;
     let job = null;
-    if (thumbTurn || !heroJob) {
+    if (!drag && (!heroJob || thumbTurn)) {
       for (const tile of pending) {
         pending.delete(tile);
         const row = byID.get(tile.dataset.id);
@@ -171,17 +175,16 @@ async function start() {
     }
     if (!job) return;
     drawing = job;
-    const { row, raw, edge, yaw, tilt, ms } = job;
-    worker.postMessage({
-      key: row.id + (raw ? '/draft' : ''),
-      data: raw ? row.sketch : row.data,
-      paint: row.paint,
-      background: bg(),
-      edge,
-      yaw,
-      tilt,
-      ms,
-    });
+    const { row, edge, yaw, tilt, ms } = job;
+    // Geometry stays in the worker while the camera or finish changes.
+    // A subarray points at the whole catalogue. Transfer only the bytes
+    // of the selected model, then reuse the pixel buffer on the way back.
+    const data = workerKey === row.id ? undefined : row.data.slice();
+    const transfer = data ? [data.buffer] : [];
+    if (pixels) transfer.push(pixels.buffer);
+    worker.postMessage({ key: row.id, data, paint: row.paint, background: bg(), edge, yaw, tilt, ms, pixels }, transfer);
+    pixels = null;
+    workerKey = row.id;
   }
   worker.onmessage = ({ data }) => {
     const job = drawing;
@@ -190,17 +193,31 @@ async function start() {
       fatal(new Error(data.error));
       return;
     }
+    pixels = data.pixels;
     const { row, tile, tag, edge } = job;
     if (tile ? tag === paintTag(row) && !tile.hidden : job.revision === revision && previewing()) {
       const canvas = tile ? tile.querySelector('canvas') : $('hero');
+      // Keep the native 216px intro and the final full-resolution image.
+      // During a turn, back off only on sustained slow frames, as on the
+      // home page. Worker time excludes a busy or backgrounded UI thread.
+      if (!tile && job.moving && job.ms == null) {
+        slow = data.cost > 15 ? slow + 1 : Math.max(0, slow - 1);
+        fast = data.cost < 8 ? fast + 1 : 0;
+        if (slow >= 4 && motionEdge > 152) {
+          motionEdge = Math.max(152, motionEdge - 32);
+          slow = 0;
+        } else if (fast >= 48 && motionEdge < 216) {
+          motionEdge += 32;
+          fast = 0;
+        }
+      }
       if (canvas.width !== edge) canvas.width = canvas.height = edge;
-      canvas.getContext('2d', { alpha: false }).putImageData(new ImageData(data.pixels, edge, edge), 0, 0);
-      canvas.dataset.id = row.id;
-      canvas.style.opacity = 1;
+      canvas.getContext('2d', { alpha: false }).putImageData(new ImageData(pixels, edge, edge), 0, 0);
+      if (canvas.dataset.id !== row.id) canvas.dataset.id = row.id;
+      if (canvas.style.opacity !== '1') canvas.style.opacity = '1';
       if (tile) tile.dataset.paint = tag;
       else {
-        canvas.dataset.mode = job.raw ? 'sketch' : 'detail';
-        canvas.dataset.color = String(row.paint);
+        if (canvas.dataset.color !== String(row.paint)) canvas.dataset.color = String(row.paint);
         canvas.dataset.seq = String(++requestNumber);
       }
     }
@@ -226,9 +243,9 @@ async function start() {
     if (!current || !previewing()) return;
     heroJob = {
       row: current,
-      raw: sketch,
       revision,
-      edge: moving ? 216 : heroEdge(),
+      moving,
+      edge: moving ? (ms == null ? motionEdge : 216) : heroEdge(),
       ms,
       yaw: angle(pose[0]),
       tilt: clamp(pose[1], -1100, 1100),
@@ -271,40 +288,36 @@ async function start() {
         if (!orbit) pose = [yaw, tilt];
         preview();
       } else {
-        preview(true, orbit || sketch ? null : time);
+        preview(true, orbit ? null : time);
         frame = requestAnimationFrame(step);
       }
     }
     frame = requestAnimationFrame(step);
   }
   function rotate(x, y, final = false) {
-    stop();
+    // Invalidate only at gesture boundaries. A pointer can move faster than
+    // WASM draws. Keep displaying completed frames and replace only the queue.
+    if (final) stop();
     pose = [angle(Math.round(x)), clamp(Math.round(y), -1050, 1050)];
     preview(!final);
   }
-  function setMode(simple) {
-    stop();
-    sketch = simple;
-    $('simple').setAttribute('aria-pressed', String(sketch));
-    $('full').setAttribute('aria-pressed', String(!sketch));
-    preview();
-  }
   $('replay').onclick = () => play(false, true);
   $('orbit').onclick = () => play(true, true);
-  $('simple').onclick = () => setMode(true);
-  $('full').onclick = () => setMode(false);
   $('hero').onpointerdown = (e) => {
     if (e.button !== 0 || drag) return;
     stop();
-    drag = [pose[0], pose[1], e.clientX, e.clientY, e.pointerId];
+    drag = {
+      yaw: pose[0], tilt: pose[1], x: e.clientX, y: e.clientY,
+      id: e.pointerId, scale: 4960 / Math.max(1, e.currentTarget.clientWidth),
+    };
     $('hero').setPointerCapture(e.pointerId);
   };
   $('hero').onpointermove = (e) => {
-    if (!drag || drag[4] !== e.pointerId) return;
-    const perPixel = 4960 / Math.max(1, $('hero').clientWidth);
-    rotate(drag[0] + (e.clientX - drag[2]) * perPixel, drag[1] + (e.clientY - drag[3]) * perPixel * 0.58);
+    if (drag?.id !== e.pointerId) return;
+    rotate(drag.yaw + (e.clientX - drag.x) * drag.scale, drag.tilt + (e.clientY - drag.y) * drag.scale * 0.58);
   };
-  $('hero').onlostpointercapture = () => {
+  $('hero').onlostpointercapture = (e) => {
+    if (drag?.id !== e.pointerId) return;
     drag = null;
     preview();
   };
@@ -327,6 +340,7 @@ async function start() {
     const row = current;
     $('binding').setAttribute('aria-invalid', 'false');
     err.hidden = true;
+    $('size').textContent = '';
     down.removeAttribute('href');
     down.setAttribute('aria-disabled', 'true');
     const manual = name.length !== 0;
@@ -335,11 +349,11 @@ async function start() {
       // Inject only a restricted "local" line into the UTF-8 header. Keep all
       // surface bytes intact. No user input is added to a URL or a file name.
       const line = new TextEncoder().encode('local ' + name + '\n');
-      const size = row.sketch.length + line.length;
+      const size = row.headerEnd - 6 + line.length;
       const buffer = new Uint8Array(row.data.length + line.length);
-      buffer.set(row.data.subarray(0, 6 + row.sketch.length));
-      buffer.set(line, 6 + row.sketch.length);
-      buffer.set(row.data.subarray(6 + row.sketch.length), 6 + size);
+      buffer.set(row.data.subarray(0, row.headerEnd));
+      buffer.set(line, row.headerEnd);
+      buffer.set(row.data.subarray(row.headerEnd), 6 + size);
       buffer[4] = size & 255;
       buffer[5] = size >> 8;
       validator ??= new WebAssembly.Instance(module).exports;
@@ -364,7 +378,7 @@ async function start() {
     down.download = row.id + (manual ? '-local' : '') + '.traypods';
     down.href = url;
     down.removeAttribute('aria-disabled');
-    down.lastChild.textContent = manual ? 'Скачать для своего ПК' : 'Скачать .traypods';
+    $('download-label').textContent = manual ? 'Скачать для своего ПК' : 'Скачать .traypods';
     $('size').textContent = (file.length / 1024).toFixed(1).replace('.', ',') + ' КБ';
   }
   function shareURL() {
@@ -381,11 +395,18 @@ async function start() {
       b.setAttribute('aria-label', label);
       b.style.setProperty('--paint', swatch(row, i));
       b.onclick = () => {
-        stop();
+        if (row.paint === i) return;
         row.paint = i;
         updateSwatches(row);
+        // Recolor the next frame without cancelling the active camera path.
+        // When the intro has finished, play the new finish automatically.
+        revision++;
+        heroJob = null;
+        if (frame == null) {
+          if (drag || pose[0] !== row.camera[0] || pose[1] !== row.camera[1]) preview();
+          else play();
+        }
         repaint(tiles.get(row.id));
-        preview();
         updateHash();
       };
       return b;
@@ -407,10 +428,12 @@ async function start() {
     drag = null;
     if (current) tiles.get(current.id).setAttribute('aria-pressed', 'false');
     current = row;
+    motionEdge = 216;
+    fast = slow = 0;
     pose = row.camera.slice(0, 2);
     const tile = tiles.get(row.id);
     tile.setAttribute('aria-pressed', 'true');
-    $('title').textContent = row.names[0];
+    $('title').textContent = row.names[0].replace(/(\d)-го /g, '$1‑го ');
     $('kind').textContent = categories[row.category];
     $('src').href = row.source;
     $('hero').setAttribute('aria-label', row.names[0]);
@@ -426,7 +449,9 @@ async function start() {
       illustration:
         'Модель для просмотра. TrayPods показывает карточки только у аудиовыходов. Отдельного выхода у этого микрофона может не быть.',
     };
-    $('tip').textContent = notes[row.bind];
+    $('tip').textContent = row.id.startsWith('apple-homepod-')
+      ? 'Для звука нужен AirPlay. TrayPods может показать карточку, если аудиовыход уже есть в Windows.'
+      : notes[row.bind];
     $('install').hidden = row.bind === 'illustration';
     $('help-label').textContent =
       { manual: 'Привязать к аудиовыходу', illustration: 'Подробнее о модели' }[row.bind] ||
@@ -446,9 +471,6 @@ async function start() {
       }
     }
     document.querySelector('.lens').scrollTop = 0;
-    sketch = false;
-    $('simple').setAttribute('aria-pressed', 'false');
-    $('full').setAttribute('aria-pressed', 'true');
     play();
   }
   function closeDetail() {
@@ -543,11 +565,12 @@ async function start() {
     lens.scrollTop = lens.scrollHeight - lens.clientHeight;
   };
   $('theme').onclick = () => {
-    stop();
+    revision++;
+    heroJob = null;
     dark = !dark;
     applyTheme();
     for (const el of tiles.values()) repaint(el);
-    preview();
+    if (frame == null) preview();
   };
   $('close').onclick = closeDetail;
   $('detail').onclick = (e) => {
@@ -611,6 +634,10 @@ async function start() {
     'yandex-station-bork',
     'nothing-ear-a',
     'hyperx-quadcast-s',
+    'apple-homepod-mini',
+    'amazon-echo-dot-max',
+    'jbl-authentics-300',
+    'google-nest-audio',
     'huawei-freebuds-6',
     'nothing-headphone-1',
     'jbl-charge-5',
@@ -631,6 +658,10 @@ async function start() {
     'sony-wf-1000xm5',
     'marshall-emberton-ii',
     'logitech-g435',
+    'sonos-era-300',
+    'apple-homepod-2',
+    'amazon-echo-pop',
+    'jbl-authentics-200',
   ];
   const priority = (r) => (featured.includes(r.id) ? featured.indexOf(r.id) : 1000);
   items.sort((a, b) => priority(a) - priority(b) || a.names[0].localeCompare(b.names[0], 'ru'));

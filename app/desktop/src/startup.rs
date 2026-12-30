@@ -1,5 +1,5 @@
 //! Per-user opt-in. The Windows shortcut is the only source of truth.
-//! No polling, updater writes, or logon registration on first launch.
+//! No polling or updater writes. Both setup and the tray require an explicit choice.
 use crate::com::{invoke, Object, Raw};
 use crate::os::{self, Handle};
 use alloc::{string::String, vec::Vec};
@@ -313,6 +313,28 @@ fn shortcut(exe: &str) -> Option<Vec<u8>> {
         (invoke!(stream,3,*mut u8=>out.as_mut_ptr(),u32=>size as u32,*mut u32=>&mut read) == 0
             && read as u64 == size)
             .then_some(out)
+    }
+}
+
+// Setup is still running from the download. Target the verified new tray,
+// never the launcher. Creation is exclusive even if another link just appeared.
+#[cfg(not(feature = "models-local"))]
+pub(crate) fn opt_in(exe: &str) -> bool {
+    #[cfg(test)]
+    {
+        let _ = exe;
+        false
+    }
+    #[cfg(not(test))]
+    {
+        let Some(mut link) = Entry::for_user(true) else {
+            return false;
+        };
+        if exe.encode_utf16().count() >= MAX_PATH as usize {
+            return false;
+        }
+        link.exe = exe.into();
+        link.change(State::Off) == State::On
     }
 }
 

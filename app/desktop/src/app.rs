@@ -1472,7 +1472,8 @@ fn mode(args: &[String]) -> Option<Mode> {
 fn update_ticket(args: &[String]) -> Option<u64> {
     match args {
         [s, ticket, expected]
-            if (s == "--updated" || s == "--relocated") && expected == update::CURRENT =>
+            if matches!(s.as_str(), "--updated" | "--relocated" | "--installed")
+                && expected == update::CURRENT =>
         {
             ticket.parse().ok().filter(|&n| n != 0)
         }
@@ -1571,6 +1572,12 @@ pub fn execute(args: &[String]) -> i32 {
         return 6;
     };
     #[cfg(not(feature = "models-local"))]
+    if let Some(exe) = location::first::needed(args) {
+        drop(stop);
+        drop(show);
+        return location::first::run(exe, _lock);
+    }
+    #[cfg(not(feature = "models-local"))]
     let launch = App::start(mode);
     #[cfg(feature = "models-local")]
     let launch = if args.is_empty() {
@@ -1638,7 +1645,9 @@ pub fn execute(args: &[String]) -> i32 {
                     ticket = None;
                     app.status(
                         &format!("TrayPods {}", update::CURRENT),
-                        if matches!(args,[s,..] if s=="--relocated") {
+                        if matches!(args,[s,..] if s=="--installed") {
+                            "Значок TrayPods рядом с часами"
+                        } else if matches!(args,[s,..] if s=="--relocated") {
                             "Запущен из новой папки"
                         } else {
                             "Обновление установлено"
@@ -1678,6 +1687,7 @@ mod tests {
         for args in [
             vec!["--updated".into(), "1".into(), update::CURRENT.into()],
             vec!["--relocated".into(), "1".into(), update::CURRENT.into()],
+            vec!["--installed".into(), "1".into(), update::CURRENT.into()],
             vec!["--move-failed".into()],
             vec!["--rollback".into()],
         ] {
@@ -1689,6 +1699,14 @@ mod tests {
             vec!["--relocated".into(), "0".into(), update::CURRENT.into()],
             vec!["--relocated".into(), "1".into(), "0.0.0".into()],
             vec!["--relocated".into(), "D:\\Apps".into()],
+            vec!["--installed".into(), "D:\\Apps".into()],
+            vec!["--installed".into(), "1".into(), "0.0.0".into()],
+            vec![
+                "--installed".into(),
+                "1".into(),
+                update::CURRENT.into(),
+                "--tray".into(),
+            ],
             vec!["--move-failed".into(), "D:\\Apps".into()],
         ] {
             assert_eq!(mode(&bad), None);

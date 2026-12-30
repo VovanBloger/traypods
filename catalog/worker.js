@@ -17,11 +17,14 @@ self.onmessage = ({ data: job }) => {
       if (renderer.parse(data.length)) throw Error('invalid model');
       active = key;
     }
+    const start = performance.now();
     const address =
       ms == null ? renderer.model_frame(paint, background, edge, yaw, tilt) : renderer.frame(paint, ms, background);
     if (!address) throw Error('invalid frame');
-    const pixels = new Uint8ClampedArray(renderer.memory.buffer, address, edge * edge * 4).slice();
-    self.postMessage({ pixels }, [pixels.buffer]);
+    const length = edge * edge * 4;
+    const pixels = job.pixels?.length === length ? job.pixels : new Uint8ClampedArray(length);
+    pixels.set(new Uint8ClampedArray(renderer.memory.buffer, address, length));
+    self.postMessage({ pixels, cost: performance.now() - start }, [pixels.buffer]);
   } catch (error) {
     self.postMessage({ error: String(error) });
   }

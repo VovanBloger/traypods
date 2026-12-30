@@ -68,13 +68,44 @@ fn path(dialog: &Object) -> Option<String> {
         if invoke!(item,5,i32=>SIGDN_FILESYSPATH,*mut *mut u16=>&mut path) < 0 || path.is_null() {
             return None;
         }
-        let mut len = 0;
-        while len < MAX_PATH as usize && *path.add(len) != 0 {
-            len += 1;
+        shell_path(path)
+    }
+}
+
+// Both Shell APIs return a CoTaskMem-allocated, nul-terminated path.
+unsafe fn shell_path(path: *mut u16) -> Option<String> {
+    if path.is_null() {
+        return None;
+    }
+    let mut len = 0;
+    while len < MAX_PATH as usize && *path.add(len) != 0 {
+        len += 1;
+    }
+    let out = String::from_utf16(core::slice::from_raw_parts(path, len)).ok();
+    CoTaskMemFree(path.cast());
+    out.filter(|_| len < MAX_PATH as usize)
+}
+
+#[cfg(not(feature = "models-local"))]
+pub(super) fn suggested(create: bool) -> Option<String> {
+    let mut path = null_mut();
+    let flags = if create {
+        KF_FLAG_CREATE
+    } else {
+        KF_FLAG_DONT_VERIFY
+    };
+    unsafe {
+        if SHGetKnownFolderPath(
+            &FOLDERID_UserProgramFiles,
+            flags as u32,
+            null_mut(),
+            &mut path,
+        ) < 0
+        {
+            return None;
         }
-        let out = String::from_utf16(core::slice::from_raw_parts(path, len)).ok();
-        CoTaskMemFree(path.cast());
-        out.filter(|_| len < MAX_PATH as usize)
+        let base = shell_path(path)?;
+        Some(format!(r"{}\TrayPods", base.trim_end_matches('\\')))
     }
 }
 
@@ -104,9 +135,9 @@ pub(super) fn response(change: bool) -> Option<alloc::vec::Vec<u8>> {
     }
 }
 
-fn choose() -> Selection {
+pub(super) fn browse(owner: HWND) -> Selection {
     let dialog = picker().ok_or(Error::Picker)?;
-    let result = unsafe { invoke!(dialog,3,HWND=>null_mut()) };
+    let result = unsafe { invoke!(dialog,3,HWND=>owner) };
     if result == 0x800704c7u32 as i32 {
         return Ok(None);
     } // user cancelled
@@ -116,7 +147,14 @@ fn choose() -> Selection {
     let chosen = path(&dialog).ok_or(Error::Path)?;
     drop(dialog);
     let exe = os::executable().ok_or(Error::Source)?;
-    let dir = target(&exe, &chosen)?;
+    target(&exe, &chosen).map(Some)
+}
+
+fn choose() -> Selection {
+    let Some(dir) = browse(null_mut())? else {
+        return Ok(None);
+    };
+    let exe = os::executable().ok_or(Error::Source)?;
     let from = exe.rsplit_once('\\').ok_or(Error::Source)?.0;
     let prompt = wide(&format!(
         "Перенести TrayPods в эту папку?\n\n{dir}\n\n\

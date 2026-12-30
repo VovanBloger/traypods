@@ -1,11 +1,10 @@
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
-import { fileURLToPath } from 'node:url';
 import { studio } from './loft.mjs';
-import { withSwatches } from './palettes.mjs';
+import { inputs } from './inputs.mjs';
 import { catalogue } from './catalogue.mjs';
 const [root, target, wasm, proof, filter = '.', opts = ''] = process.argv.slice(2);
 const be = (x) => {
@@ -62,14 +61,11 @@ function strip(name, images, n, cols) {
   });
   save(name, w, h, buf);
 }
+const data = inputs(root);
 let items = [];
 for (let [id, setup] of Object.entries(catalogue)) {
   if (!new RegExp(filter).test(id)) continue;
-  const local = fileURLToPath(new URL('./metadata/' + id + '.traypods', import.meta.url));
-  const src = withSwatches(
-    id,
-    readFileSync(existsSync(local) ? local : path.join(root, 'models', id + '.traypods'))
-  );
+  const src = data.get(id).header;
   const [camera, builder, arg] = setup;
   const model = studio(src, camera, !id.startsWith('marshall-major-'));
   builder(model, arg ?? id);
@@ -104,17 +100,6 @@ for (let [id, setup] of Object.entries(catalogue)) {
       216,
       Math.min(4, paints)
     );
-    let beforeAfter = [];
-    for (let [k, bg] of [
-      [0, dark],
-      [ix || jx, light],
-    ]) {
-      for (let b of [src, file]) {
-        init(b, id);
-        beforeAfter.push(paint(k, yaw, tilt, bg, 270));
-      }
-    }
-    strip(id + '-ab', beforeAfter, 270, 2);
   }
 }
 if (filter === '.') writeFileSync(path.join(target, 'sizes.json'), JSON.stringify(items, null, 2) + '\n');

@@ -227,6 +227,19 @@ impl Files {
         self.save(&format!("{CACHE}\\{name}"), bytes)
     }
 
+    // A fresh install never imports profiles from a download folder. Keep
+    // the same checked copy and rollback policy as a move from the tray.
+    #[cfg(not(feature = "models-local"))]
+    pub(super) fn install(exe: &str, dir: String) -> Result<Self, Error> {
+        let mut next = Self::create(exe, dir)?;
+        next.save(
+            crate::prefs::FILE,
+            crate::prefs::Settings::default().encode().as_bytes(),
+        )
+        .ok_or(Error::Access)?;
+        next.copy_exe(exe)
+    }
+
     pub(super) fn prepare(exe: &str, dir: String) -> Result<Self, Error> {
         let base = exe.rsplit_once('\\').ok_or(Error::Source)?.0;
         let mut next = Self::create(exe, dir)?;
@@ -254,17 +267,21 @@ impl Files {
             next.cache(name, data)
         })
         .ok_or(Error::Models)?;
+        next.copy_exe(exe)
+    }
+
+    fn copy_exe(mut self, exe: &str) -> Result<Self, Error> {
         // Copy the executable last. CopyFileW also preserves alternate streams.
         let source = install::regular(exe, FILE_SHARE_READ).ok_or(Error::Source)?;
         let hash =
             update::hash(&bytes(&source, MAX_FILE).ok_or(Error::Source)?).ok_or(Error::Source)?;
-        let path = format!("{}\\{EXE}", next.dir);
+        let path = format!("{}\\{EXE}", self.dir);
         if unsafe { CopyFileW(wide(exe).as_ptr(), wide(&path).as_ptr(), 1) } == 0 {
             return Err(Error::Access);
         }
-        next.saved.push(Saved { path, hash });
-        next.locked_exe().ok_or(Error::Source)?;
-        Ok(next)
+        self.saved.push(Saved { path, hash });
+        self.locked_exe().ok_or(Error::Source)?;
+        Ok(self)
     }
 
     pub(super) fn locked_exe(&self) -> Option<(&str, Handle)> {

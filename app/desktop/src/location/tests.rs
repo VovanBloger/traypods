@@ -242,3 +242,127 @@ fn a_fresh_single_file_copy_does_not_create_default_settings() {
         assert!(dst.join("TrayPods.exe").is_file());
     });
 }
+
+#[cfg(not(feature = "models-local"))]
+mod first_launch {
+    use super::*;
+    use crate::{
+        location::first,
+        prefs::{self, Settings},
+    };
+
+    #[test]
+    fn only_a_fresh_manual_launch_can_request_setup() {
+        for arg in [
+            "--tray",
+            "--live",
+            "--demo",
+            "--stop",
+            "--observe",
+            "--choose-folder",
+            "--updated",
+            "--installed",
+            "--relocated",
+        ] {
+            assert!(first::needed(&[arg.into()]).is_none());
+        }
+        sample(|exe, _| {
+            let folder = Path::new(exe).parent().unwrap();
+            assert!(first::fresh(exe));
+            fs::create_dir(folder.join("Models")).unwrap();
+            fs::write(folder.join("Models/some-other-app.bin"), b"other").unwrap();
+            assert!(first::fresh(exe));
+            for path in [
+                folder.join("Mini2.ini"),
+                folder.join(prefs::FILE),
+                folder.join("Models/airpods-max-123456.tpmesh"),
+                PathBuf::from(format!("{exe}.v0.1.15.42.bak")),
+            ] {
+                fs::write(&path, b"keep").unwrap();
+                assert!(!first::fresh(exe));
+                fs::remove_file(path).unwrap();
+                assert!(first::fresh(exe));
+            }
+        });
+    }
+
+    #[test]
+    fn clean_install_never_imports_sibling_profiles_or_other_downloads() {
+        sample(|exe, root| {
+            let base = Path::new(exe).parent().unwrap();
+            let dest = root.join("Приложения с пробелами 🎧");
+            fs::create_dir(&dest).unwrap();
+            // These could appear while the window is open.
+            for name in [prefs::FILE, "Mini2.ini", "other.exe", "foreign.traypods"] {
+                fs::write(base.join(name), b"not ours").unwrap();
+            }
+            let mut files = Files::install(exe, dest.to_str().unwrap().into()).unwrap();
+            assert_eq!(
+                files.locked_exe().unwrap().0,
+                dest.join("TrayPods.exe").to_str().unwrap()
+            );
+            files.commit();
+            drop(files);
+            assert_eq!(fs::read_dir(&dest).unwrap().count(), 2);
+            assert_eq!(
+                fs::read(dest.join("TrayPods.exe")).unwrap(),
+                fs::read(exe).unwrap()
+            );
+            assert_eq!(
+                fs::read_to_string(dest.join(prefs::FILE)).unwrap(),
+                Settings::default().encode()
+            );
+            assert!(!first::fresh(dest.join("TrayPods.exe").to_str().unwrap()));
+            assert_eq!(fs::read(base.join(prefs::FILE)).unwrap(), b"not ours");
+            assert!(matches!(
+                Files::install(exe, dest.to_str().unwrap().into()),
+                Err(Error::Occupied)
+            ));
+        });
+    }
+
+    #[test]
+    fn cancelled_or_failed_launch_keeps_the_download_and_preexisting_directory() {
+        sample(|exe, root| {
+            let dest = root.join("TrayPods");
+            for exists in [false, true] {
+                if exists {
+                    fs::create_dir(&dest).unwrap();
+                }
+                let plan = Files::install(exe, dest.to_str().unwrap().into()).unwrap();
+                assert!(dest.join(prefs::FILE).is_file());
+                drop(plan);
+                assert_eq!(dest.exists(), exists);
+                if exists {
+                    assert_eq!(fs::read_dir(&dest).unwrap().count(), 0);
+                }
+                assert!(first::fresh(exe));
+                assert_eq!(fs::read(exe).unwrap(), b"MZ sample (never executed)");
+            }
+        });
+    }
+
+    #[test]
+    fn portable_consent_is_local_and_never_overwrites_saved_settings() {
+        sample(|exe, _| {
+            let ini = Path::new(exe).with_file_name(prefs::FILE);
+            assert!(first::fresh(exe));
+            assert!(first::remember_portable(exe));
+            assert!(!first::fresh(exe));
+            assert_eq!(
+                fs::read_to_string(&ini).unwrap(),
+                Settings::default().encode()
+            );
+            fs::write(&ini, b"keep me").unwrap();
+            assert!(first::remember_portable(exe));
+            assert_eq!(fs::read(&ini).unwrap(), b"keep me");
+        });
+    }
+
+    #[test]
+    fn looking_up_the_default_never_creates_a_directory() {
+        let path = crate::location::dialog::suggested(false).unwrap();
+        assert!(path.ends_with("\\TrayPods"));
+        assert!(crate::location::files::valid(&path));
+    }
+}
