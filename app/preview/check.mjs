@@ -22,9 +22,7 @@ function rgba(index,ms) {
 }
 assert.notEqual(parse("x".repeat(4097)),0);
 assert.notEqual(parse("traypods 1\nname Other\nscript start program"),0);
-const models=["studio-4","arc-one","dot-air","twin-eight","pulse"];
-// The site also offers a starter template without a native reference capture.
-if(!frames) models.push("vault-white");
+const models=["studio-4","arc-one","dot-air","twin-eight","pulse","vault-white"];
 const cases=models.map(name=>readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../examples/"+name+".traypods"),"utf8"));
 let peak=0, different=0;
 for(const [i,data] of cases.entries()){
@@ -33,7 +31,7 @@ for(const [i,data] of cases.entries()){
   assert.notDeepEqual(rgba(0,1300),rgba(1,1300));
   for(const [j,t] of [540,1850,3412,5400].entries()){
     const image=rgba(j%2,t);
-    if(frames){
+    if(frames && models[i]!=="vault-white"){
       const target=readFileSync(resolve(frames,"model-"+i+"-"+j+".rgba"));
       assert.equal(image.length,target.length);
       for(let n=0;n<image.length;n++){
@@ -44,6 +42,19 @@ for(const [i,data] of cases.entries()){
     }
   }
 }
+// Switching to the built-in reference must leave the user's text model intact.
+const template=rgba(0,5400);
+function vault(ms,paper=0xfafafd) {
+  const p=e.vault_frame(ms,paper);
+  assert(p);
+  return Buffer.from(new Uint8Array(e.memory.buffer,p,216*216*4));
+}
+const original=vault(5400);
+assert.notDeepEqual(original,template);
+assert.notDeepEqual(original,vault(1500));
+assert.notDeepEqual(original,vault(5400,0x202126));
+assert.deepEqual(original,vault(6000));
+assert.deepEqual(template,rgba(0,5400));
 if(frames){
   console.log("Compared 20 native / browser images. Different bytes:",different,"Max channel delta:",peak);
   assert(peak<3 && different<2000);

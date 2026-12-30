@@ -12,6 +12,8 @@
   const stepSave = $(".stages [data-page=save]");
   const example = $("#examples");
   const vault = "vault-white";
+  const vaultModes = all("#vault-mode button");
+  let original = false;
   const turn = $("#turn");
   const colors = $("#paints");
   const consent = $("#permit");
@@ -145,7 +147,8 @@
   }
   function draw(ms) {
     if (!engine || !active) return;
-    const address = engine.frame(selected, ms, studio.dataset.paper === "dark" ? 0x202126 : 0xfbfbfd);
+    const paper = studio.dataset.paper === "dark" ? 0x202126 : 0xfbfbfd;
+    const address = original ? engine.vault_frame(ms, paper) : engine.frame(selected, ms, paper);
     if (!address) return;
     const rgba = new Uint8ClampedArray(engine.memory.buffer, address, 216*216*4);
     context.putImageData(new ImageData(rgba, 216, 216), 0, 0);
@@ -156,7 +159,7 @@
     cancelAnimationFrame(frameId);
     if (!visible || document.hidden || !active) return;
     if (motion.matches || (still && !restart)) {
-      draw(restart ? 3200 : Number(turn.value));
+      draw(restart ? (original ? 5400 : 3200) : Number(turn.value));
       return;
     }
     const start = performance.now();
@@ -179,13 +182,28 @@
     draw(restart ? 480 : Number(turn.value));
     if (form === "save") prepareDownload();
   }
+  function setView(showOriginal) {
+    original = showOriginal && active.sample === vault;
+    const title = original ? "Vault White" : active.name;
+    preview.setAttribute("aria-label", "Поворот модели " + title);
+    $("#sample-title").textContent = $("#sample-title").title = title;
+    $("#vault-caption").hidden = !original;
+    $("#paint-caption").hidden = colors.hidden = original;
+    for (const button of vaultModes) {
+      button.setAttribute("aria-pressed", String(button.dataset.vault === (original ? "original" : "template")));
+    }
+  }
+  for (const button of vaultModes) button.addEventListener("click", () => {
+    setView(button.dataset.vault === "original");
+    draw(Number(turn.value));
+  });
   function present(model) {
     active = model;
     colors.replaceChildren();
-    const title = model.sample ? example.selectedOptions[0].dataset.title || model.name : model.name;
-    preview.setAttribute("aria-label", "Поворот модели " + title);
-    $("#sample-title").textContent = $("#sample-title").title = title;
-    $("#sample-tag").textContent = model.sample === vault ? "Пример для наушников" : model.sample ? "Пример" : "Ваша модель";
+    $("#vault-mode").hidden = model.sample !== vault;
+    $("#sample-tag").hidden = model.sample === vault;
+    $("#sample-tag").textContent = model.sample ? "Пример" : "Ваша модель";
+    setView(model.sample === vault);
     $("#sample-picker").hidden = !model.sample;
     $("#sample-info").textContent = model.paints.length === 1 ? "Файл содержит одну расцветку." : "Выберите цвет, который будет показан первым.";
     $("#local-note").textContent=localHelp;
@@ -279,7 +297,7 @@
   }
   function loadExample(key) {
     if (!sampleCache.has(key)) {
-      sampleCache.set(key, fetch("./app/examples/" + key + ".traypods?v=020").then(r => {
+      sampleCache.set(key, fetch("./app/examples/" + key + ".traypods?v=021").then(r => {
         if (!r.ok) throw Error();
         return r.text();
       }).then(tidy).catch(error => {
@@ -308,7 +326,7 @@
   async function initialize() {
     if (engine) return;
     if (!pending) {
-      pending = fetch("./model.wasm?v=019").then(r => {
+      pending = fetch("./model.wasm?v=021").then(r => {
         if (!r.ok) throw Error();
         return r.arrayBuffer();
       }).then(bytes => WebAssembly.instantiate(bytes,{})).then(result => {
@@ -329,6 +347,9 @@
     if (!code.value.trim() && example.value !== vault) {
       example.value = vault;
       openExample(vault);
+    } else if (active?.sample === vault) {
+      setView(true);
+      draw(Number(turn.value));
     }
   });
   function editExample(text, paint) {

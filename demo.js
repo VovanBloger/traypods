@@ -17,6 +17,13 @@
   const tour = $("#tour");
   const zoom = $(".zoom");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  // Older browsers don't group details by name.
+  if (!("name" in document.createElement("details"))) {
+    const questions = all(".faq details");
+    for (const question of questions) question.addEventListener("toggle", () => {
+      if (question.open) for (const other of questions) if (other !== question) other.open = false;
+    });
+  }
   const root = "./media/desktop/";
   const visible = new Set();
   const session = new Map();
@@ -58,17 +65,19 @@
   // Keep a still image visible until the browser actually presents a frame.
   function clips() {
     const src = "./media/" + device + "-" + theme;
+    const revision = device === "vault" ? "?v=013" : "";
+    const movie = src + ".mp4" + revision;
     for (const box of [card, $("#demo-card")]) {
       const image = box.querySelector(".poster");
-      image.src = src + ".webp";
+      image.src = src + ".webp" + revision;
       image.alt = title() + ", " + hint[device];
       const old = box.querySelector("video");
-      if (old.dataset.source === src + ".mp4") continue;
+      if (old.dataset.source === movie) continue;
       old.pause();
       const video = old.cloneNode(false);
       video.classList.remove("ready");
       video.removeAttribute("src");
-      video.dataset.source = src + ".mp4";
+      video.dataset.source = movie;
       video.muted = true;
       video.addEventListener("playing", () => {
         const ready = () => video.classList.add("ready");
@@ -130,7 +139,7 @@
   function asset(file) {
     if (!session.has(file)) {
       const image = new Image();
-      image.src = root + file + ".webp";
+      image.src = root + file + ".webp" + (file.endsWith("-vault") ? "?v=013" : "");
       session.set(file, image);
     }
     return session.get(file);

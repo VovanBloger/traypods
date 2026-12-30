@@ -67,9 +67,30 @@ pub extern "C" fn frame(color: u32, time_ms: u32, background: u32) -> *const u32
             time_ms.min(5400) as f32 / 1000.,
             0xff000000 | (background & 0xffffff),
         );
-        for p in &mut s.pixels {
-            *p = (*p & 0xff00ff00) | ((*p >> 16) & 255) | ((*p & 255) << 16);
-        }
-        s.pixels.as_ptr()
+        rgba(&mut s.pixels)
     })
+}
+
+// Show the built-in headset without replacing the editable model in the parser.
+#[no_mangle]
+pub extern "C" fn vault_frame(time_ms: u32, background: u32) -> *const u32 {
+    STUDIO.with_borrow_mut(|s| {
+        s.pixels.fill(0xff000000 | (background & 0xffffff));
+        mesh::render_in(
+            &mut s.pixels,
+            EDGE,
+            (0, 0, EDGE),
+            kind::Kind::Phones,
+            models::Appearance::Vault,
+            time_ms.min(5400) as f32 / 1000.,
+        );
+        rgba(&mut s.pixels)
+    })
+}
+
+fn rgba(pixels: &mut [u32]) -> *const u32 {
+    for p in pixels.iter_mut() {
+        *p = (*p & 0xff00ff00) | ((*p >> 16) & 255) | ((*p & 255) << 16);
+    }
+    pixels.as_ptr()
 }
