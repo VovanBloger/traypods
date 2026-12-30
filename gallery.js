@@ -82,13 +82,17 @@ export function createGallery(boxes, reduced, connection) {
   async function start() {
     loading = true;
     try {
-      worker = new Worker("./render-worker.js?v=023");
+      worker = new Worker("./render-worker.js?v=025");
       worker.onerror = fallback;
       worker.onmessageerror = fallback;
       const module = await loadRenderer();
       if (failed) return;
       worker.onmessage = present;
-      worker.postMessage({module});
+      // Leave both canvases untouched until the renderer is available. Older
+      // browsers receive pixels instead and paint them in present().
+      const surfaces = window.OffscreenCanvas && cards.every(c => c.canvas.transferControlToOffscreen)
+        ? cards.map(c => c.canvas.transferControlToOffscreen()) : [];
+      worker.postMessage({module, surfaces}, surfaces);
       loading = false;
       schedule();
     } catch {
@@ -124,6 +128,7 @@ export function createGallery(boxes, reduced, connection) {
     dirty = false;
     worker.postMessage({
       version, id:devices[key].id, time, edge, pixels:buffer,
+      visible:cards.map(card => card.active),
       background:theme === "light" ? 0xfbfbfb : 0x1c1c1e,
       yaw:Math.round(degrees * Math.PI / 180 * 1000)
     }, buffer ? [buffer.buffer] : []);
@@ -135,12 +140,14 @@ export function createGallery(boxes, reduced, connection) {
     buffer = data.pixels;
     if (data.version === version && active() && (!quiet() || manual)) {
       const edge = data.edge;
-      const image = new ImageData(buffer, edge, edge);
-      for (const card of cards) {
-        if (!card.active) continue;
+      const image = buffer && new ImageData(buffer, edge, edge);
+      for (const [index,card] of cards.entries()) {
+        if (!card.active || !data.visible[index]) continue;
         const canvas = card.canvas;
-        if (canvas.width !== edge) canvas.width = canvas.height = edge;
-        canvas.getContext("2d", {alpha:false}).putImageData(image, 0, 0);
+        if (image) {
+          if (canvas.width !== edge) canvas.width = canvas.height = edge;
+          canvas.getContext("2d", {alpha:false}).putImageData(image, 0, 0);
+        }
         if (canvas.dataset.model !== key || card.face.dataset.skin !== theme) {
           card.display(key, title, theme);
         }
