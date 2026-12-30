@@ -617,6 +617,15 @@ nav{gap:clamp(22px,2.55vw,44px);padding-right:12px}
 }
 @media(max-width:390px){#known button{font-size:12px;padding-inline:7px}}
 @media(max-width:340px){#known{flex-direction:column}}
+/* Keep the demo's text, layout and controls available while it is offscreen.
+   Build its layered effects only once it approaches the viewport. */
+@media screen {
+  #features:not(:target,:focus-within) :is(.studio.distant,.studio.distant *),
+  #features:not(:target,:focus-within) .studio.distant *::before,
+  #features:not(:target,:focus-within) .studio.distant *::after{
+    background-image:none;box-shadow:none;filter:none;backdrop-filter:none
+  }
+}
   </style>
   <noscript><style>
 .need-js{display:none!important}
@@ -699,6 +708,19 @@ nav{gap:clamp(22px,2.55vw,44px);padding-right:12px}
         <noscript>Включите JavaScript для интерактивных примеров. Скачать EXE можно и без него.</noscript>
       </div>
       <div class="studio" data-scene="card" data-theme="light">
+        <script>
+          // Start observing during parsing, before the first paint or module requests finish.
+          if ("IntersectionObserver" in window) {
+            const demo = document.currentScript.parentElement;
+            const nearby = new IntersectionObserver(([entry]) => {
+              if (!entry.isIntersecting) return;
+              demo.classList.remove("distant");
+              nearby.disconnect();
+            }, {rootMargin: "96px"});
+            nearby.observe(demo);
+            demo.classList.add("distant");
+          }
+        </script>
         <div class="desk">
           <div class="monitor">
             <div class="bezel">
