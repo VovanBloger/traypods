@@ -8,8 +8,7 @@
 
 | Набор | Что внутри |
 | --- | --- |
-| [Детальные модели](devices/v2/README.md) | 161 файл `.traypods`, 467 расцветок. Для версии 0.1.14 и новее. |
-| [Эскизы](devices/v1/README.md) | 150 текстовых файлов `.traypods`, 431 расцветка. Подходят и для 0.1.13. |
+| [Детальные модели](devices/v2/README.md) | 174 файла `.traypods`, 505 расцветок. Для версии 0.1.14 и новее. |
 | [Основные семейства](v1) | 15 сжатых пакетов `.tpmesh`. AirPods, Beats, Vault, Станции, FIFINE и универсальные формы. Вручную устанавливать не требуется. |
 
 [Стандарт устройств](devices/v2/STANDARD.md) · [Мастер](https://vovanbloger.github.io/traypods/#models) · [Исходники](https://github.com/VovanBloger/traypods/tree/main) · [Лицензия MIT](LICENSE)

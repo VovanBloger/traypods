@@ -4,7 +4,7 @@
 
 **[Повернуть модели и выбрать цвет в браузере](https://vovanbloger.github.io/traypods/catalog/)** · [Скачать приложение](https://github.com/VovanBloger/traypods/releases/latest) · [Формат данных](STANDARD.md) · [Индекс](index.json) · [Схема](schema.json)
 
-84 модели наушников и гарнитур, 51 модель акустики и 26 микрофонов. Все 467 расцветок используют общую для каждого устройства геометрию. Суммарный размер 161 файла составляет 2 803 748 байт. Программа загружает только нужные ей модели. Картинки на этой странице служат для просмотра на GitHub.
+84 модели наушников и гарнитур, 64 модели акустики и 26 микрофонов. Все 505 расцветок используют общую для каждого устройства геометрию. Суммарный размер 174 файлов составляет 2 990 485 байт. Программа загружает только нужные ей модели. Картинки на этой странице служат для просмотра на GitHub.
 
 ## Разделы
 
@@ -13,17 +13,18 @@
 | [Полноразмерные и накладные наушники](#headphones) | 32 | 85 | [Посмотреть](preview/headphones.png) |
 | [Игровые гарнитуры](#gaming) | 12 | 25 | [Посмотреть](preview/gaming.png) |
 | [Вкладыши и внутриканальные наушники](#earbuds) | 40 | 113 | [Посмотреть](preview/earbuds.png) |
-| [Умные колонки](#smart) | 13 | 65 | [Посмотреть](preview/smart.png) |
+| [Умные колонки](#smart) | 26 | 103 | [Посмотреть](preview/smart.png) |
 | [Портативная акустика](#portable) | 24 | 100 | [Посмотреть](preview/portable.png) |
 | [Акустика для ПК и студийные мониторы](#desktop) | 14 | 23 | [Посмотреть](preview/desktop.png) |
 | [Микрофоны](#microphone) | 26 | 56 | [Посмотреть](preview/microphone.png) |
 
 ## Установка
 
-Для детальных моделей нужна **TrayPods 0.1.14 или новее**. Пользователям 0.1.13 по-прежнему доступны [текстовые эскизы](../v1/README.md).
+Для детальных моделей нужна **TrayPods 0.1.14 или новее**. В версии 0.1.16 появились 13 умных колонок Apple, Amazon, Google, Sonos и JBL.
 
-- **По имени.** TrayPods при обнаружении активного аудиовыхода сравнивает полное имя со списком в приложении. Для 115 моделей предусмотрены такие совпадения. Ещё 14 моделей сопоставляются с выходом на наушники у USB-микрофона. Обозначения зависят от драйвера и языка Windows.
-- **Вручную.** Для 20 моделей с аналоговым подключением Windows может показать только имя звуковой карты. В [галерее](https://vovanbloger.github.io/traypods/catalog/) выберите устройство, откройте «Привязать к аудиовыходу» и введите имя из TrayPods. Если имя отличается у другой модели, воспользуйтесь разделом «Как установить вручную». Имя остаётся на вашем компьютере.
+- **По имени.** TrayPods при обнаружении активного аудиовыхода сравнивает полное имя со списком в приложении. Для 126 моделей предусмотрены такие совпадения. Ещё 14 моделей сопоставляются с выходом на наушники у USB-микрофона. Обозначения зависят от драйвера и языка Windows.
+- **Вручную.** Для 22 моделей предусмотрена ручная привязка. При аналоговом подключении Windows часто показывает имя звуковой карты. В [галерее](https://vovanbloger.github.io/traypods/catalog/) выберите устройство, откройте «Привязать к аудиовыходу» и введите имя из TrayPods. Если имя отличается у другой модели, воспользуйтесь разделом «Как установить вручную». Имя остаётся на вашем компьютере.
+- **HomePod.** Для воспроизведения через HomePod и HomePod mini нужен AirPlay. TrayPods может оформить существующий аудиовыход Windows, передатчика AirPlay в приложении нет.
 - **Иллюстрация.** Ещё 12 моделей доступны для просмотра. Программа показывает выходы воспроизведения. Поддержки карточек входов записи в этой версии нет.
 
 Чтобы установить локальную копию, скачайте один файл в галерее или используйте **Download raw file** на странице файла GitHub. Поместите его рядом с активным `TrayPods.exe`, закройте TrayPods через меню в трее и запустите программу снова. Оставьте один файл на устройство. При запуске читаются до 32 локальных файлов. Подпапка `Models` зарезервирована для автоматического кэша. Для выбора цвета нажмите правой кнопкой на строку устройства.
@@ -149,9 +150,22 @@
 
 | В галерее | Расцветки | Привязка | Файл | Описание |
 | --- | --- | --- | --- | --- |
+| [Amazon Echo Dot (5-го поколения)](https://vovanbloger.github.io/traypods/catalog/#amazon-echo-dot-5) | Угольный, Ледяной белый, Морской синий | По имени | [Файл](models/amazon-echo-dot-5.traypods) | [aboutamazon.com](https://www.aboutamazon.com/news/devices/amazon-echo-buying-guide) |
+| [Amazon Echo Dot Max](https://vovanbloger.github.io/traypods/catalog/#amazon-echo-dot-max) | Графит, Ледяной белый, Аметист | По имени | [Файл](models/amazon-echo-dot-max.traypods) | [tomsguide.com](https://www.tomsguide.com/audio/smart-speakers/amazon-echo-dot-max-review) |
+| [Amazon Echo Pop](https://vovanbloger.github.io/traypods/catalog/#amazon-echo-pop) | Угольный, Ледяной белый, Лавандовый, Тёмная бирюза | По имени | [Файл](models/amazon-echo-pop.traypods) | [aboutamazon.com](https://www.aboutamazon.com/news/devices/new-amazon-echo-devices-echo-buds-echo-pop) |
+| [Amazon Echo Studio (2019)](https://vovanbloger.github.io/traypods/catalog/#amazon-echo-studio) | Угольный, Ледяной белый | По имени | [Файл](models/amazon-echo-studio.traypods) | [rtings.com](https://www.rtings.com/speaker/reviews/amazon/echo-studio) |
+| [Apple HomePod (2-го поколения)](https://vovanbloger.github.io/traypods/catalog/#apple-homepod-2) | Тёмная ночь, Белый | Вручную | [Файл](models/apple-homepod-2.traypods) | [support.apple.com](https://support.apple.com/en-us/111843) |
+| [Apple HomePod mini](https://vovanbloger.github.io/traypods/catalog/#apple-homepod-mini) | Белый, Синий, Оранжевый, Жёлтый, Серый космос, Тёмная ночь | Вручную | [Файл](models/apple-homepod-mini.traypods) | [support.apple.com](https://support.apple.com/en-us/111914) |
+| [Google Nest Audio](https://vovanbloger.github.io/traypods/catalog/#google-nest-audio) | Мел, Угольный, Шалфей, Песочный, Небесный | По имени | [Файл](models/google-nest-audio.traypods) | [support.google.com](https://support.google.com/googlehome/answer/7072284) |
+| [Google Nest Mini](https://vovanbloger.github.io/traypods/catalog/#google-nest-mini) | Мел, Угольный, Коралловый, Небесный | По имени | [Файл](models/google-nest-mini.traypods) | [support.google.com](https://support.google.com/googlehome/answer/7072284) |
+| [JBL Authentics 200](https://vovanbloger.github.io/traypods/catalog/#jbl-authentics-200) | Чёрный с золотом, Белый с золотом | По имени | [Файл](models/jbl-authentics-200.traypods) | [jbl.com](https://www.jbl.com/AUTHENTICS-200.html) |
+| [JBL Authentics 300](https://vovanbloger.github.io/traypods/catalog/#jbl-authentics-300) | Чёрный с золотом, Белый с золотом | По имени | [Файл](models/jbl-authentics-300.traypods) | [jbl.com](https://www.jbl.com/AUTHENTICS-300.html) |
+| [JBL Authentics 500](https://vovanbloger.github.io/traypods/catalog/#jbl-authentics-500) | Чёрный с золотом | По имени | [Файл](models/jbl-authentics-500.traypods) | [global.jbl.com](https://global.jbl.com/wifi-speakers/AUTHENTICS-500.html) |
 | [SberBoom](https://vovanbloger.github.io/traypods/catalog/#sber-boom) | Чёрная материя, Туманный белый, Синий, Красный, Лунный серый | По имени | [Файл](models/sber-boom.traypods) | [sberdevices.ru](https://sberdevices.ru/help/sberboom/start/exterior/) |
 | [SberBoom Home](https://vovanbloger.github.io/traypods/catalog/#sber-boom-home) | Кирпичный, Светло-серый, Тёмно-серый, Зелёный, Синий, Фисташковый | По имени | [Файл](models/sber-boom-home.traypods) | [sberdevices.ru](https://sberdevices.ru/shop/product/sberboom_home_gray/) |
 | [SberBoom Mini 2](https://vovanbloger.github.io/traypods/catalog/#sber-boom-mini-2) | Электрический жёлтый, Титановый синий, Квантовый чёрный, Неоновый серый | По имени | [Файл](models/sber-boom-mini-2.traypods) | [sberdevices.ru](https://sberdevices.ru/sberboom-mini2/) |
+| [Sonos Era 100](https://vovanbloger.github.io/traypods/catalog/#sonos-era-100) | Чёрный, Белый | По имени | [Файл](models/sonos-era-100.traypods) | [sonos.com](https://www.sonos.com/en-us/shop/era-100) |
+| [Sonos Era 300](https://vovanbloger.github.io/traypods/catalog/#sonos-era-300) | Чёрный, Белый | По имени | [Файл](models/sonos-era-300.traypods) | [sonos.com](https://www.sonos.com/en-us/shop/era-300) |
 | [VK Капсула Мини](https://vovanbloger.github.io/traypods/catalog/#vk-capsule-mini) | Морской синий, Розовый, Серый, Терракотовый, Чёрный, Хвойный | По имени | [Файл](models/vk-capsule-mini.traypods) | [eldorado.ru](https://www.eldorado.ru/blog/publications/kakuyu-kolonku-vk-vybrat-v-2024-godu-vk-kapsula-vk-kapsula-neo-i-vk-kapsula-mini-40222) |
 | [VK Капсула Нео](https://vovanbloger.github.io/traypods/catalog/#vk-capsule-neo) | Голубой, Серый, Оранжевый, Зелёный, Чёрный | По имени | [Файл](models/vk-capsule-neo.traypods) | [eldorado.ru](https://www.eldorado.ru/blog/publications/kakuyu-kolonku-vk-vybrat-v-2024-godu-vk-kapsula-vk-kapsula-neo-i-vk-kapsula-mini-40222) |
 | [Яндекс Станция 2](https://vovanbloger.github.io/traypods/catalog/#yandex-station-2) | Антрацит, Песочный, Кобальт, Медный | По имени | [Файл](models/yandex-station-2.traypods) | [alice.yandex.ru](https://alice.yandex.ru/station-gen2) |
@@ -256,4 +270,4 @@
 
 ## Как предложить устройство
 
-В [мастере](https://vovanbloger.github.io/traypods/#models) создайте текстовый эскиз. Проверьте имена, ракурсы и цвета, затем следуйте [правилам проекта](https://github.com/VovanBloger/traypods/blob/main/CONTRIBUTING.md). Перед отправкой уберите личные настройки и строку `local`. Обновления общего каталога проходят отдельную проверку.
+В [мастере](https://vovanbloger.github.io/traypods/#models) создайте свою модель. Проверьте имена, ракурсы и цвета, затем следуйте [правилам проекта](https://github.com/VovanBloger/traypods/blob/main/CONTRIBUTING.md). Перед отправкой уберите личные настройки и строку `local`. Обновления общего каталога проходят отдельную проверку.
