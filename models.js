@@ -1,4 +1,4 @@
-import { loadRenderer } from "./gallery.js?v=023";
+import { loadRenderer } from "./gallery.js?v=024";
 // Inputs stay in this tab. Only the explicit GitHub button opens an outside URL.
 (() => {
   const $ = selector => document.querySelector(selector);
@@ -556,6 +556,7 @@ import { loadRenderer } from "./gallery.js?v=023";
     }
     window.open(target.href,"_blank","noopener,noreferrer");
   });
+  $(".workbench").removeAttribute("inert");
   if ("IntersectionObserver" in window) {
     new IntersectionObserver(entries=>{
       for (const entry of entries) {

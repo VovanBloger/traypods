@@ -1,4 +1,4 @@
-import { createGallery } from "./gallery.js?v=023";
+import { createGallery } from "./gallery.js?v=024";
 (() => {
   const $ = selector => document.querySelector(selector);
   const all = selector => [...document.querySelectorAll(selector)];
@@ -287,7 +287,8 @@ import { createGallery } from "./gallery.js?v=023";
       $("#copy span").textContent = "Скопировать";
     }, 2100);
   });
-  document.documentElement.classList.add("js");
-  changeDevice("max");
+  for (const control of all(".need-js[inert]:not(.workbench)")) control.removeAttribute("inert");
+  // The HTML already shows the initial device and theme.
+  gallery.select(device, theme, title(), hint[device]);
   observe();
 })();

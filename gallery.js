@@ -56,7 +56,7 @@ function faceFor(box) {
     canvas.classList.remove("ready");
     delete canvas.dataset.model;
   }
-  return {face, canvas, image, display, still, active:false};
+  return {face, canvas, image, display, still, active:false, width:0};
 }
 
 export function createGallery(boxes, reduced, connection) {
@@ -119,7 +119,7 @@ export function createGallery(boxes, reduced, connection) {
     if (!dirty && time === lastFrame) return schedule();
     lastFrame = time;
     const edge = Math.min(limit, Math.max(326, ...cards.filter(c => c.active).map(c =>
-      Math.round(c.canvas.clientWidth * 2 * devicePixelRatio))));
+      Math.round(c.width * 2 * devicePixelRatio))));
     busy = true;
     dirty = false;
     worker.postMessage({
@@ -172,9 +172,18 @@ export function createGallery(boxes, reduced, connection) {
     previous = null;
   }
 
-  for (const {canvas} of cards) {
+  // Cache the CSS width so animation frames never have to force a layout.
+  const sizes = window.ResizeObserver && new ResizeObserver(entries => {
+    for (const entry of entries) {
+      const card = cards.find(item => item.canvas === entry.target);
+      card.width = entry.contentRect.width;
+    }
+  });
+  for (const card of cards) {
+    const {canvas} = card;
     if (!window.Worker || !window.WebAssembly) { fallback(); break; }
     canvas.hidden = false;
+    sizes?.observe(canvas);
     canvas.tabIndex = 0;
     canvas.title = "Потяните в сторону или нажмите ← → для поворота. Пробел — пауза.";
     canvas.setAttribute("role","slider");
@@ -184,7 +193,7 @@ export function createGallery(boxes, reduced, connection) {
     canvas.addEventListener("pointerdown", event => {
       if (!event.isPrimary || event.button !== 0 || pointer) return;
       canvas.setPointerCapture(event.pointerId);
-      pointer = {id:event.pointerId, start:event.clientX, width:canvas.clientWidth, angle:degrees};
+      pointer = {id:event.pointerId, start:event.clientX, width:card.width || canvas.clientWidth || 1, angle:degrees};
       previous = null;
     });
     canvas.addEventListener("pointermove", event => {
