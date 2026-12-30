@@ -240,6 +240,24 @@ pub(crate) fn cached(f: Family) -> Option<Vec<u8>> {
     loaded
 }
 
+// Transfer only catalogue entries that still match this build. The cache
+// can be missing, stale or damaged. Never walk or copy arbitrary subtrees.
+pub(crate) fn visit_cache(
+    root: String,
+    mut save: impl FnMut(&str, &[u8]) -> Option<()>,
+) -> Option<()> {
+    if let Some(dir) = Folder::open(root, false) {
+        for family in Family::ALL {
+            if let Some(data) = dir.verified(family) {
+                save(&name(family), &data)?;
+            }
+        }
+        #[cfg(feature = "device-catalog")]
+        products::cached(&dir, save)?;
+    }
+    Some(())
+}
+
 // Read-only preview of the local catalogue. Opening the sample picker must
 // not populate the cache with the entire collection.
 #[cfg(all(feature = "models-local", not(test)))]

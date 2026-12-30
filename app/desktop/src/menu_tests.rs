@@ -274,7 +274,7 @@ fn device_options_are_separate_from_global_settings_and_exit_is_text_only() {
         .filter(|r| r.menu == prefs)
         .map(title)
         .collect();
-    assert_eq!(general.len(), 10);
+    assert_eq!(general.len(), 11);
     assert_eq!(
         &general[..5],
         [
@@ -289,14 +289,23 @@ fn device_options_are_separate_from_global_settings_and_exit_is_text_only() {
     assert_eq!(general[6], "Обновить поиск AirPods и Beats");
     assert_eq!(
         &general[7..],
-        ["", "Запускать вместе с Windows", "Обновления"]
+        [
+            "",
+            "Запускать вместе с Windows",
+            "Папка приложения",
+            "Обновления"
+        ]
     );
     unsafe {
         assert_eq!(GetMenuItemID(prefs, 8), STARTUP);
         assert_eq!(GetMenuState(prefs, STARTUP, MF_BYCOMMAND) & MF_CHECKED, 0);
     }
+    let folder = submenu(&menu, prefs, "Папка приложения");
     let updates = submenu(&menu, prefs, "Обновления");
     unsafe {
+        assert_eq!(GetMenuItemCount(folder), 2);
+        assert_eq!(GetMenuItemID(folder, 0), OPEN_FOLDER);
+        assert_eq!(GetMenuItemID(folder, 1), MOVE_FOLDER);
         assert_eq!(GetMenuItemID(updates, 0), UPDATE_VERSION);
         assert_eq!(GetMenuItemID(updates, 1), UPDATE_CHECK);
         assert_eq!(GetMenuItemID(updates, 2), UPDATE_AUTO);
@@ -473,7 +482,12 @@ fn review_menu() {
                 (themes, "", "themes"),
                 (submenu(&menu, opts, "Переключение выходов"), "", "cycle"),
                 (menu.native.options_for(root, 2).unwrap(), "", "max-colors"),
-                (opts, "", "prefs"),
+                (opts, "Папка приложения", "prefs"),
+                (
+                    submenu(&menu, opts, "Папка приложения"),
+                    "Перенести",
+                    "folder",
+                ),
                 (
                     submenu(&menu, opts, "Обновления"),
                     "Проверить сейчас",

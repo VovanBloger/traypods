@@ -1,6 +1,6 @@
 //! Tray updates are opt-out for discovery and always opt-in for installation.
 //! There is no periodic service. The existing health timer schedules work.
-mod install;
+pub(crate) mod install;
 mod manifest;
 mod web;
 
@@ -16,7 +16,6 @@ pub(crate) use manifest::{Version, CURRENT};
 pub(crate) use web::download_model;
 #[cfg(all(feature = "device-catalog", not(any(feature = "models-local", test))))]
 pub(crate) use web::download_product;
-#[cfg(not(test))]
 pub(crate) use web::send_bytes;
 pub(crate) use web::send_feed;
 

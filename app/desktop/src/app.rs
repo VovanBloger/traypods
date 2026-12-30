@@ -8,6 +8,7 @@ use crate::{
     card::{Card, Panel},
     devices::{self, Device, Kind, Volume},
     events::{self, AudioEvents, Bluetooth},
+    location::{self, Restart},
     models::{Appearance, FifineColor, StationColor},
     os::{self, Handle, Task},
     placement::{CardSize, CardStyle, Position},
@@ -83,6 +84,7 @@ struct App {
     last_level: Option<(u8, bool)>,
     updates: VolumeUpdates,
     updater: Updater,
+    picker: Option<location::Picker>,
     models: crate::library::Queue,
     sink: Option<AudioEvents>,
     ble: Option<Bluetooth>,
@@ -147,6 +149,7 @@ impl App {
             last_level: None,
             updates: VolumeUpdates::default(),
             updater: Updater::new(os::clock()),
+            picker: None,
             models: Default::default(),
             sink,
             ble: None,
@@ -1031,8 +1034,23 @@ impl App {
         self.ui.show(c);
         self.ui.popup.preview = true;
     }
-    fn poll_updates(&mut self) -> Option<update::Handoff> {
+    fn poll_updates(&mut self) -> Option<Restart> {
         if !self.normal() || self.edit.is_some() || self.pending_target().is_some() {
+            return None;
+        }
+        // A file dialog can stay open while the user continues listening.
+        // Never install an update or switch folders while another handoff is pending.
+        if let Some(picker) = self.picker.as_ref() {
+            if self.paused || !picker.done() {
+                return None;
+            }
+            self.ui.timer(UPDATE_TIMER, 0);
+            let choice = location::selection(self.picker.take()?.response());
+            match choice.and_then(|dir| dir.map(location::Move::prepare).transpose()) {
+                Ok(Some(next)) => return Some(Restart::Move(next)),
+                Ok(None) => {}
+                Err(e) => self.status("Папка не изменена", e.message()),
+            }
             return None;
         }
         let was_busy = self.updater.busy();
@@ -1042,7 +1060,7 @@ impl App {
         }
         match action {
             Action::Quiet => {}
-            Action::Switch(handoff) => return Some(handoff),
+            Action::Switch(handoff) => return Some(Restart::Update(handoff)),
             Action::UpToDate => self.status(
                 &format!("TrayPods {}", update::CURRENT),
                 "У вас последняя версия",
@@ -1102,6 +1120,23 @@ impl App {
         }
         match cmd {
             ui::EXIT => return false,
+            ui::OPEN_FOLDER | ui::MOVE_FOLDER | ui::UPDATE_INSTALL | ui::UPDATE_CHECK
+                if self.picker.is_some() =>
+            {
+                self.status("Окно уже открыто", "Завершите выбор папки")
+            }
+            ui::OPEN_FOLDER | ui::MOVE_FOLDER => {
+                if self.updater.busy() || self.pending_target().is_some() {
+                    self.status("TrayPods занят", "Повторите чуть позже")
+                } else {
+                    self.picker = location::select(cmd == ui::MOVE_FOLDER);
+                    if self.picker.is_some() {
+                        self.ui.timer(UPDATE_TIMER, 140);
+                    } else {
+                        self.status("Папка приложения", location::Error::Picker.message());
+                    }
+                }
+            }
             ui::STARTUP => {
                 use crate::startup::State;
                 self.ui.startup = crate::startup::change(self.ui.startup);
@@ -1411,7 +1446,7 @@ fn mode(args: &[String]) -> Option<Mode> {
         [] => Some(Mode::Normal),
         [s] if s == "--tray" || s == "--live" => Some(Mode::Normal),
         [s, k] if s == "--tray" && k == "--keep-output" => Some(Mode::Normal),
-        [s] if s == "--rollback" => Some(Mode::Normal),
+        [s] if s == "--rollback" || s == "--move-failed" => Some(Mode::Normal),
         _ if update_ticket(args).is_some() => Some(Mode::Normal),
         [s] if s == "--observe" => Some(Mode::Observe),
         [s] if s == "--demo" => Some(Mode::Demo(Kind::Max, Appearance::SpaceGray)),
@@ -1436,7 +1471,9 @@ fn mode(args: &[String]) -> Option<Mode> {
 }
 fn update_ticket(args: &[String]) -> Option<u64> {
     match args {
-        [s, ticket, expected] if s == "--updated" && expected == update::CURRENT => {
+        [s, ticket, expected]
+            if (s == "--updated" || s == "--relocated") && expected == update::CURRENT =>
+        {
             ticket.parse().ok().filter(|&n| n != 0)
         }
         _ => None,
@@ -1481,6 +1518,9 @@ pub fn execute(args: &[String]) -> i32 {
     #[cfg(feature = "models-local")]
     if !args.is_empty() && !matches!(mode(args), Some(Mode::Demo(..))) {
         return 2;
+    }
+    if let Some(code) = location::helper(args) {
+        return code;
     }
     if matches!(args,[s] if s=="--update-feed") {
         return if update::send_feed() { 0 } else { 13 };
@@ -1562,6 +1602,8 @@ pub fn execute(args: &[String]) -> i32 {
     let mut ticket = update_ticket(args);
     if matches!(args,[s] if s=="--rollback") {
         app.status("Обновление отменено", "Возвращена предыдущая версия");
+    } else if matches!(args,[s] if s == "--move-failed") {
+        app.status("Перенос отменён", "TrayPods запущен из прежней папки");
     }
     let mut msg = MSG::default();
     loop {
@@ -1596,12 +1638,16 @@ pub fn execute(args: &[String]) -> i32 {
                     ticket = None;
                     app.status(
                         &format!("TrayPods {}", update::CURRENT),
-                        "Обновление установлено",
+                        if matches!(args,[s,..] if s=="--relocated") {
+                            "Запущен из новой папки"
+                        } else {
+                            "Обновление установлено"
+                        },
                     );
                 }
             } else if let Some(handoff) = app.poll_updates() {
                 drop(app);
-                drop(_rt);
+                // Keep the STA alive until the verified startup link is redirected.
                 drop(stop);
                 drop(show);
                 drop(_lock);
@@ -1631,11 +1677,21 @@ mod tests {
     fn handoff_requires_the_expected_version_and_never_routes_on_login() {
         for args in [
             vec!["--updated".into(), "1".into(), update::CURRENT.into()],
+            vec!["--relocated".into(), "1".into(), update::CURRENT.into()],
+            vec!["--move-failed".into()],
             vec!["--rollback".into()],
         ] {
             assert_eq!(mode(&args), Some(Mode::Normal));
             #[cfg(feature = "mini2")]
             assert!(!login(&args));
+        }
+        for bad in [
+            vec!["--relocated".into(), "0".into(), update::CURRENT.into()],
+            vec!["--relocated".into(), "1".into(), "0.0.0".into()],
+            vec!["--relocated".into(), "D:\\Apps".into()],
+            vec!["--move-failed".into(), "D:\\Apps".into()],
+        ] {
+            assert_eq!(mode(&bad), None);
         }
         for ticket in ["0", "", "abc", "-1"] {
             assert_eq!(
@@ -1681,6 +1737,8 @@ mod tests {
             "--probe",
             "--stop",
             "--update-feed",
+            "--choose-folder",
+            "--reveal-file",
             "--observe",
             "--tray",
             "--live",

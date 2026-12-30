@@ -186,6 +186,23 @@ impl Child {
             true
         }
     }
+    pub fn done(&self) -> bool {
+        self.process.wait(0)
+    }
+
+    // Non-blocking for helpers whose one short response fits inside the pipe.
+    pub fn response(mut self) -> Option<Vec<u8>> {
+        let mut exit = 1;
+        if !self.done()
+            || !self.drain()
+            || unsafe { GetExitCodeProcess(self.process.0, &mut exit) } == 0
+            || exit != 0
+        {
+            return None;
+        }
+        Some(core::mem::take(&mut self.pending))
+    }
+
     pub fn request(exe: &str, args: &[&str], stop: &Stop) -> Option<Vec<u8>> {
         if stop.stopped() {
             return None;
@@ -196,14 +213,7 @@ impl Child {
                 return None;
             }
             if p.process.wait(stop.left(16)) {
-                let mut exit = 1;
-                if !p.drain()
-                    || unsafe { GetExitCodeProcess(p.process.0, &mut exit) } == 0
-                    || exit != 0
-                {
-                    return None;
-                }
-                return Some(core::mem::take(&mut p.pending));
+                return p.response();
             }
         }
         None

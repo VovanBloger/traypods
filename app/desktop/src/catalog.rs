@@ -21,7 +21,7 @@ impl Drop for Search {
     }
 }
 
-fn read(path: &[u16]) -> Option<Model> {
+fn read(path: &[u16]) -> Option<Vec<u8>> {
     // Do not follow a file that was replaced by a reparse point after enumeration.
     unsafe {
         let h = os::Handle::from(CreateFileW(
@@ -55,14 +55,17 @@ fn read(path: &[u16]) -> Option<Model> {
         {
             return None;
         }
-        Model::decode(&data).ok()
+        Some(data)
     }
 }
 
-fn list(dir: &str) -> Vec<Model> {
-    let mut models = Vec::new();
+// The same scan determines what the tray loads and what a folder change carries over.
+pub(crate) fn visit(
+    dir: &str,
+    mut accept: impl FnMut(&[u16], Model, &[u8]) -> Option<()>,
+) -> Option<()> {
     if dir.starts_with(r"\\") || dir.as_bytes().get(1) != Some(&b':') {
-        return models;
+        return None;
     }
     let mut path = os::wide(dir);
     path.pop();
@@ -72,24 +75,40 @@ fn list(dir: &str) -> Vec<Model> {
     let mut item = WIN32_FIND_DATAW::default();
     let handle = unsafe { FindFirstFileW(path.as_ptr(), &mut item) };
     if handle == INVALID_HANDLE_VALUE {
-        return models;
+        return (unsafe { GetLastError() } == ERROR_FILE_NOT_FOUND).then_some(());
     }
     let find = Search(handle);
+    let mut complete = true;
     for _ in 0..MAX_FILES {
         if item.dwFileAttributes & SKIP == 0
             && item.nFileSizeHigh == 0
-            && item.nFileSizeLow <= LIMIT as u32
+            && (1..=LIMIT as u32).contains(&item.nFileSizeLow)
         {
             path.truncate(cut);
             path.extend_from_slice(&item.cFileName);
-            if let Some(m) = read(&path) {
-                models.push(m)
+            if let Some(bytes) = read(&path) {
+                if let Ok(m) = Model::decode(&bytes) {
+                    accept(&item.cFileName, m, &bytes)?;
+                }
+            } else {
+                // Keep loading other models. A move must not silently omit a
+                // valid local file currently locked by an editor.
+                complete = false;
             }
         }
         if unsafe { FindNextFileW(find.0, &mut item) } == 0 {
-            break;
+            return (complete && unsafe { GetLastError() } == ERROR_NO_MORE_FILES).then_some(());
         }
     }
+    complete.then_some(())
+}
+
+fn list(dir: &str) -> Vec<Model> {
+    let mut models = Vec::new();
+    let _ = visit(dir, |_, model, _| {
+        models.push(model);
+        Some(())
+    });
     models
 }
 

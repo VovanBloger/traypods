@@ -48,6 +48,7 @@ fn fixture(mut settings: Settings, list: Vec<Device>) -> App {
         last_level: Some((42, false)),
         updates: VolumeUpdates::default(),
         updater: Updater::new(u64::MAX),
+        picker: None,
         models: Default::default(),
         sink: None,
         ble: None,

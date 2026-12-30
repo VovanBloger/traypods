@@ -61,7 +61,7 @@ impl Entry {
 
     // Only operate on the one named shortcut. Never resolve, execute, overwrite,
     // or unlink a different target. Read and remove through the same locked handle.
-    fn inspect(&self, remove: bool) -> State {
+    fn locked(&self, remove: bool) -> Result<Handle, State> {
         unsafe {
             let raw = CreateFileW(
                 self.path.as_ptr(),
@@ -73,15 +73,17 @@ impl Entry {
                 null_mut(),
             );
             let Some(file) = Handle::from(raw) else {
-                return if matches!(GetLastError(), ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND) {
-                    State::Off
-                } else {
-                    State::Unavailable
-                };
+                return Err(
+                    if matches!(GetLastError(), ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND) {
+                        State::Off
+                    } else {
+                        State::Unavailable
+                    },
+                );
             };
             let mut info = BY_HANDLE_FILE_INFORMATION::default();
             if GetFileInformationByHandle(file.0, &mut info) == 0 {
-                return State::Unavailable;
+                return Err(State::Unavailable);
             }
             let n = info.nFileSizeLow;
             if info.dwFileAttributes
@@ -92,25 +94,52 @@ impl Entry {
                 || n == 0
                 || n as usize > LIMIT
             {
-                return State::Conflict;
+                return Err(State::Conflict);
             }
             let mut data = vec![0; n as usize];
             let mut got = 0;
             if ReadFile(file.0, data.as_mut_ptr(), n, &mut got, null_mut()) == 0 || got != n {
-                return State::Unavailable;
+                return Err(State::Unavailable);
             }
             if !belongs(&data, &self.exe) {
-                return State::Conflict;
+                return Err(State::Conflict);
             }
-            if !remove {
-                return State::On;
-            }
-            if discard(&file) {
-                State::Off
-            } else {
-                State::Unavailable
-            }
+            Ok(file)
         }
+    }
+
+    fn inspect(&self, remove: bool) -> State {
+        match self.locked(remove) {
+            Err(state) => state,
+            Ok(_) if !remove => State::On,
+            Ok(file) if discard(&file) => State::Off,
+            _ => State::Unavailable,
+        }
+    }
+
+    // Called only after the relocated tray answered. Pin the checked original
+    // until the new link exists. A missing shortcut stays missing. Never
+    // replace another app's file, even if it appears during the switch.
+    fn redirect(&self, exe: &str, ticket: u64) -> bool {
+        let old = match self.locked(true) {
+            Err(State::Off) => return true,
+            Err(_) => return false,
+            Ok(file) => file,
+        };
+        let next = Self {
+            path: self.path.clone(),
+            exe: exe.into(),
+        };
+        let backup = os::wide(&format!("{}.{ticket}.tmp", os::text(&self.path)));
+        if !rename(&old, &backup) {
+            return false;
+        }
+        if next.enable() {
+            discard(&old);
+            return true;
+        }
+        rename(&old, &self.path);
+        false
     }
 
     fn enable(&self) -> bool {
@@ -141,6 +170,7 @@ impl Entry {
                 null_mut(),
             ) == 0
                 || n as usize != bytes.len()
+                || FlushFileBuffers(file.0) == 0
             {
                 discard(&file);
                 return false;
@@ -159,7 +189,45 @@ impl Entry {
     }
 }
 
-fn discard(file: &Handle) -> bool {
+// Move that handle only, on the same volume, with ReplaceIfExists = false.
+fn rename(file: &Handle, name: &[u16]) -> bool {
+    let Some(name) = name.strip_suffix(&[0]) else {
+        return false;
+    };
+    if name.is_empty() || name.len() >= MAX_PATH as usize {
+        return false;
+    }
+    #[repr(C)]
+    struct Rename {
+        header: FILE_RENAME_INFO,
+        tail: [u16; MAX_PATH as usize],
+    }
+    let mut data = Rename {
+        header: FILE_RENAME_INFO::default(),
+        tail: [0; MAX_PATH as usize],
+    };
+    data.header.FileNameLength = size_of_val(name) as u32;
+    let ptr = core::ptr::addr_of_mut!(data).cast::<u8>();
+    unsafe {
+        let out = ptr
+            .add(core::mem::offset_of!(FILE_RENAME_INFO, FileName))
+            .cast::<u16>();
+        core::ptr::copy_nonoverlapping(name.as_ptr(), out, name.len());
+        SetFileInformationByHandle(file.0, FileRenameInfo, ptr.cast(), os::bytes::<Rename>()) != 0
+    }
+}
+
+pub(crate) fn redirect(exe: &str, ticket: u64) -> bool {
+    #[cfg(test)]
+    {
+        let _ = (exe, ticket);
+        false
+    }
+    #[cfg(not(test))]
+    Entry::for_user(false).is_some_and(|entry| entry.redirect(exe, ticket))
+}
+
+pub(crate) fn discard(file: &Handle) -> bool {
     let disposition = FILE_DISPOSITION_INFO { DeleteFile: true };
     unsafe {
         SetFileInformationByHandle(
@@ -293,6 +361,38 @@ mod tests {
         }
         fs::remove_file(&exe).unwrap();
         fs::remove_dir(dir).unwrap();
+    }
+
+    #[test]
+    fn relocation_retargets_only_our_enabled_link() {
+        fixture(|entry, file| {
+            let path = file.with_file_name("Перенесённая копия.exe");
+            fs::write(&path, b"fixture").unwrap();
+            let next = Entry::new(
+                file.parent().unwrap().to_str().unwrap(),
+                path.to_str().unwrap().into(),
+            )
+            .unwrap();
+            assert!(entry.redirect(&next.exe, 18));
+            assert!(!file.exists());
+            assert!(entry.enable());
+            let link = fs::read(file).unwrap();
+            let busy = file.with_extension("lnk.18.tmp");
+            fs::write(&busy, b"not ours").unwrap();
+            assert!(!entry.redirect(&next.exe, 18));
+            assert_eq!(fs::read(file).unwrap(), link);
+            assert_eq!(fs::read(&busy).unwrap(), b"not ours");
+            fs::remove_file(&busy).unwrap();
+            assert!(!next.redirect(&entry.exe, 18));
+            assert_eq!(fs::read(file).unwrap(), link);
+            assert!(entry.redirect(&next.exe, 18));
+            assert_eq!(entry.inspect(false), State::Conflict);
+            assert_eq!(next.inspect(false), State::On);
+            assert!(!busy.exists());
+            assert!(next.redirect(&entry.exe, 19));
+            assert_eq!(entry.inspect(false), State::On);
+            fs::remove_file(path).unwrap();
+        });
     }
 
     #[test]

@@ -42,7 +42,8 @@ fn ticket() -> Option<u64> {
     (status >= 0 && n != 0).then_some(n)
 }
 
-fn launch(exe: &str, args: &str) -> Option<Handle> {
+pub(crate) fn launch(exe: &str, args: &str) -> Option<Handle> {
+    let cwd = wide(&exe[..=exe.rfind('\\')?]);
     let mut line = wide(&format!("\"{exe}\" {args}"));
     let mut pi = PROCESS_INFORMATION::default();
     let si = STARTUPINFOW {
@@ -58,7 +59,7 @@ fn launch(exe: &str, args: &str) -> Option<Handle> {
             0,
             CREATE_NO_WINDOW,
             null(),
-            null(),
+            cwd.as_ptr(),
             &si,
             &mut pi,
         ) == 0
@@ -70,11 +71,14 @@ fn launch(exe: &str, args: &str) -> Option<Handle> {
     }
 }
 
-fn regular(path: &str, share: u32) -> Option<Handle> {
+pub(crate) fn regular(path: &str, share: u32) -> Option<Handle> {
+    open_file(path, share, GENERIC_READ)
+}
+pub(crate) fn open_file(path: &str, share: u32, access: u32) -> Option<Handle> {
     unsafe {
         let h = Handle::from(CreateFileW(
             wide(path).as_ptr(),
-            GENERIC_READ,
+            access,
             share,
             null(),
             OPEN_EXISTING,
@@ -84,7 +88,8 @@ fn regular(path: &str, share: u32) -> Option<Handle> {
         let mut info = BY_HANDLE_FILE_INFORMATION::default();
         if GetFileInformationByHandle(h.0, &mut info) == 0
             || info.nNumberOfLinks != 1
-            || info.dwFileAttributes & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY)
+            || info.dwFileAttributes
+                & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_OFFLINE)
                 != 0
         {
             return None;
@@ -93,7 +98,7 @@ fn regular(path: &str, share: u32) -> Option<Handle> {
     }
 }
 
-fn destination() -> Option<String> {
+pub(crate) fn destination() -> Option<String> {
     let exe = os::executable()?;
     let b = exe.as_bytes();
     if !b.first()?.is_ascii_alphabetic()
@@ -115,9 +120,12 @@ fn destination() -> Option<String> {
     Some(exe)
 }
 
-struct Temporary(String);
+pub(crate) struct Temporary(String);
 impl Temporary {
-    fn save(path: String, bytes: &[u8]) -> Option<Self> {
+    pub(crate) fn keep(mut self) -> String {
+        core::mem::take(&mut self.0)
+    }
+    pub(crate) fn save(path: String, bytes: &[u8]) -> Option<Self> {
         unsafe {
             let file = Handle::from(CreateFileW(
                 wide(&path).as_ptr(),
@@ -154,12 +162,47 @@ impl Drop for Temporary {
     }
 }
 
+// Both a signed update and a change of location must bring up a real tray
+// before the old process can hand over. The ticket never contains a path.
+pub(crate) struct Signal {
+    pub(crate) ticket: u64,
+    ready: Handle,
+}
+impl Signal {
+    pub(crate) fn new() -> Option<Self> {
+        let ticket = ticket()?;
+        let ready =
+            Handle::from(unsafe { CreateEventW(null(), 1, 0, event_name(ticket).as_ptr()) })?;
+        if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
+            return None;
+        }
+        Some(Self { ticket, ready })
+    }
+
+    pub(crate) fn confirmed(&self, child: &Handle, commit: impl FnOnce() -> bool) -> bool {
+        let events = [child.0, self.ready.0];
+        if unsafe { WaitForMultipleObjects(2, events.as_ptr(), 0, 20_000) } == WAIT_OBJECT_0 + 1
+            && !child.wait(1200)
+            && commit()
+        {
+            return true;
+        }
+        if !child.wait(0) {
+            // This is exclusively the process just created by this handoff.
+            unsafe {
+                TerminateProcess(child.0, 1);
+            }
+            child.wait(3000);
+        }
+        false
+    }
+}
+
 pub(crate) struct Handoff {
     exe: String,
     backup: String,
     release: Release,
-    ticket: u64,
-    ready: Handle,
+    signal: Signal,
 }
 impl Handoff {
     pub(super) fn replace(release: Release, bytes: &[u8]) -> Option<Self> {
@@ -167,12 +210,8 @@ impl Handoff {
             return None;
         }
         let exe = destination()?;
-        let ticket = ticket()?;
-        let ready =
-            Handle::from(unsafe { CreateEventW(null(), 1, 0, event_name(ticket).as_ptr()) })?;
-        if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
-            return None;
-        }
+        let signal = Signal::new()?;
+        let ticket = signal.ticket;
         let backup = format!("{exe}.v{CURRENT}.{ticket}.bak");
         let mut tmp = Temporary::save(format!("{exe}.{ticket}.tmp"), bytes)?;
         if unsafe { GetFileAttributesW(wide(&backup).as_ptr()) } != INVALID_FILE_ATTRIBUTES {
@@ -206,8 +245,7 @@ impl Handoff {
             exe,
             backup,
             release,
-            ticket,
-            ready,
+            signal,
         })
     }
 
@@ -232,7 +270,11 @@ impl Handoff {
         }
         launch(
             &self.exe,
-            &format!("--updated {} {}", self.ticket, self.release.version.label()),
+            &format!(
+                "--updated {} {}",
+                self.signal.ticket,
+                self.release.version.label()
+            ),
         )
     }
 
@@ -240,18 +282,7 @@ impl Handoff {
         let Some(child) = self.start_checked() else {
             return false;
         };
-        let events = [child.0, self.ready.0];
-        if unsafe { WaitForMultipleObjects(2, events.as_ptr(), 0, 20_000) } == WAIT_OBJECT_0 + 1 {
-            return !child.wait(1200);
-        }
-        if !child.wait(0) {
-            // This is exclusively the process just created by this handoff.
-            unsafe {
-                TerminateProcess(child.0, 1);
-            }
-            child.wait(3000);
-        }
-        false
+        self.signal.confirmed(&child, || true)
     }
 
     // Called after dropping the audio controller, windows and single-instance

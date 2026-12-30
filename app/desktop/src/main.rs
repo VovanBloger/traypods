@@ -25,6 +25,7 @@ mod devices;
 mod events;
 mod kind;
 mod library;
+mod location;
 mod mesh;
 #[cfg(feature = "mini2")]
 mod mini;

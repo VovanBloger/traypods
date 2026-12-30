@@ -90,6 +90,18 @@ pub(crate) fn by_id(id: &str) -> Option<Item> {
             .find(|line| line.split_once('|').is_some_and(|(key, _)| key == id))?,
     )
 }
+pub(super) fn cached(dir: &Folder, mut save: impl FnMut(&str, &[u8]) -> Option<()>) -> Option<()> {
+    for item in TABLE.lines().filter_map(Item::parse) {
+        if let Some(data) = dir
+            .read_exact(&item.path(dir), item.size)
+            .filter(|data| item.valid(data))
+        {
+            save(&format!("{}.traypods", item.id), &data)?;
+        }
+    }
+    Some(())
+}
+
 fn search(key: &str) -> Option<Item> {
     let mut matches = TABLE
         .lines()

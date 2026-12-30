@@ -66,6 +66,8 @@ pub const UPDATE_AUTO: u32 = 61;
 pub const UPDATE_INSTALL: u32 = 62;
 const UPDATE_VERSION: u32 = 63;
 pub const STARTUP: u32 = 64;
+pub const OPEN_FOLDER: u32 = 65;
+pub const MOVE_FOLDER: u32 = 66;
 pub const FIRST: u32 = 100;
 pub const COLOR: u32 = 5;
 pub const ACTIONS: u32 = COLOR + crate::model_file::FINISHES as u32;
@@ -1181,6 +1183,18 @@ impl Ui {
             self.startup == crate::startup::State::On,
             true,
         );
+        let mut folder = Menu::new();
+        folder.add(OPEN_FOLDER, "Открыть в Проводнике", false, true);
+        folder.add(
+            MOVE_FOLDER,
+            "Перенести в другую папку…",
+            false,
+            !downloading,
+        );
+        prefs.sub(&mut folder, "Папка приложения");
+        if !folder.0.is_null() {
+            return None;
+        }
         prefs.sub(&mut updates, "Обновления");
         if !updates.0.is_null() {
             return None;
@@ -1231,9 +1245,13 @@ impl Ui {
             assert!(!(0..GetMenuItemCount(root.0)).any(|i| title(root.0, i) == "Цвет Станции"));
             let submenu = (0..GetMenuItemCount(root.0)).find(|&i| title(root.0, i) == "Настройки");
             let prefs = GetSubMenu(root.0, submenu.unwrap());
-            assert_eq!(GetMenuItemCount(prefs), 10);
+            assert_eq!(GetMenuItemCount(prefs), 11);
             assert_eq!(title(prefs, 8), "Запускать вместе с Windows");
-            assert_eq!(title(prefs, 9), "Обновления");
+            assert_eq!(title(prefs, 9), "Папка приложения");
+            let folder = GetSubMenu(prefs, 9);
+            assert_eq!(title(folder, 0), "Открыть в Проводнике");
+            assert_eq!(title(folder, 1), "Перенести в другую папку…");
+            assert_eq!(title(prefs, 10), "Обновления");
             assert_eq!(title(prefs, 0), "Переключение выходов");
             let mut result = Vec::new();
             assert_eq!(
