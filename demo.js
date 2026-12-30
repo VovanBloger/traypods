@@ -17,6 +17,7 @@
   const tour = $("#tour");
   const zoom = $(".zoom");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const connection = navigator.connection;
   // Older browsers don't group details by name.
   if (!("name" in document.createElement("details"))) {
     const questions = all(".faq details");
@@ -52,7 +53,8 @@
   };
   function syncClip(box, active) {
     const video = box.querySelector("video");
-    if (!active || reduced.matches) {
+    video.hidden = reduced.matches || !!connection?.saveData;
+    if (!active || video.hidden) {
       video.pause();
       return;
     }
@@ -66,17 +68,23 @@
   function clips() {
     const src = "./media/" + device + "-" + theme;
     const revision = device === "vault" ? "?v=013" : "";
-    const movie = src + ".mp4" + revision;
+    const movie = src + ".mp4?v=022";
     for (const box of [card, $("#demo-card")]) {
       const image = box.querySelector(".poster");
-      image.src = src + ".webp" + revision;
+      const poster = src + ".webp" + revision;
+      if (image.getAttribute("src") !== poster) image.src = poster;
       image.alt = title() + ", " + hint[device];
       const old = box.querySelector("video");
       if (old.dataset.source === movie) continue;
       old.pause();
-      const video = old.cloneNode(false);
-      video.classList.remove("ready");
-      video.removeAttribute("src");
+      const video = old.dataset.source ? old.cloneNode(false) : old;
+      if (video !== old) {
+        video.classList.remove("ready");
+        video.removeAttribute("src");
+        old.replaceWith(video);
+        old.removeAttribute("src");
+        old.load();
+      }
       video.dataset.source = movie;
       video.muted = true;
       video.addEventListener("playing", () => {
@@ -85,9 +93,6 @@
         else requestAnimationFrame(ready);
       }, {once:true});
       video.addEventListener("error", () => video.classList.remove("ready"));
-      old.replaceWith(video);
-      old.removeAttribute("src");
-      old.load();
     }
   }
   function syncVideo() {
@@ -283,6 +288,7 @@
     observe();
   });
   document.addEventListener("visibilitychange", observe);
+  connection?.addEventListener?.("change", syncVideo);
   if (reduced.addEventListener) reduced.addEventListener("change", e => {
     if (e.matches) tour.checked = false;
     observe();

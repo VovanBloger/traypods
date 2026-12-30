@@ -6,7 +6,6 @@
   const section = $("#models");
   const studio = $(".sample-view");
   const preview = $("#sample-canvas");
-  const context = preview.getContext("2d", {alpha:false});
   const code = $("#model-code"), status = $("#code-status");
   const product = $("#product"), shade = $("#shade"), local = $("#local-key");
   const stepSave = $(".stages [data-page=save]");
@@ -23,10 +22,6 @@
     node.textContent = text;
     node.dataset.state = state;
   };
-  const promptText = fetch("./PROMPT.md?v=019").then(r => {
-    if (!r.ok) throw Error();
-    return r.text();
-  }).catch(() => "");
   const catalog = new Set([...example.options].map(o => o.value));
   const repo = "https://github.com/VovanBloger/traypods";
   const errors = [
@@ -48,21 +43,35 @@
   ];
   const localHelp = $("#local-note").textContent;
   const fixLabel = $("#copy-fix").textContent;
-  let engine, pending, prompt = "", form = "ask", valid = false;
+  let engine, pending, context, promptRequest, prompt = "", form = "ask", valid = false;
   let active = null, selected = 0, publicText = "", downloadText = "", fileName = "";
   let visible = false, sceneToken = 0, frameId = 0, pointer = null, still = false;
   const sampleCache = new Map();
   function refreshPrompt() {
+    if (!prompt) return;
     const name = product.value.trim();
     const pref = shade.value.trim();
     $("#prompt").value = prompt
       .replace("{{MODEL}}", () => name || "{{MODEL}}")
       .replace("{{COLOR}}", () => pref || "все подтверждённые расцветки");
   }
-  promptText.then(text => {
-    prompt = text;
-    refreshPrompt();
-    if (!text) $("#prompt").value = "Откройте запрос по ссылке ниже.";
+  function loadPrompt() {
+    if (!promptRequest) {
+      promptRequest = fetch("./PROMPT.md?v=019").then(r => {
+        if (!r.ok) throw Error();
+        return r.text();
+      }).then(text => {
+        prompt = text;
+        refreshPrompt();
+      }).catch(() => {
+        promptRequest = null;
+        $("#prompt").value = "Откройте запрос по ссылке ниже.";
+      });
+    }
+    return promptRequest;
+  }
+  $(".prompt-view").addEventListener("toggle", e => {
+    if (e.target.open) loadPrompt();
   });
   [product, shade].forEach(el => el.addEventListener("input", () => {
     el.setCustomValidity("");
@@ -100,7 +109,7 @@
       product.reportValidity();
       return;
     }
-    if (!prompt) prompt = await promptText;
+    if (!prompt) await loadPrompt();
     if (!prompt) {
       $(".prompt-view").open = true;
       $("#maker-error").textContent = "Не удалось загрузить текст. Откройте шаблон на GitHub.";
@@ -324,12 +333,14 @@
     $("#sample-tag").textContent = "Предпросмотр недоступен";
   }
   async function initialize() {
+    loadPrompt();
     if (engine) return;
     if (!pending) {
       pending = fetch("./model.wasm?v=021").then(r => {
         if (!r.ok) throw Error();
         return r.arrayBuffer();
       }).then(bytes => WebAssembly.instantiate(bytes,{})).then(result => {
+        context = preview.getContext("2d", {alpha:false});
         engine = result.instance.exports;
         showCatalog();
         if (code.value.trim()) checkCode();

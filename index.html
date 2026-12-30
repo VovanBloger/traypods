@@ -20,9 +20,10 @@
   <link rel="icon" href="./traypods.svg" type="image/svg+xml">
   <link rel="preload" href="./fonts/onest-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./fonts/onest-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=021">
-  <script defer src="./demo.js?v=021"></script>
-  <script defer src="./models.js?v=021"></script>
+  <link rel="stylesheet" href="./style.css?v=022">
+  <link rel="preload" href="./flow.svg?v=022" as="image" fetchpriority="high">
+  <script defer src="./demo.js?v=022"></script>
+  <script defer src="./models.js?v=022" fetchpriority="low"></script>
 </head>
 <body>
   <a class="skip" href="#main">К содержанию</a>
@@ -66,11 +67,11 @@
           <button type="button" id="restore" hidden><svg aria-hidden="true" focusable="false" class="icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 10a8.5 8.5 0 1 1 .6 6M3.8 4v6h6"/></svg>Показать карточку</button>
         </div>
         <div class="dock need-js" role="group" aria-label="Выберите устройство">
-          <button type="button" data-device="max" data-label="AirPods Max" aria-pressed="true" aria-label="AirPods Max"><img src="./media/icon-max.webp" alt="" width="56" height="56"><span class="tip" aria-hidden="true">AirPods Max</span></button>
-          <button type="button" data-device="pro" data-label="AirPods Pro" aria-pressed="false" aria-label="AirPods Pro"><img src="./media/icon-pro.webp" alt="" width="56" height="56"><span class="tip" aria-hidden="true">AirPods Pro</span></button>
-          <button type="button" data-device="vault" data-label="Vault White" aria-pressed="false" aria-label="Vault White — пример для своих наушников"><img src="./media/icon-vault.webp?v=013" alt="" width="56" height="56"><span class="tip" aria-hidden="true">Vault White · пример</span></button>
-          <button type="button" data-device="mini" data-label="Станция Мини 2" aria-pressed="false" aria-label="Станция Мини 2"><img src="./media/icon-mini.webp" alt="" width="56" height="56"><span class="tip" aria-hidden="true">Станция Мини 2</span></button>
-          <button type="button" data-device="tower" data-label="Станция Макс" aria-pressed="false" aria-label="Станция Макс"><img src="./media/icon-tower.webp" alt="" width="56" height="56"><span class="tip" aria-hidden="true">Станция Макс</span></button>
+          <button type="button" data-device="max" data-label="AirPods Max" aria-pressed="true" aria-label="AirPods Max"><img src="./media/icon-max.webp?v=022" alt="" width="56" height="56"><span class="tip" aria-hidden="true">AirPods Max</span></button>
+          <button type="button" data-device="pro" data-label="AirPods Pro" aria-pressed="false" aria-label="AirPods Pro"><img src="./media/icon-pro.webp?v=022" alt="" width="56" height="56"><span class="tip" aria-hidden="true">AirPods Pro</span></button>
+          <button type="button" data-device="vault" data-label="Vault White" aria-pressed="false" aria-label="Vault White — пример для своих наушников"><img src="./media/icon-vault.webp?v=022" alt="" width="56" height="56"><span class="tip" aria-hidden="true">Vault White · пример</span></button>
+          <button type="button" data-device="mini" data-label="Станция Мини 2" aria-pressed="false" aria-label="Станция Мини 2"><img src="./media/icon-mini.webp?v=022" alt="" width="56" height="56"><span class="tip" aria-hidden="true">Станция Мини 2</span></button>
+          <button type="button" data-device="tower" data-label="Станция Макс" aria-pressed="false" aria-label="Станция Макс"><img src="./media/icon-tower.webp?v=022" alt="" width="56" height="56"><span class="tip" aria-hidden="true">Станция Макс</span></button>
         </div>
         <p class="sr" id="card-state" aria-live="polite"></p>
       </div>
@@ -147,11 +148,11 @@
               <p id="card-intro">Выберите наушники или колонку. При подключении появится карточка устройства с&nbsp;анимацией.</p>
               <p id="vault-intro" hidden>Хотите такую карточку для своих наушников? <a href="#models" class="text-link">Посмотрите пример с&nbsp;Vault White</a></p>
               <div class="picks" role="group" aria-label="Устройство на мониторе">
-                <button type="button" data-pick="max" aria-label="AirPods Max" title="AirPods Max" aria-pressed="true"><img src="./media/icon-max.webp" alt="" width="56" height="56"></button>
-                <button type="button" data-pick="pro" aria-label="AirPods Pro" title="AirPods Pro" aria-pressed="false"><img src="./media/icon-pro.webp" alt="" width="56" height="56"></button>
-                <button type="button" data-pick="vault" aria-label="Vault White — пример для своих наушников" title="Vault White · пример" aria-pressed="false"><img src="./media/icon-vault.webp?v=013" alt="" width="56" height="56"></button>
-                <button type="button" data-pick="mini" aria-label="Станция Мини 2" title="Станция Мини 2" aria-pressed="false"><img src="./media/icon-mini.webp" alt="" width="56" height="56"></button>
-                <button type="button" data-pick="tower" aria-label="Станция Макс" title="Станция Макс" aria-pressed="false"><img src="./media/icon-tower.webp" alt="" width="56" height="56"></button>
+                <button type="button" data-pick="max" aria-label="AirPods Max" title="AirPods Max" aria-pressed="true"><img src="./media/icon-max.webp?v=022" alt="" width="56" height="56"></button>
+                <button type="button" data-pick="pro" aria-label="AirPods Pro" title="AirPods Pro" aria-pressed="false"><img src="./media/icon-pro.webp?v=022" alt="" width="56" height="56"></button>
+                <button type="button" data-pick="vault" aria-label="Vault White — пример для своих наушников" title="Vault White · пример" aria-pressed="false"><img src="./media/icon-vault.webp?v=022" alt="" width="56" height="56"></button>
+                <button type="button" data-pick="mini" aria-label="Станция Мини 2" title="Станция Мини 2" aria-pressed="false"><img src="./media/icon-mini.webp?v=022" alt="" width="56" height="56"></button>
+                <button type="button" data-pick="tower" aria-label="Станция Макс" title="Станция Макс" aria-pressed="false"><img src="./media/icon-tower.webp?v=022" alt="" width="56" height="56"></button>
               </div>
             </div>
             <div data-for="menu" hidden>
@@ -192,7 +193,7 @@
             <label for="product">Марка и модель</label>
             <input type="text" id="product" required maxlength="80" placeholder="Например, HyperX Cloud II" spellcheck="false">
             <button type="button" id="use-vault">
-              <img src="./media/icon-vault.webp?v=013" width="48" height="48" alt="">
+              <img src="./media/icon-vault.webp?v=022" width="48" height="48" alt="">
               <span>Взять за основу Vault White<small>Гарнитура с микрофоном</small></span>
               <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
             </button>

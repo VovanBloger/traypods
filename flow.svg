@@ -34,7 +34,6 @@
       <stop stop-color="#241071" stop-opacity=".48"/><stop offset="1" stop-color="#4231bf" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="light"><stop stop-color="#fff" stop-opacity=".47"/><stop offset="1" stop-color="#ffeaff" stop-opacity="0"/></radialGradient>
-    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="3" stitchTiles="stitch"/></filter>
   </defs>
   <path fill="url(#sky)" d="M0 0H1200V1080H0z"/>
   <path fill="url(#day)" d="M0 0H1200V1080H0z"/>
@@ -50,5 +49,4 @@
     <path d="M310 1116C602 891 711 726 935 732S1167 809 1264 714V1116Z" fill="url(#g)"/>
   </g>
   <ellipse cx="590" cy="581" rx="490" ry="502" fill="url(#shadow)"/>
-  <path d="M0 0H1200V1080H0z" opacity=".047" filter="url(#grain)"/>
 </svg>
