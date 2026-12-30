@@ -1,6 +1,6 @@
 //! Small CPU renderer for the short product animation. Surface normals,
 //! depth and lighting are recomputed as the camera moves. This path never
-//! starts a graphics driver context and keeps no scene resident at rest.
+//! starts a graphics driver context. Native cards release the scene at rest.
 use crate::devices::Kind;
 use crate::models::{Appearance, BeatsStyle, StationColor};
 mod beats;
@@ -362,6 +362,12 @@ struct Pixel {
     depth: f32,
     color: u32,
 }
+#[derive(Default)]
+pub(super) struct Buffers {
+    depth: Vec<Pixel>,
+    grid: Vec<V>,
+    verts: Vec<Vertex>,
+}
 struct Scene {
     paint: Swatch,
     size: usize,
@@ -379,6 +385,17 @@ struct Scene {
 }
 impl Scene {
     fn new(size: usize, yaw: f32, tilt: f32, scale: f32) -> Self {
+        Self::with_buffers(size, yaw, tilt, scale, Buffers::default())
+    }
+    fn with_buffers(size: usize, yaw: f32, tilt: f32, scale: f32, mut buffers: Buffers) -> Self {
+        buffers.depth.clear();
+        buffers.depth.resize(
+            size * size,
+            Pixel {
+                depth: -500.,
+                color: 0,
+            },
+        );
         Self {
             paint: Swatch::from(Appearance::Neutral),
             size,
@@ -390,15 +407,9 @@ impl Scene {
             b: sin(yaw),
             u: cos(tilt),
             v: sin(tilt),
-            depth: vec![
-                Pixel {
-                    depth: -500.,
-                    color: 0
-                };
-                size * size
-            ],
-            grid: Vec::new(),
-            verts: Vec::new(),
+            depth: buffers.depth,
+            grid: buffers.grid,
+            verts: buffers.verts,
         }
     }
     fn view(&self, p: V) -> V {
@@ -895,8 +906,40 @@ pub fn render_in(
     {
         return;
     }
-    let buds = kind == Kind::Buds;
     let ss = if size <= 432 { 2 } else { 1 };
+    let (turn, tilt, scale) = camera(kind, appearance, t);
+    let mut painter = Scene::new(size * ss, turn, tilt, scale);
+    painter.product(kind, appearance, t);
+    painter.composite(canvas, width, x, y, size, ss);
+}
+
+// The gallery draws at the requested pixel density. Its worker keeps only
+// scratch buffers across frames, so a new device starts with a fresh camera.
+#[cfg(target_arch = "wasm32")]
+impl Buffers {
+    pub(super) fn render(
+        &mut self,
+        canvas: &mut [u32],
+        edge: usize,
+        kind: Kind,
+        appearance: Appearance,
+        t: f32,
+        yaw: f32,
+    ) {
+        let (turn, tilt, scale) = camera(kind, appearance, t);
+        // Keep both sin and cos inside the renderer's single-turn domain.
+        let turn = (turn + yaw) % TAU;
+        let mut scene = Scene::with_buffers(edge, turn, tilt, scale, core::mem::take(self));
+        scene.product(kind, appearance, t);
+        scene.composite(canvas, edge, 0, 0, edge, 1);
+        self.depth = scene.depth;
+        self.grid = scene.grid;
+        self.verts = scene.verts;
+    }
+}
+
+fn camera(kind: Kind, appearance: Appearance, t: f32) -> (f32, f32, f32) {
+    let buds = kind == Kind::Buds;
     let (turn, tilt, scale) = if let Appearance::Custom(look) = appearance {
         community::camera(look, t, false)
     } else if matches!(appearance, Appearance::Fifine(_)) {
@@ -937,8 +980,7 @@ pub fn render_in(
         // profile. Keep the same scale during the entire card entrance.
         (max::yaw(t), -0.007, 0.992)
     };
-    let mut painter = Scene::new(
-        size * ss,
+    (
         turn,
         tilt,
         if kind == Kind::Max || matches!(appearance, Appearance::Custom(_)) {
@@ -946,9 +988,7 @@ pub fn render_in(
         } else {
             scale * (0.86 + 0.14 * smooth((t + 0.01) / 0.51))
         },
-    );
-    painter.product(kind, appearance, t);
-    painter.composite(canvas, width, x, y, size, ss);
+    )
 }
 #[cfg(test)]
 mod tests {

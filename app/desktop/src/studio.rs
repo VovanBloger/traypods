@@ -19,10 +19,13 @@ struct Studio {
     input: [u8; LIMIT],
     model: Option<Model>,
     pixels: Vec<u32>,
+    gallery: mesh::Buffers,
+    device: Vec<u32>,
 }
 thread_local! {
     static STUDIO:RefCell<Studio>=RefCell::new(Studio{
         input:[0;LIMIT], model:None, pixels:vec![0;EDGE*EDGE],
+        gallery:mesh::Buffers::default(), device:Vec::new(),
     });
 }
 
@@ -85,6 +88,48 @@ pub extern "C" fn vault_frame(time_ms: u32, background: u32) -> *const u32 {
             time_ms.min(5400) as f32 / 1000.,
         );
         rgba(&mut s.pixels)
+    })
+}
+
+// One opaque RGBA square, valid until the next device_frame call. The caller
+// supplies an additional turn in signed milliradians and an RGB background.
+#[no_mangle]
+pub extern "C" fn device_frame(
+    id: u32,
+    time_ms: u32,
+    background: u32,
+    edge: usize,
+    yaw_mrad: i32,
+) -> *const u32 {
+    use kind::Kind;
+    use models::{Appearance, StationColor};
+    if time_ms > 6000
+        || background > 0xffffff
+        || !(96..=432).contains(&edge)
+        || !(-6284..=6284).contains(&yaw_mrad)
+    {
+        return std::ptr::null();
+    }
+    let (kind, look) = match id {
+        0 => (Kind::Max, Appearance::SpaceGray),
+        1 => (Kind::Buds, Appearance::Neutral),
+        2 => (Kind::Phones, Appearance::Vault),
+        3 => (Kind::Mini, Appearance::Station(StationColor::White)),
+        4 => (Kind::Tower, Appearance::Station(StationColor::Navy)),
+        _ => return std::ptr::null(),
+    };
+    STUDIO.with_borrow_mut(|s| {
+        s.device.clear();
+        s.device.resize(edge * edge, 0xff000000 | background);
+        s.gallery.render(
+            &mut s.device,
+            edge,
+            kind,
+            look,
+            time_ms as f32 / 1000.,
+            yaw_mrad as f32 / 1000.,
+        );
+        rgba(&mut s.device)
     })
 }
 

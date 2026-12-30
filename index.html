@@ -20,10 +20,11 @@
   <link rel="icon" href="./traypods.svg" type="image/svg+xml">
   <link rel="preload" href="./fonts/onest-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./fonts/onest-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=022">
+  <link rel="stylesheet" href="./style.css?v=023">
   <link rel="preload" href="./flow.svg?v=022" as="image" fetchpriority="high">
-  <script defer src="./demo.js?v=022"></script>
-  <script defer src="./models.js?v=022" fetchpriority="low"></script>
+  <link rel="modulepreload" href="./gallery.js?v=023">
+  <script type="module" src="./demo.js?v=023"></script>
+  <script type="module" src="./models.js?v=023" fetchpriority="low"></script>
 </head>
 <body>
   <a class="skip" href="#main">К содержанию</a>
@@ -61,7 +62,7 @@
         <div class="device-area">
           <div class="device-card">
             <img class="poster" src="./media/max-light.webp" width="596" height="618" alt="AirPods Max, примерный заряд 80%" fetchpriority="high">
-            <video class="clip" width="596" height="618" aria-hidden="true" autoplay muted playsinline loop disablepictureinpicture preload="none"></video>
+            <canvas class="device-model" width="326" height="326" hidden></canvas>
             <button type="button" class="close need-js" title="Скрыть карточку" aria-label="Скрыть карточку"></button>
           </div>
           <button type="button" id="restore" hidden><svg aria-hidden="true" focusable="false" class="icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 10a8.5 8.5 0 1 1 .6 6M3.8 4v6h6"/></svg>Показать карточку</button>
@@ -113,7 +114,7 @@
                 </div>
                 <div class="desk-card scene-window" id="demo-card">
                   <img class="poster" src="./media/max-light.webp" width="596" height="618" alt="Пример карточки AirPods Max" loading="lazy">
-                  <video class="clip" width="596" height="618" aria-hidden="true" autoplay muted playsinline loop disablepictureinpicture preload="none"></video>
+                  <canvas class="device-model" width="326" height="326" hidden></canvas>
                   <button type="button" class="close need-js" data-open="menu" title="К меню" aria-label="Закрыть карточку и показать меню"></button>
                 </div>
                 <div class="tray scene-window" id="demo-menu" role="group" aria-label="Устройства на демонстрационном экране" hidden>
@@ -341,5 +342,20 @@
       </div>
     </div>
   </footer>
+  <!-- Coordinates match the 596 × 618 face in the Windows connection card. -->
+  <template id="model-face">
+    <svg class="model-face" viewBox="0 0 596 618" aria-hidden="true" focusable="false">
+      <text class="model-name" x="298" y="107"></text>
+      <circle class="close-disc" cx="534" cy="60" r="21.6"/>
+      <path d="M527 53l14 14m0-14l-14 14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+      <g class="charge" transform="translate(298 506)">
+        <circle class="track" r="23.1"/>
+        <circle class="meter" r="23.1" pathLength="100" transform="rotate(-90)"/>
+        <path class="connected" d="M-10 .2l7 7.8L10.5-8.2"/>
+        <text class="reading" y="62"></text>
+        <text class="part" y="94"></text>
+      </g>
+    </svg>
+  </template>
 </body>
 </html>

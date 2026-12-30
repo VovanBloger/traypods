@@ -1,4 +1,4 @@
-"use strict";
+import { createGallery } from "./gallery.js?v=023";
 (() => {
   const $ = selector => document.querySelector(selector);
   const all = selector => [...document.querySelectorAll(selector)];
@@ -51,53 +51,10 @@
       { opacity: 1, transform: "none" }
     ], { duration: 380, easing: "cubic-bezier(.18,.91,.28,1)" });
   };
-  function syncClip(box, active) {
-    const video = box.querySelector("video");
-    video.hidden = reduced.matches || !!connection?.saveData;
-    if (!active || video.hidden) {
-      video.pause();
-      return;
-    }
-    if (!video.hasAttribute("src")) video.src = video.dataset.source;
-    video.muted = true;
-    video.play().catch(() => {
-      if (video.paused) video.classList.remove("ready");
-    });
-  }
-  // Keep a still image visible until the browser actually presents a frame.
-  function clips() {
-    const src = "./media/" + device + "-" + theme;
-    const revision = device === "vault" ? "?v=013" : "";
-    const movie = src + ".mp4?v=022";
-    for (const box of [card, $("#demo-card")]) {
-      const image = box.querySelector(".poster");
-      const poster = src + ".webp" + revision;
-      if (image.getAttribute("src") !== poster) image.src = poster;
-      image.alt = title() + ", " + hint[device];
-      const old = box.querySelector("video");
-      if (old.dataset.source === movie) continue;
-      old.pause();
-      const video = old.dataset.source ? old.cloneNode(false) : old;
-      if (video !== old) {
-        video.classList.remove("ready");
-        video.removeAttribute("src");
-        old.replaceWith(video);
-        old.removeAttribute("src");
-        old.load();
-      }
-      video.dataset.source = movie;
-      video.muted = true;
-      video.addEventListener("playing", () => {
-        const ready = () => video.classList.add("ready");
-        if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(ready);
-        else requestAnimationFrame(ready);
-      }, {once:true});
-      video.addEventListener("error", () => video.classList.remove("ready"));
-    }
-  }
-  function syncVideo() {
-    syncClip(card, canShow(stage) && !card.hidden);
-    syncClip($("#demo-card"), canShow(studio) && scene === "card");
+  const deskCard = $("#demo-card");
+  const gallery = createGallery([card, deskCard], reduced, connection);
+  function syncGallery() {
+    gallery.sync([canShow(card) && !card.hidden, canShow(deskCard) && scene === "card"]);
   }
   function changeDevice(key, origin) {
     device = key;
@@ -120,9 +77,9 @@
       $("#route-state").textContent = "Выбран выход " + title();
       if (scene === "card") pop($("#demo-card"));
     }
-    clips();
+    gallery.select(device, theme, title(), hint[device]);
     if (scene === "sound") paintLevel();
-    syncVideo();
+    syncGallery();
   }
   devices.forEach(btn => btn.addEventListener("click", () => changeDevice(btn.dataset.device, "hero")));
   themes.forEach(btn => btn.addEventListener("click", () => {
@@ -132,7 +89,7 @@
   $(".device-card .close").addEventListener("click", () => {
     card.hidden = true;
     restore.hidden = false;
-    syncVideo();
+    syncGallery();
     restore.focus({preventScroll:true});
   });
   restore.addEventListener("click", () => {
@@ -216,7 +173,7 @@
     if (key === "sound") { paintLevel(); volumeSweep(); }
     const shift = key === "sound" && glass.dataset.place === "island" ? "-18px" : "14px";
     pop($("#demo-" + key), "translateY(" + shift + ") scale(.91)");
-    syncVideo();
+    syncGallery();
     schedule();
   }
   function next() {
@@ -276,7 +233,7 @@
   });
   function observe() {
     if (!canShow(studio) || !tour.checked || reduced.matches) stopSweep();
-    syncVideo();
+    syncGallery();
     schedule();
   }
   tour.checked = !reduced.matches;
@@ -288,7 +245,6 @@
     observe();
   });
   document.addEventListener("visibilitychange", observe);
-  connection?.addEventListener?.("change", syncVideo);
   if (reduced.addEventListener) reduced.addEventListener("change", e => {
     if (e.matches) tour.checked = false;
     observe();
@@ -296,16 +252,18 @@
   if ("IntersectionObserver" in window) {
     const observer = new IntersectionObserver(entries => {
       for (const e of entries) {
-        const active = e.isIntersecting && (e.target === stage || e.intersectionRatio >= .24);
+        const active = e.isIntersecting && (e.target !== studio || e.intersectionRatio >= .24);
         if (active) visible.add(e.target);
         else visible.delete(e.target);
       }
       observe();
     }, {threshold: [0, .24]});
-    observer.observe(stage);
+    observer.observe(card);
+    observer.observe(deskCard);
     observer.observe(studio);
   } else {
-    visible.add(stage);
+    visible.add(card);
+    visible.add(deskCard);
     visible.add(studio);
   }
   const copy = $("#copy");

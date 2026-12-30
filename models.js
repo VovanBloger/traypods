@@ -1,4 +1,4 @@
-"use strict";
+import { loadRenderer } from "./gallery.js?v=023";
 // Inputs stay in this tab. Only the explicit GitHub button opens an outside URL.
 (() => {
   const $ = selector => document.querySelector(selector);
@@ -336,12 +336,9 @@
     loadPrompt();
     if (engine) return;
     if (!pending) {
-      pending = fetch("./model.wasm?v=021").then(r => {
-        if (!r.ok) throw Error();
-        return r.arrayBuffer();
-      }).then(bytes => WebAssembly.instantiate(bytes,{})).then(result => {
+      pending = loadRenderer().then(module => WebAssembly.instantiate(module, {})).then(instance => {
         context = preview.getContext("2d", {alpha:false});
-        engine = result.instance.exports;
+        engine = instance.exports;
         showCatalog();
         if (code.value.trim()) checkCode();
         else openExample(example.value);
