@@ -1,0 +1,31 @@
+traypods 1
+name Logitech G PRO X 2 LIGHTSPEED
+match PRO X 2 LIGHTSPEED
+match Logitech G PRO X 2
+color 303037 505259 1A1B1E B6BAC3 Чёрный
+color EFEFF1 D1D3DA 9396A0 424654 Белый
+color EAC1C9 F4D8DD CFA5AE 835D65 Розовый
+phones 72 86 24 25
+box 1 -62 20 0 10 19 27 4
+rod 2 -62 13 0 -68 11 0 3
+rod 2 -68 11 0 -66 1 -30 3
+rod 2 -66 1 -30 -63 -37 -37 3
+rod 2 -68 11 0 -66 1 30 3
+rod 2 -66 1 30 -63 -37 37 3
+oval 4 -73 -40 0 9 66 55
+oval 2 -77 -40 0 4 58 49
+oval 4 -79 -38 0 2 10 10
+box 1 62 20 0 10 19 27 4
+rod 2 62 13 0 68 11 0 3
+rod 2 68 11 0 66 1 -30 3
+rod 2 66 1 -30 63 -37 -37 3
+rod 2 68 11 0 66 1 30 3
+rod 2 66 1 30 63 -37 37 3
+oval 4 73 -40 0 9 66 55
+oval 2 77 -40 0 4 58 49
+oval 4 79 -38 0 2 10 10
+oval 3 0 71 0 74 13 26
+oval 2 66 -49 22 12 12 12
+rod 3 66 -48 21 62 -61 57 2
+rod 3 62 -61 57 31 -64 83 2
+oval 3 31 -64 83 20 14 15

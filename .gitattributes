@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.png binary
+*.tpmesh binary
+*.traypods text eol=lf
+*.json text eol=lf

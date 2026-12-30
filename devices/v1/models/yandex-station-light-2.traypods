@@ -1,0 +1,24 @@
+traypods 1
+name Яндекс Станция Лайт 2
+match Станция Лайт 2
+match Yandex Station Light 2
+match Station Light 2
+match Yandex Station Lite 2
+color F28CAF FAA7C4 C4538A FFFFFA Розовый
+color 8E64D6 A17AE5 5628B1 FDF9FF Фиолетовый
+color 789EEB 99C1F2 445BC9 F5FAFF Голубой
+color F49958 FEB770 E5652D FFF8F1 Оранжевый
+color 51BA80 72D3A1 188353 FFFFFF Зелёный
+color 39393F 25262E A071FF FFFFFF Чёрный
+cylinder 1 0 0 0 138 92 138
+oval 1 0 -37 0 137 35 137
+cylinder 2 0 44 0 137 9 137
+cylinder 1 0 48 0 119 4 119
+rod 4 -39 51 0 -27 51 0 1
+rod 4 27 51 0 39 51 0 1
+rod 4 33 51 -6 33 51 6 1
+oval 3 0 50 0 20 3 20
+oval 4 0 51 0 12 4 12
+oval 4 -13 2 68 9 17 6
+oval 4 13 2 68 9 17 6
+rod 4 -4 -10 68 4 -10 68 2

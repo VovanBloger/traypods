@@ -1,0 +1,19 @@
+traypods 1
+name Soundcore Q20i
+match Soundcore Life Q20i
+color 303338 50555E 191B20 B7BDC6 Чёрный
+color 3A506D 4D6483 293748 98ABB9 Синий
+color E4E3DF D0CECA B2B0AB 90897C Светлый
+phones 71 81 24 18
+box 1 -63 18 0 12 24 23 3
+box 4 -64 12 0 11 3 24 1
+box 2 -65 5 0 7 20 16 2
+oval 1 -70 0 0 13 16 23
+oval 3 -71 -40 0 11 60 48
+oval 2 -75 -40 -1 6 44 35
+box 1 63 18 0 12 24 23 3
+box 4 64 12 0 11 3 24 1
+box 2 65 5 0 7 20 16 2
+oval 1 70 0 0 13 16 23
+oval 3 71 -40 0 11 60 48
+oval 2 75 -40 -1 6 44 35

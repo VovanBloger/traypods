@@ -1,0 +1,17 @@
+traypods 1
+name Razer Seiren Mini
+match Seiren Mini
+color 33353A 17191C 464A54 7ACB52 Чёрный
+color F1F0EF B5B5BC E1E1E3 7EDC52 Белый
+color EDB8C8 D796AF F8CADB 83CD53 Розовый
+cylinder 1 0 -72 0 105 8 105
+cylinder 2 0 -76 0 102 5 102
+cylinder 1 0 -43 0 14 57 14
+cylinder 1 0 -66 0 28 8 28
+cylinder 1 0 9 0 68 50 68
+oval 1 0 -12 0 66 23 66
+cylinder 2 0 48 0 67 32 67
+oval 2 0 64 0 67 20 67
+cylinder 1 0 32 0 70 5 70
+oval 4 0 22 34 4 4 3
+oval 2 0 2 34 14 15 3

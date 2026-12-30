@@ -1,0 +1,13 @@
+traypods 1
+name Bose Noise Cancelling Headphones 700
+match Bose NC 700 Headphones
+match Bose 700
+color 343439 55565E 222228 C2C0BA Чёрный
+color E7E5E2 C5C5C6 AAA9AB 797A80 Серебристый
+phones 64 84 21 13
+rod 2 -63 20 0 -72 -11 0 4
+rod 2 -72 -11 0 -73 -38 0 4
+oval 2 -73 -39 0 10 11 11
+rod 2 63 20 0 72 -11 0 4
+rod 2 72 -11 0 73 -38 0 4
+oval 2 73 -39 0 10 11 11

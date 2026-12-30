@@ -1,0 +1,26 @@
+traypods 1
+name Xiaomi Redmi Buds 6 Play
+match Redmi Buds 6 Play
+color F6F6F7 E8E8EA CACCD1 2A2D36 Белый
+color 313239 454650 1E2027 80838F Графит
+color EAC1C9 F4D8DD CFA5AE 835D65 Розовый
+color 3A506D 4D6483 293748 98ABB9 Синий
+box 1 0 -44 0 116 35 88 17
+box 2 0 -27 0 110 4 79 2
+box 1 0 -14 -34 116 35 23 15
+box 2 0 -15 -26 106 25 14 12
+oval 4 0 -37 44 8 3 3
+oval 3 -26 -28 1 43 6 39
+oval 1 -33 39 4 39 36 36
+oval 3 -14 35 7 19 22 23
+oval 4 -12 34 17 5 9 3
+oval 2 -42 39 13 33 32 22
+oval 4 -45 46 23 4 4 4
+oval 4 -42 31 23 3 3 3
+oval 3 26 -28 1 43 6 39
+oval 1 33 39 4 39 36 36
+oval 3 14 35 7 19 22 23
+oval 4 12 34 17 5 9 3
+oval 2 42 39 13 33 32 22
+oval 4 45 46 23 4 4 4
+oval 4 42 31 23 3 3 3

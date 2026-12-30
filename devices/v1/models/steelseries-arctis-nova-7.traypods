@@ -1,0 +1,24 @@
+traypods 1
+name SteelSeries Arctis Nova 7
+match Arctis Nova 7
+match SteelSeries Arctis Nova 7 Game
+color 303338 50555E 191B20 B7BDC6 Чёрный
+color EFEFF1 D1D3DA 9396A0 424654 Белый
+phones 70 78 21 13
+box 2 -64 18 -2 12 20 18 3
+rod 2 -65 10 0 -68 -18 -17 4
+oval 1 -67 -19 -17 10 13 12
+oval 2 -69 -40 0 9 56 53
+oval 1 -72 -40 0 5 48 43
+box 2 64 18 -2 12 20 18 3
+rod 2 65 10 0 68 -18 -17 4
+oval 1 67 -19 -17 10 13 12
+oval 2 69 -40 0 9 56 53
+oval 1 72 -40 0 5 48 43
+rod 2 -56 36 0 -31 51 0 4
+rod 2 -31 51 0 31 51 0 4
+rod 2 31 51 0 56 36 0 4
+oval 2 63 -49 22 12 12 12
+rod 3 63 -48 21 59 -61 57 2
+rod 3 59 -61 57 31 -64 83 2
+oval 3 31 -64 83 20 14 15

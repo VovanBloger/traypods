@@ -1,0 +1,32 @@
+traypods 1
+name Яндекс Станция Мини 3
+match Станция Мини 3
+match Yandex Station Mini 3
+match Station Mini 3
+color A991E4 C2AFF2 7149C3 F9F6FF Лиловый
+color 39393F 25262E A071FF FFFFFF Чёрный
+color B6B8C0 DDDDE1 9264F9 FEFEFF Серый
+color 4DBEB0 74D2C9 187B79 F4FFFF Бирюзовый
+cylinder 1 0 1 0 141 64 141
+oval 1 0 -29 0 141 31 141
+cylinder 2 0 -42 0 91 4 91
+cylinder 2 0 36 0 137 7 137
+cylinder 3 0 41 0 30 3 30
+rod 4 -43 41 0 -31 41 0 1
+rod 4 31 41 0 43 41 0 1
+rod 4 37 41 -6 37 41 6 1
+rod 4 -20 -2 67 -20 0 67 3
+oval 4 -20 -2 67 6 6 6
+oval 4 -20 0 67 6 6 6
+rod 4 -10 -5 69 -10 3 69 3
+oval 4 -10 -5 69 6 6 6
+oval 4 -10 3 69 6 6 6
+rod 4 0 -9 70 0 7 70 3
+oval 4 0 -9 70 6 6 6
+oval 4 0 7 70 6 6 6
+rod 4 10 -5 69 10 3 69 3
+oval 4 10 -5 69 6 6 6
+oval 4 10 3 69 6 6 6
+rod 4 20 -2 67 20 0 67 3
+oval 4 20 -2 67 6 6 6
+oval 4 20 0 67 6 6 6

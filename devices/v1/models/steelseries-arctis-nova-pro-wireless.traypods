@@ -1,0 +1,27 @@
+traypods 1
+name SteelSeries Arctis Nova Pro Wireless
+match Arctis Nova Pro Wireless
+color 45454A 303137 171920 A2A6AF Графит
+color EFEFF1 D1D3DA 9396A0 424654 Белый
+phones 71 80 23 12
+rod 2 -61 25 -1 -66 8 -5 4
+rod 1 -66 10 -5 -70 -10 -8 3
+oval 4 -67 9 -5 9 5 10
+oval 1 -71 -11 -8 10 16 14
+oval 4 -72 -40 0 9 62 55
+oval 2 -76 -40 0 4 54 48
+oval 4 -78 -38 0 2 10 10
+rod 2 61 25 -1 66 8 -5 4
+rod 1 66 10 -5 70 -10 -8 3
+oval 4 67 9 -5 9 5 10
+oval 1 71 -11 -8 10 16 14
+oval 4 72 -40 0 9 62 55
+oval 2 76 -40 0 4 54 48
+oval 4 78 -38 0 2 10 10
+rod 2 -56 36 0 -31 51 0 4
+rod 2 -31 51 0 31 51 0 4
+rod 2 31 51 0 56 36 0 4
+oval 2 65 -49 22 12 12 12
+rod 3 65 -48 21 61 -61 57 2
+rod 3 61 -61 57 31 -64 83 2
+oval 3 31 -64 83 20 14 15

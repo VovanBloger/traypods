@@ -1,0 +1,17 @@
+traypods 1
+name Edifier MR4
+color F0F0F2 373941 DFDDDC ABAEB2 Белый
+color 2F3032 16161A E7E6E6 C8C8CC Чёрный
+box 1 -43 0 0 76 124 94 2
+oval 2 -43 32 48 47 49 5
+driver 2 -43 32 51 11
+driver 2 -43 -15 48 29
+box 2 -43 -52 48 15 3 3 1
+box 1 43 0 0 76 124 94 2
+oval 2 43 32 48 47 49 5
+driver 2 43 32 51 11
+driver 2 43 -15 48 29
+oval 2 58 -51 48 13 13 9
+oval 4 57 -48 53 2 4 2
+oval 2 24 -52 48 6 6 3
+oval 2 33 -52 48 6 6 3

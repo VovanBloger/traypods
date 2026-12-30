@@ -1,0 +1,21 @@
+traypods 1
+name Яндекс Станция Дуо Макс
+match Станция Дуо Макс
+match Yandex Station Duo Max
+match Station Duo Max
+color D0BDAB 28242D 504476 D8B8FF Бежевый
+color 373638 1E1C25 443970 D8CDFF Чёрный
+color B74D44 262029 614365 F8CCF2 Красный
+cylinder 1 0 -50 0 141 46 76
+cylinder 2 0 -73 0 126 5 60
+box 2 0 -21 -8 30 45 19 6
+box 1 0 22 0 175 104 14 9
+box 2 0 22 7 172 101 4 8
+box 3 0 22 9 163 91 2 6
+oval 2 0 69 10 4 4 2
+box 2 0 -12 11 60 5 2 2
+box 4 -20 23 11 6 16 2 2
+box 4 -10 23 11 6 30 2 2
+box 4 0 23 11 6 44 2 2
+box 4 10 23 11 6 30 2 2
+box 4 20 23 11 6 16 2 2

@@ -1,0 +1,19 @@
+traypods 1
+name Soundcore Space One
+match Space One
+color 313239 454650 1E2027 80838F Графит
+color E5D9C9 C5B7A7 AA998A A07C51 Бежевый
+color 8B9BAF 738BA4 607B99 BBD2E2 Небесно-голубой
+phones 72 87 25 24
+rod 2 -61 25 -1 -68 12 -5 4
+rod 1 -68 14 -5 -72 -6 -8 3
+oval 4 -69 13 -5 9 5 10
+oval 1 -73 -7 -8 10 16 14
+oval 2 -73 -40 0 9 63 54
+oval 1 -76 -40 0 5 53 45
+rod 2 61 25 -1 68 12 -5 4
+rod 1 68 14 -5 72 -6 -8 3
+oval 4 69 13 -5 9 5 10
+oval 1 73 -7 -8 10 16 14
+oval 2 73 -40 0 9 63 54
+oval 1 76 -40 0 5 53 45

@@ -1,0 +1,28 @@
+traypods 1
+name Xiaomi Redmi Buds 8 Pro
+match Redmi Buds 8 Pro
+color A9C6D3 C0D3DB 6D8594 152F42 Ледяной голубой
+color 45454A 303137 171920 A2A6AF Графит
+color F6F6F7 E8E8EA CACCD1 2A2D36 Белый
+cylinder 1 0 -47 0 137 42 66
+oval 1 0 -63 0 135 24 65
+cylinder 2 0 -27 0 131 5 60
+oval 1 0 -10 -26 134 41 36
+oval 2 0 -11 -17 123 31 28
+oval 4 0 -41 33 17 3 3
+oval 3 -31 -25 1 40 6 36
+oval 1 -38 59 4 36 34 33
+oval 3 -20 55 7 17 20 22
+oval 4 -19 54 16 5 9 3
+box 1 -47 44 12 13 48 13 5
+box 2 -47 45 19 9 40 3 1
+oval 4 -47 62 21 6 3 3
+box 2 -47 21 13 11 3 10 1
+oval 3 31 -25 1 40 6 36
+oval 1 38 59 4 36 34 33
+oval 3 20 55 7 17 20 22
+oval 4 19 54 16 5 9 3
+box 1 47 44 12 13 48 13 5
+box 2 47 45 19 9 40 3 1
+oval 4 47 62 21 6 3 3
+box 2 47 21 13 11 3 10 1

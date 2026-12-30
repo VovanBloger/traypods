@@ -1,0 +1,19 @@
+traypods 1
+name HyperX SoloCast
+match SoloCast
+color 282A2D 16181D 47484B E74742 Чёрный
+color EAE9E6 D5D5D8 AAAAB2 F6474C Белый
+cylinder 1 0 -77 0 91 8 91
+cylinder 2 0 -81 0 88 5 88
+cylinder 1 0 -59 0 14 36 14
+cylinder 1 0 -71 0 28 8 28
+cylinder 1 0 8 0 61 111 61
+oval 2 0 59 0 61 36 61
+cylinder 2 0 39 0 62 45 62
+cylinder 1 0 70 0 41 10 41
+oval 4 0 12 31 5 5 3
+box 3 0 -7 32 26 5 2 1
+cylinder 3 0 -25 0 68 12 68
+box 1 0 -35 -28 20 38 14 5
+rod 2 0 -48 -29 0 -48 0 7
+cylinder 1 0 -50 0 42 9 42

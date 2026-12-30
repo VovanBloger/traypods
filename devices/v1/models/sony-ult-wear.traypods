@@ -1,0 +1,20 @@
+traypods 1
+name Sony ULT WEAR
+match ULT WEAR
+match WH-ULT900N
+color 313239 454650 1E2027 80838F Графит
+color E4E3DF D0CECA B2B0AB 90897C Светлый
+color 586058 676E62 353D35 ACBDB1 Лесной серый
+phones 72 86 27 22
+oval 1 -63 16 0 12 19 26
+box 3 -65 13 0 4 3 25 1
+rod 2 -64 10 0 -73 -2 -4 4
+oval 1 -73 -2 -4 11 14 13
+oval 2 -74 -41 0 11 77 63
+oval 1 -78 -41 0 8 65 55
+oval 1 63 16 0 12 19 26
+box 3 65 13 0 4 3 25 1
+rod 2 64 10 0 73 -2 -4 4
+oval 1 73 -2 -4 11 14 13
+oval 2 74 -41 0 11 77 63
+oval 1 78 -41 0 8 65 55

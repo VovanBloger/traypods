@@ -1,0 +1,34 @@
+traypods 1
+name VK Капсула Мини
+match Капсула Мини
+match VK Capsule Mini
+match Capsule Mini
+color 486887 2E4661 5CA7FA FBFCFF Морской синий
+color F28CAF FAA7C4 C4538A FFFFFA Розовый
+color B6B8C0 DDDDE1 9264F9 FEFEFF Серый
+color BD634E 853626 F29164 FFEDE5 Терракотовый
+color 39393F 25262E A071FF FFFFFF Чёрный
+color 427565 204C41 4CD4BD FDFEFA Хвойный
+oval 1 0 -8 0 141 102 141
+cylinder 1 0 2 0 135 45 135
+cylinder 2 0 23 0 132 10 132
+cylinder 3 0 28 0 117 4 117
+cylinder 2 0 31 0 109 3 109
+rod 4 -44 33 0 -32 33 0 1
+rod 4 32 33 0 44 33 0 1
+rod 4 38 33 -6 38 33 6 1
+rod 4 -20 -9 67 -20 -7 67 3
+oval 4 -20 -9 67 6 6 6
+oval 4 -20 -7 67 6 6 6
+rod 4 -10 -12 69 -10 -4 69 3
+oval 4 -10 -12 69 6 6 6
+oval 4 -10 -4 69 6 6 6
+rod 4 0 -16 70 0 0 70 3
+oval 4 0 -16 70 6 6 6
+oval 4 0 0 70 6 6 6
+rod 4 10 -12 69 10 -4 69 3
+oval 4 10 -12 69 6 6 6
+oval 4 10 -4 69 6 6 6
+rod 4 20 -9 67 20 -7 67 3
+oval 4 20 -9 67 6 6 6
+oval 4 20 -7 67 6 6 6

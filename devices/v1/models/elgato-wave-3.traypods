@@ -1,0 +1,28 @@
+traypods 1
+name Elgato Wave 3
+match Wave 3
+color 303137 17191E 62636C E1E2E8 Чёрный
+color E7E8E9 9B9CA3 BFC1C6 FFFFFF Белый
+cylinder 1 0 -78 0 96 8 96
+cylinder 2 0 -82 0 93 5 93
+cylinder 1 0 -63 0 14 30 14
+cylinder 1 0 -72 0 28 8 28
+box 1 0 -50 0 84 7 18 3
+box 1 -39 -23 0 6 57 18 3
+rod 1 -30 3 0 -44 3 0 7
+oval 3 -45 3 0 4 13 13
+box 1 39 -23 0 6 57 18 3
+rod 1 30 3 0 44 3 0 7
+oval 3 45 3 0 4 13 13
+box 1 0 17 0 63 108 44 15
+box 2 0 36 20 56 63 8 12
+box 2 0 36 -20 56 63 7 11
+box 2 0 72 0 19 3 12 1
+oval 3 0 33 25 14 14 4
+oval 4 0 -15 22 16 16 9
+oval 2 0 -15 25 12 12 5
+oval 4 -12 1 23 2 2 2
+oval 4 -6 1 23 2 2 2
+oval 4 0 1 23 2 2 2
+oval 4 6 1 23 2 2 2
+oval 4 12 1 23 2 2 2

@@ -1,0 +1,13 @@
+traypods 1
+name Shure SM58
+color 37383D 191B1F ACAEB4 DEDEDC Чёрный
+rod 1 0 -76 0 0 -36 0 10
+rod 1 0 -40 0 0 -4 0 11
+rod 1 0 -9 0 0 32 0 13
+cylinder 2 0 34 0 28 18 28
+cylinder 3 0 42 0 30 6 30
+oval 3 0 59 0 50 50 50
+cylinder 2 0 59 0 52 6 52
+cylinder 3 0 59 0 53 4 53
+cylinder 2 0 -77 0 21 7 21
+box 4 0 34 14 13 3 2 1

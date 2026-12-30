@@ -1,0 +1,25 @@
+traypods 1
+name Soundcore K20i
+match K20i
+color F6F6F7 E8E8EA CACCD1 2A2D36 Белый
+color 45454A 303137 171920 A2A6AF Графит
+cylinder 1 0 -46 0 121 40 64
+oval 1 0 -62 0 119 23 63
+cylinder 2 0 -27 0 115 5 58
+oval 1 0 -10 -25 118 41 35
+oval 2 0 -11 -17 107 31 27
+oval 4 0 -40 32 17 3 3
+oval 3 -27 -25 1 38 6 34
+oval 1 -34 60 4 34 36 31
+oval 4 -20 60 11 9 17 12
+rod 1 -42 62 12 -46 24 14 6
+oval 2 -46 24 14 12 10 12
+oval 4 -42 67 18 8 4 3
+oval 4 -46 24 20 5 2 2
+oval 3 27 -25 1 38 6 34
+oval 1 34 60 4 34 36 31
+oval 4 20 60 11 9 17 12
+rod 1 42 62 12 46 24 14 6
+oval 2 46 24 14 12 10 12
+oval 4 42 67 18 8 4 3
+oval 4 46 24 20 5 2 2

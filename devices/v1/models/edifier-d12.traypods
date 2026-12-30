@@ -1,0 +1,20 @@
+traypods 1
+name Edifier D12
+match D12 Speaker
+color 8C6040 333336 16171C C2B9AC Орех
+color F6F6F4 303137 181922 81868F Белый
+box 1 0 0 0 164 68 64 4
+box 2 0 0 32 151 63 5 3
+driver 2 -30 -2 36 26
+driver 2 -61 8 36 10
+box 3 -55 -35 0 23 6 43 2
+driver 2 30 -2 36 26
+driver 2 61 8 36 10
+box 3 55 -35 0 23 6 43 2
+box 2 40 34 0 52 2 16 1
+cylinder 3 24 38 0 11 7 11
+cylinder 4 24 42 0 9 2 9
+cylinder 3 39 38 0 11 7 11
+cylinder 4 39 42 0 9 2 9
+cylinder 3 54 38 0 11 7 11
+cylinder 4 54 42 0 9 2 9

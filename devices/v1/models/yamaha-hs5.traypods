@@ -1,0 +1,15 @@
+traypods 1
+name Yamaha HS5
+color 292B2E 15171B F5F4F0 DBDAD6 Чёрный
+color F9F9F9 1E2024 EAE9EC 797775 Белый
+box 1 0 0 0 106 166 120 1
+oval 2 0 43 61 66 66 5
+oval 4 0 43 65 31 31 5
+oval 2 0 43 66 24 24 8
+driver 2 0 -19 61 44
+oval 2 0 -19 67 16 16 5
+oval 4 0 -71 61 8 8 2
+oval 1 -29 -48 64 5 5 3
+oval 1 -29 10 64 5 5 3
+oval 1 29 -48 64 5 5 3
+oval 1 29 10 64 5 5 3

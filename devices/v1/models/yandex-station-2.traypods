@@ -1,0 +1,18 @@
+traypods 1
+name Яндекс Станция 2
+match Станция 2
+match Yandex Station 2
+match Station 2
+color 39383F 22232A 8766FC D6BAFF Антрацит
+color CABFAB 706858 A56CF7 EBD4FF Песочный
+color 353B66 242440 8566FC E0CAFF Кобальт
+color 864254 452333 A85AFE F3BDD9 Медный
+box 1 0 0 0 106 166 84 11
+box 2 0 -83 0 102 7 80 3
+box 3 0 83 0 105 5 83 2
+box 4 0 86 0 99 2 77 1
+box 3 0 87 0 76 2 48 1
+rod 2 -39 88 0 -27 88 0 1
+rod 2 27 88 0 39 88 0 1
+rod 2 33 88 -6 33 88 6 1
+box 2 0 -55 42 6 8 2 2

@@ -1,0 +1,19 @@
+traypods 1
+name Soundcore Motion+
+color 343638 22262B 15181B E2E3DE Чёрный
+color 264875 1B3655 12223A BEC9E0 Синий
+color C0453A 943731 6C2520 F0CCC5 Красный
+box 1 0 0 0 166 57 56 14
+box 2 0 0 27 161 52 7 11
+driver 2 -51 0 31 17
+driver 2 51 0 31 17
+driver 2 -20 3 31 10
+driver 2 20 3 31 10
+box 1 0 0 33 21 13 4 2
+oval 4 0 0 36 6 8 2
+rod 3 -24 30 0 -14 30 0 2
+rod 3 14 30 0 24 30 0 2
+rod 3 20 30 -4 20 30 4 2
+oval 3 0 30 0 6 2 8
+box 2 -56 -28 0 13 4 41 1
+box 2 56 -28 0 13 4 41 1

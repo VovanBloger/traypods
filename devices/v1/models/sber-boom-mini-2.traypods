@@ -1,0 +1,30 @@
+traypods 1
+name SberBoom Mini 2
+match СберБум Мини 2
+match SberBoom Mini2
+color F4D53A CDB52C 60F4BB FFFFFF Электрический жёлтый
+color 374564 222E50 6CEBCD FFFFFF Титановый синий
+color 424448 2C2F37 60ECA7 FFFFFF Квантовый чёрный
+color CBCCCB A6AAAB 71F7B2 FFFFFF Неоновый серый
+cylinder 1 0 -2 0 147 83 147
+cylinder 2 0 -43 0 142 6 142
+cylinder 2 0 41 0 147 7 147
+cylinder 3 0 46 0 41 3 41
+rod 4 -47 46 0 -35 46 0 1
+rod 4 35 46 0 47 46 0 1
+rod 4 41 46 -6 41 46 6 1
+rod 2 -71 -39 17 -71 37 17 2
+rod 2 -66 -39 30 -66 37 30 2
+rod 2 -59 -39 42 -59 37 42 2
+rod 2 -50 -39 53 -50 37 53 2
+rod 2 -39 -39 61 -39 37 61 2
+rod 2 -27 -39 68 -27 37 68 2
+rod 2 -14 -39 72 -14 37 72 2
+rod 2 0 -39 73 0 37 73 2
+rod 2 14 -39 72 14 37 72 2
+rod 2 27 -39 68 27 37 68 2
+rod 2 39 -39 61 39 37 61 2
+rod 2 50 -39 53 50 37 53 2
+rod 2 59 -39 42 59 37 42 2
+rod 2 66 -39 30 66 37 30 2
+rod 2 71 -39 17 71 37 17 2

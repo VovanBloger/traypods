@@ -1,0 +1,18 @@
+traypods 1
+name Creative Pebble V3
+match Pebble V3
+color 323236 222229 303033 D69D54 Чёрный
+color EFEFEF 34343B 232326 D8A553 Белый
+oval 1 -44 -2 0 79 75 76
+cylinder 2 -44 -36 -2 49 5 46
+oval 2 -44 9 27 60 58 25
+driver 4 -44 10 36 27
+oval 2 -44 2 -31 54 52 16
+oval 1 44 -2 0 79 75 76
+cylinder 2 44 -36 -2 49 5 46
+oval 2 44 9 27 60 58 25
+driver 4 44 10 36 27
+oval 2 44 2 -31 54 52 16
+oval 2 49 -22 34 14 13 8
+oval 4 49 -22 39 11 10 3
+oval 2 34 -23 32 4 4 3

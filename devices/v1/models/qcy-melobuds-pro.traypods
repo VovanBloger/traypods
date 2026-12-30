@@ -1,0 +1,28 @@
+traypods 1
+name QCY MeloBuds Pro
+match QCY HT08
+match QCY MeloBuds Pro HT08
+color 303338 50555E 191B20 B7BDC6 Чёрный
+color E5D9C9 C5B7A7 AA998A A07C51 Бежевый
+cylinder 1 0 -48 0 123 44 55
+oval 1 0 -65 0 121 25 54
+cylinder 2 0 -26 0 117 5 49
+oval 1 0 -9 -21 120 41 30
+oval 2 0 -10 -14 109 31 23
+oval 4 0 -42 28 5 3 3
+oval 3 -28 -24 1 43 6 39
+oval 1 -37 56 4 39 33 36
+oval 3 -18 52 7 19 20 23
+oval 4 -16 51 17 5 9 3
+box 1 -46 43 12 15 43 13 3
+box 2 -46 44 19 11 35 3 1
+oval 4 -46 59 21 6 3 3
+box 2 -46 23 13 13 3 10 1
+oval 3 28 -24 1 43 6 39
+oval 1 37 56 4 39 33 36
+oval 3 18 52 7 19 20 23
+oval 4 16 51 17 5 9 3
+box 1 46 43 12 15 43 13 3
+box 2 46 44 19 11 35 3 1
+oval 4 46 59 21 6 3 3
+box 2 46 23 13 13 3 10 1

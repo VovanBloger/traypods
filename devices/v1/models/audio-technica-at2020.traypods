@@ -1,0 +1,17 @@
+traypods 1
+name Audio-Technica AT2020
+match AT2020
+color 34363A 191A1F 88898E A9A9A7 Чёрный
+cylinder 1 0 -18 0 60 96 60
+cylinder 1 0 -65 0 56 11 56
+cylinder 2 0 -74 0 24 13 24
+cylinder 3 0 -71 0 25 5 25
+cylinder 2 0 51 0 60 41 60
+oval 2 0 72 0 60 25 60
+cylinder 1 0 31 0 63 5 63
+rod 1 -29 31 0 -29 71 0 2
+rod 1 29 31 0 29 71 0 2
+cylinder 1 0 70 0 58 9 58
+oval 3 0 11 30 15 15 3
+oval 1 0 11 32 12 12 3
+box 4 0 -4 30 22 4 1 0

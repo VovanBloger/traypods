@@ -1,0 +1,30 @@
+traypods 1
+name Blue Yeti
+match Yeti Stereo Microphone
+match Yeti Classic
+color B9BABD 707177 CDCDD0 EC5B51 Серебристый
+color 292B30 16171B 45474A F85850 Чёрный
+color F0F0F0 D2D0CF 7A7A81 EE585C Белый
+color 3D5174 202A43 A9AFB9 E8524E Синий
+color B1373D 232429 413A3F ED5751 Красный
+cylinder 1 0 -5 0 54 79 54
+cylinder 1 0 -78 0 107 8 107
+cylinder 2 0 -82 0 104 5 104
+cylinder 1 0 -63 0 14 29 14
+cylinder 1 0 -72 0 28 8 28
+box 1 0 -50 0 78 7 18 3
+box 1 -36 -24 0 6 55 18 3
+rod 1 -27 1 0 -41 1 0 7
+oval 3 -42 1 0 4 13 13
+box 1 36 -24 0 6 55 18 3
+rod 1 27 1 0 41 1 0 7
+oval 3 42 1 0 4 13 13
+cylinder 2 0 47 0 54 32 54
+oval 2 0 63 0 54 20 54
+cylinder 3 0 31 0 57 5 57
+oval 3 0 -18 27 15 15 8
+oval 2 0 -18 30 11 11 5
+box 4 0 -14 32 2 5 1 1
+oval 3 0 14 27 23 14 5
+oval 1 0 14 29 18 10 3
+oval 4 0 -1 27 7 7 5

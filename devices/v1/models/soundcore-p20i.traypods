@@ -1,0 +1,29 @@
+traypods 1
+name Soundcore P20i
+match soundcore P20i by Anker
+color 313239 454650 1E2027 80838F Графит
+color F6F6F7 E8E8EA CACCD1 2A2D36 Белый
+color 313944 48566D 1A2032 C3A67C Тёмно-синий
+color EAC1C9 F4D8DD CFA5AE 835D65 Розовый
+cylinder 1 0 -46 0 126 38 67
+oval 1 0 -61 0 124 22 66
+cylinder 2 0 -28 0 120 5 61
+oval 1 0 -11 -26 123 41 36
+oval 2 0 -12 -17 112 31 28
+oval 4 0 -40 34 17 3 3
+oval 3 -28 -26 1 40 6 36
+oval 1 -35 55 4 36 34 33
+oval 3 -17 51 7 17 20 22
+oval 4 -16 50 16 5 9 3
+box 1 -44 43 12 13 41 13 5
+box 2 -44 44 19 9 33 3 1
+oval 4 -44 58 21 6 3 3
+box 2 -44 24 13 11 3 10 1
+oval 3 28 -26 1 40 6 36
+oval 1 35 55 4 36 34 33
+oval 3 17 51 7 17 20 22
+oval 4 16 50 16 5 9 3
+box 1 44 43 12 13 41 13 5
+box 2 44 44 19 9 33 3 1
+oval 4 44 58 21 6 3 3
+box 2 44 24 13 11 3 10 1

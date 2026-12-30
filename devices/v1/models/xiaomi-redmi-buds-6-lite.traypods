@@ -1,0 +1,28 @@
+traypods 1
+name Xiaomi Redmi Buds 6 Lite
+match Redmi Buds 6 Lite
+color 313239 454650 1E2027 80838F Графит
+color F6F6F7 E8E8EA CACCD1 2A2D36 Белый
+color 8FA7C7 778BA6 556785 24293A Голубой
+cylinder 1 0 -49 0 125 50 53
+oval 1 0 -68 0 123 28 52
+cylinder 2 0 -24 0 119 5 47
+oval 1 0 -7 -21 122 41 29
+oval 2 0 -8 -14 111 31 22
+oval 4 0 -43 27 5 3 3
+oval 3 -28 -22 1 37 6 33
+oval 1 -36 58 4 33 36 30
+oval 3 -20 54 7 16 22 20
+oval 4 -18 53 15 5 9 3
+box 1 -44 44 12 13 46 13 5
+box 2 -44 45 19 9 38 3 1
+oval 4 -44 61 21 6 3 3
+box 2 -44 22 13 11 3 10 1
+oval 3 28 -22 1 37 6 33
+oval 1 36 58 4 33 36 30
+oval 3 20 54 7 16 22 20
+oval 4 18 53 15 5 9 3
+box 1 44 44 12 13 46 13 5
+box 2 44 45 19 9 38 3 1
+oval 4 44 61 21 6 3 3
+box 2 44 22 13 11 3 10 1

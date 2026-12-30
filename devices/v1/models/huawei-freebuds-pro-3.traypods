@@ -1,0 +1,28 @@
+traypods 1
+name Huawei FreeBuds Pro 3
+match FreeBuds Pro 3
+color 76767D 97979B 494A50 CBCBD4 Серебристый
+color F6F6F7 E8E8EA CACCD1 2A2D36 Белый
+color BDCBBC A3B7A8 71837F 343E36 Зелёный
+cylinder 1 0 -47 0 136 41 55
+oval 1 0 -63 0 134 24 54
+cylinder 2 0 -27 0 130 5 49
+oval 1 0 -10 -21 133 41 30
+oval 2 0 -11 -14 122 31 23
+oval 4 0 -41 28 17 3 3
+oval 3 -31 -25 1 41 6 37
+oval 1 -38 56 4 37 33 34
+oval 3 -20 52 7 18 20 22
+oval 4 -18 51 16 5 9 3
+box 1 -47 43 12 15 43 13 3
+box 2 -47 44 19 11 35 3 1
+oval 4 -47 59 21 6 3 3
+box 2 -47 23 13 13 3 10 1
+oval 3 31 -25 1 41 6 37
+oval 1 38 56 4 37 33 34
+oval 3 20 52 7 18 20 22
+oval 4 18 51 16 5 9 3
+box 1 47 43 12 15 43 13 3
+box 2 47 44 19 11 35 3 1
+oval 4 47 59 21 6 3 3
+box 2 47 23 13 13 3 10 1

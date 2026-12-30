@@ -1,0 +1,12 @@
+traypods 1
+name KRK Rokit 5 G5
+color 17181B 33343A E9C643 E7DCCC Чёрный
+box 1 0 0 0 111 167 111 8
+box 2 0 0 55 109 164 7 8
+oval 1 0 42 59 99 66 7
+oval 4 0 44 62 27 27 6
+oval 2 0 44 64 22 21 8
+driver 2 0 -17 60 45
+oval 3 0 -17 65 24 24 9
+box 1 0 -71 60 96 14 4 6
+box 4 -37 68 60 17 5 4 1
