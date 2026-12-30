@@ -4,7 +4,7 @@ use crate::{
     battery::Charge,
     card::{island, Canvas, Card, Glyph, Panel},
     devices::{Device, Kind},
-    models::StationColor,
+    models::{Appearance, FifineColor, StationColor},
     os::{self, bytes, put, wide},
     placement::{CardSize, CardStyle, Frame, Position},
     prefs::{Settings, OSD, SWITCH},
@@ -66,15 +66,7 @@ pub const STARTUP: u32 = 64;
 pub const FIRST: u32 = 100;
 pub const COLOR: u32 = 5;
 pub const ACTIONS: u32 = COLOR + crate::model_file::FINISHES as u32;
-type MenuImages = Vec<(
-    (
-        Kind,
-        bool,
-        Option<StationColor>,
-        Option<crate::model_file::Look<'static>>,
-    ),
-    Glyph,
-)>;
+type MenuImages = Vec<((Kind, Appearance), Glyph)>;
 // Each context menu has its own owner. Only the source lists belong to
 // root. All menus must be destroyed before their shared bitmaps.
 struct MenuTree {
@@ -804,24 +796,12 @@ impl Ui {
         let mut prefs = Menu::new();
         let mut cycle = Menu::new();
         let mut devices = Vec::with_capacity(ds.len());
-        let mut icon = |menu: &Menu, cmd: u32, d: &Device, color: Option<StationColor>| {
-            let vault = d.name.eq_ignore_ascii_case("Vault White");
-            let look = s.look(d);
-            let key = (d.kind, vault, color, look);
+        let mut icon = |menu: &Menu, cmd: u32, d: &Device, appearance: Appearance| {
+            let key = (d.kind, appearance);
             let bitmap = if let Some((_, g)) = glyphs.iter().find(|(k, _)| *k == key) {
                 g.0
             } else {
-                let image = if let Some(look) = look {
-                    Canvas::make_glyph(
-                        d.kind,
-                        dpi,
-                        crate::models::Appearance::Custom(look),
-                        22,
-                        true,
-                    )
-                } else {
-                    Canvas::glyph(d.kind, dpi, vault, color)
-                };
+                let image = Canvas::glyph(d.kind, dpi, appearance);
                 let Some(g) = image else {
                     return;
                 };
@@ -867,8 +847,8 @@ impl Ui {
                 &m
             };
             let mut title = d.short_name().replace('&', "&&");
-            let finish = s.station_color(d);
-            if finish.is_some()
+            let appearance = s.product_appearance(d);
+            if matches!(appearance, Appearance::Station(_))
                 && ds
                     .iter()
                     .any(|x| x.kind == d.kind && !x.auxiliary && x.id != d.id)
@@ -901,7 +881,7 @@ impl Ui {
                 current == d.id,
                 d.selectable() && !waiting,
             );
-            icon(menu, key, d, finish);
+            icon(menu, key, d, appearance);
             if let Some(r) = s.rule(&d.id) {
                 // Membership is editable even while the endpoint is offline.
                 // Settings::next still considers active endpoints only.
@@ -915,7 +895,7 @@ impl Ui {
                         true,
                     );
                 }
-                icon(&cycle, key + 2, d, finish);
+                icon(&cycle, key + 2, d, appearance);
                 let opts = Menu::new();
                 if opts.0.is_null() {
                     return None;
@@ -933,7 +913,14 @@ impl Ui {
                             true,
                         )
                     }
-                } else if let Some(chosen) = finish {
+                } else if let Appearance::Fifine(chosen) = appearance {
+                    opts.line();
+                    for (i, color) in FifineColor::ALL.into_iter().enumerate() {
+                        let action = key + COLOR + i as u32;
+                        opts.add(action, color.label(), color == chosen, true);
+                        icon(&opts, action, d, Appearance::Fifine(color));
+                    }
+                } else if let Appearance::Station(chosen) = appearance {
                     #[cfg(feature = "mini2")]
                     if crate::mini::paired_device(d) {
                         opts.add(
@@ -948,7 +935,7 @@ impl Ui {
                     for (i, color) in StationColor::ALL.into_iter().enumerate() {
                         let action = key + COLOR + i as u32;
                         opts.add(action, color.label(), color == chosen, true);
-                        icon(&opts, action, d, Some(color));
+                        icon(&opts, action, d, Appearance::Station(color));
                     }
                 }
                 devices.push(DeviceMenu {
@@ -1172,6 +1159,24 @@ impl Ui {
                             i == look.index as usize
                         );
                         ids.push(cmd)
+                    }
+                    result.push((d.name.clone(), ids));
+                    continue;
+                }
+                if let Appearance::Fifine(chosen) = s.product_appearance(d) {
+                    assert_eq!(GetMenuItemCount(pal), 6);
+                    let mut ids = vec![];
+                    for (i, c) in FifineColor::ALL.into_iter().enumerate() {
+                        let cmd = key + COLOR + i as u32;
+                        assert_eq!(GetMenuItemID(pal, 4 + i as i32), cmd);
+                        assert_eq!(title(pal, 4 + i as i32), c.label());
+                        let mut info = MENUITEMINFOW::default();
+                        info.cbSize = bytes::<MENUITEMINFOW>();
+                        info.fMask = MIIM_STATE | MIIM_BITMAP;
+                        assert_ne!(GetMenuItemInfoW(pal, cmd, 0, &mut info), 0);
+                        assert_eq!(info.fState & MFS_CHECKED != 0, c == chosen);
+                        assert!(!info.hbmpItem.is_null());
+                        ids.push(cmd);
                     }
                     result.push((d.name.clone(), ids));
                     continue;

@@ -1,13 +1,7 @@
 //! One transient, non-activating layered card. Its DIB is allocated only
 //! for a frame. The app holds no full-size image between notifications.
 use crate::placement::{Frame, DEVICE_H, DEVICE_W};
-use crate::{
-    art,
-    battery::Charge,
-    devices::Kind,
-    models::{Appearance, StationColor},
-    os::wide,
-};
+use crate::{art, battery::Charge, devices::Kind, models::Appearance, os::wide};
 use alloc::string::String;
 use core::ptr::null_mut;
 use windows_sys::{
@@ -197,14 +191,13 @@ impl Canvas {
         }
         c.pixels().to_vec()
     }
-    pub fn glyph(kind: Kind, dpi: u32, vault: bool, color: Option<StationColor>) -> Option<Glyph> {
-        let appearance = if vault {
-            Appearance::Vault
-        } else {
-            color.map(Appearance::Station).unwrap_or_default()
+    pub fn glyph(kind: Kind, dpi: u32, appearance: Appearance) -> Option<Glyph> {
+        let model = match appearance {
+            Appearance::Fifine(_) | Appearance::Custom(_) => true,
+            Appearance::Station(c) => kind.station_default().is_some_and(|initial| initial != c),
+            _ => false,
         };
-        let custom = matches!(appearance, Appearance::Station(c) if kind.station_default().is_some_and(|initial| initial != c));
-        Self::make_glyph(kind, dpi, appearance, 22, custom)
+        Self::make_glyph(kind, dpi, appearance, 22, model)
     }
     pub(crate) fn make_glyph(
         kind: Kind,
@@ -778,7 +771,7 @@ mod tests {
                 Kind::Tower,
                 Kind::Speaker,
             ] {
-                let g = Canvas::glyph(k, dpi, true, None).unwrap();
+                let g = Canvas::glyph(k, dpi, Appearance::Vault).unwrap();
                 let mut b = BITMAP::default();
                 assert!(
                     unsafe {
@@ -832,7 +825,7 @@ mod tests {
         assert_eq!(c.hit(24, 22, false), None);
         for palette in [&LIGHT, &DARK] {
             let mut last: Option<Vec<u32>> = None;
-            for color in StationColor::ALL {
+            for color in crate::models::StationColor::ALL {
                 c.appearance = Appearance::Station(color);
                 let image = Canvas::draw(&c, 96, 300, palette)
                     .unwrap()

@@ -6,9 +6,11 @@ use crate::models::{Appearance, BeatsStyle, StationColor};
 mod beats;
 pub(crate) mod community;
 mod earbuds;
+mod fifine;
 mod headset;
 mod max;
 mod station;
+mod vault;
 use alloc::vec::Vec;
 use core::{
     f32::consts::{FRAC_PI_2, PI, TAU},
@@ -129,7 +131,11 @@ enum Finish {
     Satin,
     Hole,
     Green,
-    Indigo,
+    Enamel,
+    Foam,
+    Anodized,
+    Backlight(f32),
+    Filter,
 }
 #[derive(Clone, Copy)]
 struct Swatch {
@@ -317,7 +323,31 @@ impl Finish {
             Self::Port => V(20., 21., 24.) + gray(54. * key + 18. * rim + 29. * sun),
             Self::Hole => V(11., 12., 16.) + gray(key * 7. + rim * 7.),
             Self::Green => V(32., 196., 94.) + gray(42. * window),
-            Self::Indigo => V(124., 69., 255.) * (0.8 + 0.2 * key),
+            Self::Anodized => {
+                // Two vertical softboxes keep black metal legible on a dark panel.
+                let key = sq(unit(1. - sq((n.0 + 0.61) * 2.32)));
+                let fill = sq(unit(1. - sq((n.0 - 0.79) * 3.54)));
+                let walls = sq(1. - sq(n.1));
+                V(33., 33., 37.)
+                    + gray(
+                        22. * n.1
+                            + 16. * rim
+                            + 10. * window
+                            + walls * (90. * key + 36. * fill + 14. * n.2),
+                    )
+            }
+            Self::Foam => gray(148. + 19. * n.2 + 19. * key + 10. * n.1),
+            Self::Backlight(phase) => {
+                let h = unit((p.1 - 15.) / 62. + phase);
+                let ice = V(53., 245., 246.);
+                let violet = V(127., 109., 254.);
+                let pink = V(246., 86., 241.);
+                (ice + (violet - ice) * smooth((h - 0.09) * 1.89)
+                    + (pink - violet) * smooth((h - 0.49) * 2.29))
+                    * (0.42 + 0.69 * n.2)
+            }
+            Self::Filter => gray(53. + 28. * key + 30. * strip + 13. * n.2),
+            Self::Enamel => V(65., 225., 176.) * (0.76 + 0.24 * n.2) + gray(16. * window),
         }
     }
 }
@@ -424,9 +454,13 @@ impl Scene {
                 let k = self.scale * self.lens / (self.lens - p.2);
 
                 let uv = match f {
-                    Finish::Microfiber => {
+                    Finish::Microfiber | Finish::Foam => {
                         V(i as f32 / m as f32 * 135., j as f32 / n as f32 * 51., 0.)
                     }
+                    Finish::Backlight(_) => {
+                        V(i as f32 / m as f32 * 66., j as f32 / n as f32 * 32., 0.)
+                    }
+                    Finish::Filter => V(i as f32 / m as f32 * 46., j as f32 / n as f32 * 66., 0.),
                     Finish::Lining => V(i as f32 / m as f32 * 94., j as f32 / n as f32 * 21., 0.),
                     Finish::Earpad | Finish::Pad => {
                         V(i as f32 / m as f32 * 163., j as f32 / n as f32 * 32.0, 0.)
@@ -509,7 +543,10 @@ impl Scene {
                     if depth > pixel.depth {
                         let mut vent = 0;
                         let noise = match f {
-                            Finish::Earpad
+                            Finish::Backlight(_)
+                            | Finish::Filter
+                            | Finish::Foam
+                            | Finish::Earpad
                             | Finish::Microfiber
                             | Finish::Lining
                             | Finish::Pad
@@ -522,6 +559,18 @@ impl Scene {
                                 let hole = unit(1. - (sq(u) * 7.4 + sq(v) * 6.7));
                                 let thread = unit(1. - sq((sq(u) + sq(v) - 0.144) * 14.5));
                                 match f {
+                                    // Average subpixel holes rather than letting the grille
+                                    // shimmer across a small moving card. The filter is drawn last.
+                                    Finish::Filter | Finish::Backlight(_) => {
+                                        let opening = smooth((hole - 0.045) * 2.95);
+                                        let coverage = smooth((loom - 0.38) * 1.82);
+                                        vent = if matches!(f, Finish::Filter) {
+                                            (132. + (opening - 0.36) * (184. * coverage)) as u32
+                                        } else {
+                                            (177. + (opening - 0.36) * (206. * coverage)) as u32
+                                        };
+                                        0.
+                                    }
                                     Finish::Canopy => {
                                         vent = (3. + loom * (79. * sq(hole) - 4.)).max(0.) as u32;
                                         (thread * 6. - hole * 14.) * loom
@@ -548,6 +597,20 @@ impl Scene {
                             let ints = _mm_cvttps_epi32(p);
                             let words = _mm_packs_epi32(ints, ints);
                             _mm_cvtsi128_si32(_mm_packus_epi16(words, words)) as u32 & 0xffffff
+                        };
+                        let rgb = match f {
+                            Finish::Backlight(_) => fifine::blend(0x1b1924, rgb, vent),
+                            Finish::Filter => {
+                                // At a grazing angle the outer screen extends past the barrel.
+                                // A dark anodized edge remains visible on either card theme.
+                                let through = if pixel.depth <= -400. {
+                                    0x242329
+                                } else {
+                                    pixel.color
+                                };
+                                fifine::blend(rgb, through, vent)
+                            }
+                            _ => rgb,
                         };
                         // The spare byte marks visible parts for the station
                         // lighting pass. Hidden triangles never sample the cloth.
@@ -733,6 +796,8 @@ impl Scene {
     fn product(&mut self, kind: Kind, appearance: Appearance, t: f32) {
         if let Appearance::Custom(look) = appearance {
             self.community(look)
+        } else if let Appearance::Fifine(color) = appearance {
+            self.fifine(color, t)
         } else if kind == Kind::Speaker {
             self.monitor()
         } else if matches!(kind, Kind::Mini | Kind::Tower) {
@@ -742,7 +807,11 @@ impl Scene {
         } else if kind == Kind::Buds {
             self.pods(t, appearance)
         } else if kind == Kind::Phones {
-            self.headset(appearance == Appearance::Vault)
+            if appearance == Appearance::Vault {
+                self.vault()
+            } else {
+                self.headset()
+            }
         } else {
             self.max(appearance)
         }
@@ -754,9 +823,11 @@ pub fn glyph(out: &mut [u32], size: usize, kind: Kind, appearance: Appearance) {
     let ss = if size <= 72 { 4 } else { 2 };
     let (turn, tilt, scale) = match kind {
         Kind::Mini | Kind::Tower => (-0.145, 0.25, 1.10),
+        Kind::Phones if appearance == Appearance::Vault => (-0.72, 0.025, 0.97),
         Kind::Phones => (-0.55, 0.08, 1.025),
         Kind::Buds => (0.07, 0.05, 1.02),
         Kind::Max => (-0.74, 0.055, 1.04),
+        Kind::Speaker if matches!(appearance, Appearance::Fifine(_)) => (-0.83, 0.14, 1.015),
         Kind::Speaker => (-0.32, 0.105, 1.075),
     };
     let (turn, tilt, scale) = if let Appearance::Custom(look) = appearance {
@@ -828,6 +899,8 @@ pub fn render_in(
     let ss = if size <= 432 { 2 } else { 1 };
     let (turn, tilt, scale) = if let Appearance::Custom(look) = appearance {
         community::camera(look, t, false)
+    } else if matches!(appearance, Appearance::Fifine(_)) {
+        fifine::angle(t)
     } else if kind == Kind::Speaker {
         (
             0.48 - 1.03 * smooth(t / 3.1) + 0.29 * smooth((t - 3.1) / 2.3),
@@ -851,6 +924,8 @@ pub fn render_in(
                 1.015
             },
         )
+    } else if appearance == Appearance::Vault {
+        vault::angle(t)
     } else if kind == Kind::Phones {
         (
             0.82 - 1.8 * smooth(t / 3.36) + 0.19 * smooth((t - 3.36) / 1.97),
@@ -907,6 +982,8 @@ mod tests {
         for (kind, finish) in [
             (Kind::Mini, Station(StationColor::White)),
             (Kind::Tower, Station(StationColor::Navy)),
+            (Kind::Speaker, Fifine(crate::models::FifineColor::Black)),
+            (Kind::Speaker, Fifine(crate::models::FifineColor::White)),
             (Kind::Phones, Vault),
             (Kind::Phones, Neutral),
             (Kind::Max, SpaceGray),
@@ -1052,6 +1129,8 @@ mod tests {
             (Kind::Buds, LongStem),
             (Kind::Phones, Neutral),
             (Kind::Phones, Vault),
+            (Kind::Speaker, Fifine(crate::models::FifineColor::Black)),
+            (Kind::Speaker, Fifine(crate::models::FifineColor::White)),
             (Kind::Speaker, Neutral),
         ] {
             let mut prev = None;
@@ -1105,6 +1184,8 @@ mod tests {
             (Kind::Buds, LongStem),
             (Kind::Phones, Vault),
             (Kind::Phones, Neutral),
+            (Kind::Speaker, Fifine(crate::models::FifineColor::Black)),
+            (Kind::Speaker, Fifine(crate::models::FifineColor::White)),
             (Kind::Speaker, Neutral),
         ] {
             let mut data = vec![0xff102030; 380 * 392];
@@ -1153,6 +1234,16 @@ mod tests {
             (Kind::Buds, Neutral, OpenFit),
             (Kind::Buds, OpenFit, LongStem),
             (Kind::Phones, Neutral, Vault),
+            (
+                Kind::Speaker,
+                Neutral,
+                Fifine(crate::models::FifineColor::Black),
+            ),
+            (
+                Kind::Speaker,
+                Fifine(crate::models::FifineColor::Black),
+                Fifine(crate::models::FifineColor::White),
+            ),
             (Kind::Tower, Neutral, Station(StationColor::White)),
             (Kind::Mini, Neutral, Station(StationColor::Navy)),
         ] {

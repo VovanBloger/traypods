@@ -2,6 +2,7 @@
 use crate::{
     devices::{Device, Kind},
     model_file::{Look, Model, LIMIT},
+    models::{Appearance, FifineColor},
     os,
     prefs::Settings,
 };
@@ -118,6 +119,28 @@ pub fn find<'a>(catalog: &'a [Model], d: &Device) -> Option<&'a Model> {
     Some(first)
 }
 impl Settings {
+    // One choice for the tray, device card, volume overlay and preview.
+    // Keep an explicitly installed .traypods model ahead of the USB fallback.
+    pub fn product_appearance(&self, d: &Device) -> Appearance {
+        if let Some(look) = self.look(d) {
+            Appearance::Custom(look)
+        } else if let Some(color) = self.station_color(d) {
+            Appearance::Station(color)
+        } else if d.fifine() {
+            let index = self.rule(&d.id).map_or(0, |r| r.finish as usize);
+            Appearance::Fifine(
+                FifineColor::ALL
+                    .get(index)
+                    .copied()
+                    .unwrap_or(FifineColor::Black),
+            )
+        } else if d.kind == Kind::Phones && d.apple.is_none() && d.vault_white() {
+            Appearance::Vault
+        } else {
+            Appearance::Neutral
+        }
+    }
+
     pub fn look(&self, d: &Device) -> Option<Look<'static>> {
         let model = find(self.catalog, d)?;
         Some(model.look(self.rule(&d.id).map_or(0, |r| r.finish)))

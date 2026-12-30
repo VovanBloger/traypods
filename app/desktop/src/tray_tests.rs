@@ -454,6 +454,43 @@ fn closing_from_menu_stops_the_event_loop_without_changing_output() {
 }
 
 #[test]
+fn fifine_menu_and_card_agree_without_routing_or_cycling() {
+    let mut ds = station_fixture();
+    ds[0].name = "Vault White".into();
+    ds[0].bluetooth = false;
+    let mic = &mut ds[4];
+    mic.kind = Kind::Speaker;
+    mic.bluetooth = false;
+    mic.name = "fifine  Microphone".into();
+    let mut app = fixture(Settings::default(), ds);
+    let current = app.current.clone();
+    let id = app.list[4].id.clone();
+    assert_eq!(app.appearance(&app.list[0]), Appearance::Vault);
+    let key = ui::FIRST + 4 * ui::ACTIONS;
+    for (index, shade) in FifineColor::ALL.into_iter().enumerate() {
+        let rule = app.settings.edit(&id).unwrap();
+        assert!(!rule.auto && !rule.in_cycle);
+        assert!(app.settings.station_color(&app.list[4]).is_none());
+        app.settings.edit(&id).unwrap().finish = index as u8;
+        let rows = app.ui.verify_color_menu(&app.list, &app.settings);
+        assert_eq!(rows[3].1, [key + ui::COLOR, key + ui::COLOR + 1]);
+        assert!(app.menu_action(key + 4));
+        assert_eq!(
+            app.ui.popup.content.as_ref().unwrap().appearance,
+            Appearance::Fifine(shade)
+        );
+        assert_eq!(app.current, current);
+        assert!(app.pending.is_none() && app.job.is_none());
+        app.dismiss();
+    }
+    app.settings.edit(&id).unwrap().finish = 11;
+    assert_eq!(
+        app.appearance(&app.list[4]),
+        Appearance::Fifine(FifineColor::Black)
+    );
+}
+
+#[test]
 fn native_menu_keeps_independent_entries_and_excludes_auxiliary() {
     let app = fixture(Settings::default(), station_fixture());
     let rows = app.ui.verify_color_menu(&app.list, &app.settings);

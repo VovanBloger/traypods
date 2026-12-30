@@ -8,7 +8,7 @@ use crate::{
     card::{Card, Panel},
     devices::{self, Device, Kind, Volume},
     events::{self, AudioEvents, Bluetooth},
-    models::{Appearance, StationColor},
+    models::{Appearance, FifineColor, StationColor},
     os::{self, Handle, Task},
     placement::{CardSize, CardStyle, Position},
     policy::{self, Decision, Policy, Progress, Request},
@@ -168,6 +168,9 @@ impl App {
                     Kind::Phones => "Vault White",
                     Kind::Mini => "Станция Мини 2",
                     Kind::Tower => "Станция Макс",
+                    Kind::Speaker if matches!(appearance, Appearance::Fifine(_)) => {
+                        "FIFINE Microphone"
+                    }
                     Kind::Speaker => "Динамики",
                 }
                 .into(),
@@ -267,17 +270,12 @@ impl App {
         self.list.iter().find(|d| d.id == id)
     }
     fn appearance(&self, d: &Device) -> crate::models::Appearance {
-        if let Some(look) = self.settings.look(d) {
-            return Appearance::Custom(look);
-        }
-        if let Some(color) = self.settings.station_color(d) {
-            return Appearance::Station(color);
+        let product = self.settings.product_appearance(d);
+        if product != Appearance::Neutral {
+            return product;
         }
         if let Some((_, style)) = d.apple.and_then(crate::models::beats) {
             return Appearance::Beats(style);
-        }
-        if d.kind == Kind::Phones && d.vault_white() {
-            return crate::models::Appearance::Vault;
         }
         let Some(pid) = d.apple else {
             if d.kind == Kind::Buds && !d.name.to_ascii_lowercase().contains("pro") {
@@ -913,6 +911,16 @@ impl App {
             rule.finish = index as u8;
             rule.color = None;
             palette.label.as_str()
+        } else if d.fifine() {
+            let Some(&color) = FifineColor::ALL.get(index) else {
+                return;
+            };
+            let Some(rule) = next.edit(id) else {
+                return;
+            };
+            rule.finish = index as u8;
+            rule.color = None;
+            color.label()
         } else {
             if next.station_color(d).is_none() {
                 return;
@@ -1344,6 +1352,14 @@ fn mode(args: &[String]) -> Option<Mode> {
             Appearance::Station(StationColor::White),
         )),
         [s] if s == "--demo-vault" => Some(Mode::Demo(Kind::Phones, Appearance::Vault)),
+        [s] if s == "--demo-fifine" => Some(Mode::Demo(
+            Kind::Speaker,
+            Appearance::Fifine(FifineColor::Black),
+        )),
+        [s] if s == "--demo-fifine-white" => Some(Mode::Demo(
+            Kind::Speaker,
+            Appearance::Fifine(FifineColor::White),
+        )),
         _ => None,
     }
 }
@@ -1591,6 +1607,16 @@ mod tests {
                 Appearance::Station(StationColor::White),
             ),
             ("--demo-vault", Kind::Phones, Appearance::Vault),
+            (
+                "--demo-fifine",
+                Kind::Speaker,
+                Appearance::Fifine(FifineColor::Black),
+            ),
+            (
+                "--demo-fifine-white",
+                Kind::Speaker,
+                Appearance::Fifine(FifineColor::White),
+            ),
         ] {
             assert_eq!(mode(&[arg.into()]), Some(Mode::Demo(kind, color)));
         }

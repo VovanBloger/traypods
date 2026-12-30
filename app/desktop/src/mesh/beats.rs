@@ -14,7 +14,7 @@ impl Scene {
         use BeatsStyle::*;
         use Finish::*;
         if style == Headband {
-            return self.headset(false);
+            return self.headset();
         }
         self.paint = Swatch::from(Appearance::SpaceGray);
         let wire = matches!(style, Wire | Sport);

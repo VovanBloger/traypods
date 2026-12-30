@@ -29,6 +29,22 @@ impl StationColor {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FifineColor {
+    Black,
+    White,
+}
+impl FifineColor {
+    pub const ALL: [Self; 2] = [Self::Black, Self::White];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Black => "Чёрный",
+            Self::White => "Белый",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BeatsStyle {
     Headband,
     Wire,
@@ -86,6 +102,7 @@ pub enum Appearance {
     Blue,
     Purple,
     Vault,
+    Fifine(FifineColor),
     LongStem,
     OpenFit,
     Station(StationColor),

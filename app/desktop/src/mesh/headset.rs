@@ -1,7 +1,7 @@
-//! Over-ear gaming headset. The boom and double chevron are specific to Vault White.
+//! Neutral over-ear headphones and the shared Beats headband.
 use super::*;
 impl Scene {
-    pub(super) fn headset(&mut self, vault: bool) {
+    pub(super) fn headset(&mut self) {
         use Finish::*;
         self.paint = Swatch::from(Appearance::Silver);
         let arc = |t: f32| V(62.4 * sin(t), 7.2 + 70.8 * cos(t), 0.);
@@ -133,31 +133,6 @@ impl Scene {
                     up * 4.45,
                     Satin,
                 );
-            }
-            if vault {
-                let mark = p + n * 20.66;
-                for side in [-1., 1.] {
-                    let d = Z * side;
-                    self.patch(1, 1, Indigo, &|i, j| {
-                        mark + d * ((1. - j) * (1.2 + i * 2.4) + j * (9.52 + i * 5.72))
-                            + up * ((1. - j) * (-1.18 + i * 6.03) + j * (3.96 + i * 10.54))
-                    });
-                    self.patch(1, 1, Indigo, &|i, j| {
-                        mark + d * (12.65 * j) + up * ((1. - j) * (-13.28 + i * 8.2) + j * 2.9)
-                    });
-                }
-                if s > 0. {
-                    let a = p + n * 6. + Z * 31.2 - up * 20.52;
-                    self.oval(a, n * 5.35, up * 5.83, Z * 6., White);
-                    let boom =
-                        |t: f32| a + V(-55. * t * t, -18. * t * (2. - t), 40. * t * (1.84 - t));
-                    self.patch(24, 12, White, &|u, v| {
-                        let d = (boom(u + 0.005) - boom(u - 0.005)).norm();
-                        let b = Y.cross(d).norm();
-                        boom(u) + (b * cos(v * TAU) + d.cross(b) * sin(v * TAU)) * 3.13
-                    });
-                    self.oval(boom(1.), X * 12.46, Y * 8.64, Z * 8.64, Satin);
-                }
             }
         }
     }

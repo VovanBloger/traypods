@@ -41,6 +41,32 @@ impl Device {
         self.name.to_ascii_lowercase().contains("vault white")
     }
 
+    // This is the monitor output on a USB mic. Do not match the brand alone
+    // (FIFINE also makes headsets) or rely on one exact number of spaces.
+    pub fn fifine(&self) -> bool {
+        if self.kind != Kind::Speaker || self.bluetooth || self.apple.is_some() {
+            return false;
+        }
+        let mut words = self.name.split_ascii_whitespace();
+        let first = words.next().unwrap_or_default();
+        let brand = if first
+            .strip_suffix('-')
+            .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+        {
+            words.next().unwrap_or_default()
+        } else {
+            first
+        };
+        if !brand.eq_ignore_ascii_case("fifine") {
+            return false;
+        }
+        let mut part = words.next().unwrap_or_default();
+        if part.eq_ignore_ascii_case("usb") {
+            part = words.next().unwrap_or_default();
+        }
+        part.eq_ignore_ascii_case("microphone") && words.next().is_none()
+    }
+
     pub fn selectable(&self) -> bool {
         self.active || self.bluetooth
     }
@@ -67,6 +93,8 @@ impl Device {
             "Станция Мини 2"
         } else if self.kind == Kind::Tower {
             "Станция Макс"
+        } else if self.fifine() && self.name.split_ascii_whitespace().count() == 2 {
+            "FIFINE Microphone"
         } else {
             &self.name
         }
@@ -351,6 +379,41 @@ mod tests {
             .unwrap();
             assert_eq!(d.kind, kind);
             assert!(d.bluetooth && !d.active);
+        }
+    }
+    #[test]
+    fn usb_mic_monitor_keeps_its_role_and_does_not_match_headphones() {
+        for name in [
+            "fifine  Microphone",
+            "2- FIFINE Microphone",
+            "FIFINE USB Microphone",
+        ] {
+            let d = parse_device(TEST_ID.into(), 1, name.into(), String::new(), "usb", 1).unwrap();
+            assert!(d.fifine() && d.auxiliary && d.kind == Kind::Speaker);
+            assert_eq!(
+                d.card_name(),
+                if name == "fifine  Microphone" {
+                    "FIFINE Microphone"
+                } else {
+                    name
+                }
+            );
+            assert!(
+                !parse_device(TEST_ID.into(), 1, name.into(), String::new(), "usb", 3)
+                    .unwrap()
+                    .fifine()
+            );
+        }
+        for name in [
+            "FIFINE Headset",
+            "FIFINE",
+            "Microphone",
+            "USB Microphone",
+            "FIFINE Microphone Virtual",
+            "FIFINE Mixer",
+        ] {
+            let d = parse_device(TEST_ID.into(), 1, name.into(), String::new(), "usb", 1).unwrap();
+            assert!(!d.fifine());
         }
     }
     #[test]
