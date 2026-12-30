@@ -1,7 +1,7 @@
 //! One bounded, read-only directory scan at launch. No watcher or background work.
 use crate::{
     devices::{Device, Kind},
-    model_file::{Look, Model, LIMIT},
+    model_file::{Look, Model, FILE_LIMIT as LIMIT},
     models::{Appearance, FifineColor},
     os,
     prefs::Settings,
@@ -55,7 +55,7 @@ fn read(path: &[u16]) -> Option<Model> {
         {
             return None;
         }
-        Model::parse(core::str::from_utf8(&data).ok()?).ok()
+        Model::decode(&data).ok()
     }
 }
 
@@ -142,7 +142,10 @@ impl Settings {
     }
 
     pub fn look(&self, d: &Device) -> Option<Look<'static>> {
-        let model = find(self.catalog, d)?;
+        let local = find(self.catalog, d);
+        #[cfg(feature = "device-catalog")]
+        let local = local.or_else(|| crate::library::products::loaded(self, d));
+        let model = local?;
         Some(model.look(self.rule(&d.id).map_or(0, |r| r.finish)))
     }
 }

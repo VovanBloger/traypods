@@ -1,7 +1,8 @@
 //! Generic silhouettes for groups of Beats products. Never show an
 //! AirPods charging case for a different brand, or infer its actual paint.
 use super::*;
-impl Scene {
+#[cfg(any(test, target_arch = "wasm32"))]
+impl super::bake::Recorder {
     fn cord(&mut self, path: &dyn Fn(f32) -> V, radius: f32, taper: f32) {
         self.patch(36, 10, Finish::Dark, &|u, v| {
             let tangent = (path(u + 0.002) - path(u - 0.002)).norm();
@@ -16,7 +17,6 @@ impl Scene {
         if style == Headband {
             return self.headset();
         }
-        self.paint = Swatch::from(Appearance::SpaceGray);
         let wire = matches!(style, Wire | Sport);
         let hooks = matches!(style, Hook | Sport);
         let height = if wire {

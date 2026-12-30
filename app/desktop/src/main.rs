@@ -24,6 +24,7 @@ mod control;
 mod devices;
 mod events;
 mod kind;
+mod library;
 mod mesh;
 #[cfg(feature = "mini2")]
 mod mini;
@@ -50,6 +51,7 @@ mod startup;
 #[cfg(feature = "mini2")]
 #[path = "../../src/station.rs"]
 mod station;
+mod system_api;
 mod theme;
 mod ui;
 mod update;

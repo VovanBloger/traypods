@@ -9,9 +9,6 @@ fn main() {
     println!("cargo:rerun-if-changed=../THIRD-PARTY-NOTICES.txt");
     let mut map = Map::new();
     icon(&mut map, "TrayPods", 1, &[16, 24, 32, 48]);
-    icon(&mut map, "Mini2", 2, &[24]);
-    icon(&mut map, "Vault-White", 3, &[24]);
-    icon(&mut map, "Station-Max-Midnight", 4, &[24]);
     map.entry(16).or_default().insert(1, version());
     map.entry(24).or_default().insert(
         1,

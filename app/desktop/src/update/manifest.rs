@@ -37,7 +37,7 @@ impl Version {
     }
 }
 
-fn unhex<const N: usize>(s: &str) -> Option<[u8; N]> {
+pub(crate) fn unhex<const N: usize>(s: &str) -> Option<[u8; N]> {
     fn nibble(c: u8) -> Option<u8> {
         match c {
             b'0'..=b'9' => Some(c - b'0'),
@@ -55,7 +55,7 @@ fn unhex<const N: usize>(s: &str) -> Option<[u8; N]> {
     Some(bytes)
 }
 
-fn hash(bytes: &[u8]) -> Option<[u8; 32]> {
+pub(crate) fn hash(bytes: &[u8]) -> Option<[u8; 32]> {
     let mut digest = [0; 32];
     let status = unsafe {
         BCryptHash(

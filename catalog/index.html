@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Каталог устройств · TrayPods</title>
+  <meta name="description" content="Поверните наушники, колонки и микрофоны на 360°, сравните расцветки и посмотрите анимацию в TrayPods для Windows.">
+  <meta name="theme-color" content="#f6f6fa">
+  <link rel="canonical" href="https://vovanbloger.github.io/traypods/catalog/">
+  <link rel="icon" href="../traypods.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/onest-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../fonts/onest-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./ui.css?v=014">
+  <script defer src="./app.js?v=014"></script>
+</head>
+<body>
+  <header class="bar">
+    <a class="brand" href="../" aria-label="TrayPods, на главную"><img src="../traypods.svg" width="34" height="34" alt="">TrayPods</a>
+    <div class="grow"></div>
+    <a class="link add" href="../#models"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>Своя модель</a>
+    <button type="button" id="theme" class="circle" aria-label="Сменить тему">
+      <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+      <svg class="moon" viewBox="0 0 24 24"><path d="M21 13.4A9 9 0 0 1 10.6 3 9 9 0 1 0 21 13.4Z"/></svg>
+    </button>
+  </header>
+  <main>
+    <section id="browse" aria-labelledby="heading">
+      <div class="toolbar">
+        <div class="row heading">
+          <div>
+            <h1 id="heading">Каталог устройств</h1>
+            <span id="amount">Загружаем модели…</span>
+          </div>
+          <label class="search">
+            <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.9"/><path d="M16 16l5 5"/></svg>
+            <input type="search" id="find" autocomplete="off" placeholder="Марка или модель" aria-label="Найти устройство">
+          </label>
+        </div>
+        <div class="row filters" id="tabs" role="group" aria-label="Категории"></div>
+        <p id="status" aria-live="polite" hidden></p>
+      </div>
+      <div id="tiles" aria-label="Модели"></div>
+      <div id="empty" hidden>
+        <h2>Такой модели пока нет</h2>
+        <p>Попробуйте ввести часть названия или <a href="../#models">добавьте устройство</a>.</p>
+        <button id="reset" class="soft">Сбросить поиск</button>
+      </div>
+      <p class="bottom">Все изображения нарисованы кодом. Оттенки приблизительные. <a href="../#models">Добавить устройство ↗</a></p>
+    </section>
+    <aside id="detail" aria-labelledby="title" hidden>
+      <div class="lens">
+        <div class="row subhead">
+          <span id="kind"></span>
+          <div class="grow"></div>
+          <span id="size"></span>
+          <button class="circle" id="close" aria-label="Закрыть просмотр"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+        </div>
+        <h2 id="title" aria-live="polite"></h2>
+        <div class="view">
+          <canvas id="hero" width="216" height="216" tabindex="0" role="img" aria-describedby="hint"></canvas>
+          <span class="sr" id="hint">Потяните мышью или используйте стрелки для поворота. Home вернёт исходный ракурс.</span>
+        </div>
+        <div class="row controls">
+          <button id="replay" class="circle" aria-label="Повторить анимацию" title="Повторить анимацию"><svg viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 9M3 4v6h6"/></svg></button>
+          <div class="row modes" role="group" aria-label="Сравнить детализацию">
+            <button id="simple" aria-pressed="false">Эскиз</button><button id="full" aria-pressed="true">Модель</button>
+          </div>
+          <button class="angle" id="orbit" title="Полный оборот" aria-label="Повернуть на 360 градусов">360°</button>
+        </div>
+        <div class="finish">
+          <div class="row swatches" id="swatches" role="group" aria-label="Цвет устройства"></div>
+          <span id="color" aria-live="polite"></span>
+        </div>
+        <div class="note" id="tip"></div>
+        <div class="row get">
+          <a class="primary" href="#" id="download" download>
+            <svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Скачать .traypods
+          </a>
+          <button id="link" class="circle" title="Скопировать ссылку на модель" aria-label="Скопировать ссылку на модель">
+            <svg viewBox="0 0 24 24"><path d="M9 14a5 5 0 0 0 7 .3l3.3-3.2a5 5 0 0 0-7-7L10.5 6M15 10a5 5 0 0 0-7-.3L4.7 13a5 5 0 0 0 7 7l1.8-1.9"/></svg>
+          </button>
+        </div>
+        <p class="sub" id="copied" hidden aria-live="polite"></p>
+        <details id="help">
+          <summary><span id="help-label">Как установить</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
+          <div id="install">
+            <p>Все расцветки находятся в одном файле. Для ручной установки нужна TrayPods 0.1.14 или новее.</p>
+            <label class="bind" for="binding">Имя выхода в TrayPods</label>
+            <input id="binding" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="80" placeholder="Например, Realtek(R) Audio">
+            <p class="sub" id="private">Необязательно. Имя останется в локальном файле. Если это гнездо, картинка сохранится при замене наушников.</p>
+            <p id="error" role="alert" hidden></p>
+            <ol>
+              <li>Скачайте модель и положите её рядом с <b>TrayPods.exe</b>. Для одного выхода оставьте один файл.</li>
+              <li>В трее выберите «Закрыть приложение» и запустите TrayPods снова.</li>
+              <li>Нажмите правой кнопкой на строку устройства, чтобы выбрать цвет.</li>
+            </ol>
+            <p class="sub">Локальный файл получит приоритет над каталогом. Если что-то пошло не так, уберите его и перезапустите TrayPods.</p>
+          </div>
+          <a id="src" class="link" rel="noopener noreferrer" target="_blank">Об устройстве ↗</a>
+        </details>
+      </div>
+    </aside>
+  </main>
+  <noscript>Для просмотра моделей нужны JavaScript и WebAssembly.</noscript>
+</body>
+</html>

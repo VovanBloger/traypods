@@ -13,7 +13,7 @@ mod devices {
     pub use crate::kind::Kind;
 }
 
-use model_file::{Issue, Model, LIMIT};
+use model_file::{Issue, Model, FILE_LIMIT as LIMIT};
 const EDGE: usize = 216;
 struct Studio {
     input: [u8; LIMIT],
@@ -42,10 +42,7 @@ pub extern "C" fn parse(bytes: usize) -> u32 {
         let Some(buffer) = s.input.get(..bytes) else {
             return Issue::Size as u32;
         };
-        let Ok(text) = std::str::from_utf8(buffer) else {
-            return Issue::Text as u32;
-        };
-        match Model::parse(text) {
+        match Model::decode(buffer) {
             Ok(model) => {
                 s.model = Some(model);
                 0
@@ -128,6 +125,42 @@ pub extern "C" fn device_frame(
             look,
             time_ms as f32 / 1000.,
             yaw_mrad as f32 / 1000.,
+        );
+        rgba(&mut s.device)
+    })
+}
+
+// A literal view for inspecting any user model. Use x1000 radians.
+// The same surfaces, camera and antialiasing are used by the native popup.
+#[no_mangle]
+pub extern "C" fn model_frame(
+    color: u32,
+    background: u32,
+    edge: usize,
+    turn: i32,
+    tilt: i32,
+) -> *const u32 {
+    if !(16..=768).contains(&edge)
+        || !(-6284..=6284).contains(&turn)
+        || !(-1100..=1100).contains(&tilt)
+    {
+        return std::ptr::null();
+    }
+    STUDIO.with_borrow_mut(|s| {
+        let Some(m) = &s.model else {
+            return std::ptr::null();
+        };
+        if color as usize >= m.finishes.len() {
+            return std::ptr::null();
+        }
+        s.device.resize(edge * edge, 0);
+        s.device.fill(0xff000000 | background);
+        mesh::detail::still(
+            &mut s.device,
+            edge,
+            m.look(color as u8),
+            turn as f32 / 1000.,
+            tilt as f32 / 1000.,
         );
         rgba(&mut s.device)
     })

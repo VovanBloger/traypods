@@ -3,13 +3,16 @@
 use super::*;
 use crate::model_file::{Look, Shape};
 
+// Elapsed time, shared with the frame tests. The motion turns at 3140 ms.
+pub(crate) const TURN_SECONDS: f32 = 3_140. / 1_000.;
 fn pose(look: Look<'_>, t: f32) -> (f32, f32, f32) {
     let (sweep, tilt) = match look.model.family {
         Some(Shape::Phones) => (0.94, 0.075),
         Some(Shape::Buds) => (0.68, 0.12),
         _ => (0.62, 0.15),
     };
-    let yaw = sweep * (0.77 - 1.77 * smooth(t / 3.14) + 0.57 * smooth((t - 3.14) / 2.26));
+    let yaw =
+        sweep * (0.77 - 1.77 * smooth(t / TURN_SECONDS) + 0.57 * smooth((t - TURN_SECONDS) / 2.26));
     let [x, y, z] = look.model.extent.map(f32::from);
     let radius = root(x * x + z * z);
     let fit = (90. / radius.max(y + radius * tilt)).min(2.15);
@@ -17,6 +20,9 @@ fn pose(look: Look<'_>, t: f32) -> (f32, f32, f32) {
 }
 
 pub(super) fn camera(look: Look<'_>, t: f32, icon: bool) -> (f32, f32, f32) {
+    if let Some(bytes) = &look.model.detail {
+        return detail::camera(bytes, t, icon);
+    }
     let (yaw, tilt, fit) = pose(look, t);
     if icon {
         (yaw, tilt, fit * 1.035)
@@ -27,6 +33,10 @@ pub(super) fn camera(look: Look<'_>, t: f32, icon: bool) -> (f32, f32, f32) {
 
 impl Scene {
     pub(super) fn community(&mut self, look: Look<'_>) {
+        if let Some(bytes) = &look.model.detail {
+            detail::render(self, bytes, look.index as usize);
+            return;
+        }
         use Shape::*;
         let ink = look.model.finishes[look.index as usize]
             .rgb
@@ -68,7 +78,7 @@ impl Scene {
         }
     }
 
-    fn case(&mut self, p: V, w: f32, h: f32, d: f32, r: f32, paint: Finish) {
+    pub(super) fn case(&mut self, p: V, w: f32, h: f32, d: f32, r: f32, paint: Finish) {
         let bevel = 2.4f32.min(0.35 * d).min(0.24 * w.min(h));
         // Seven points per corner. The gaps between arcs become the flat sides.
         self.patch(28, 7, paint, &|u, v| {
@@ -76,15 +86,24 @@ impl Scene {
             let corner = (i / 7) % 4;
             let angle = (corner as f32 + (i % 7) as f32 / 6.) * FRAC_PI_2;
             let (sx, sy) = [(1., 1.), (-1., 1.), (-1., -1.), (1., -1.)][corner];
+            // At the transition from the last corner to the first, both
+            // ends of a straight side used the same point on the centre
+            // ring. A zero tangent darkened one triangle on a flat face.
+            // Keep legacy packed assets pixel-identical.
+            let cap_angle = if matches!(paint, Finish::Tint(_)) {
+                u * TAU
+            } else {
+                angle
+            };
             let (z, b) = match (v * 7. + 0.5) as usize {
-                0 => return p + V(0.02 * cos(angle), 0.02 * sin(angle), -d),
+                0 => return p + V(0.02 * cos(cap_angle), 0.02 * sin(cap_angle), -d),
                 1 => (-d, bevel),
                 2 => (-d + 0.26 * bevel, 0.26 * bevel),
                 3 => (-d + bevel, 0.),
                 4 => (d - bevel, 0.),
                 5 => (d - 0.26 * bevel, 0.26 * bevel),
                 6 => (d, bevel),
-                _ => return p + V(0.02 * cos(angle), 0.02 * sin(angle), d),
+                _ => return p + V(0.02 * cos(cap_angle), 0.02 * sin(cap_angle), d),
             };
             let corner_r = (r - b).max(0.01);
             p + V(
@@ -95,7 +114,7 @@ impl Scene {
         })
     }
 
-    fn driver(&mut self, p: V, r: f32, trim: Finish, cone: Finish) {
+    pub(super) fn driver(&mut self, p: V, r: f32, trim: Finish, cone: Finish) {
         let ring = |z: f32, a: f32| (z * r, a * r, a * r);
         self.shells(
             p,
@@ -145,7 +164,7 @@ impl Scene {
         );
     }
 
-    fn cans(&mut self, w: f32, h: f32, depth: f32, band: f32, ink: [Finish; 4]) {
+    pub(super) fn cans(&mut self, w: f32, h: f32, depth: f32, band: f32, ink: [Finish; 4]) {
         let [shell, yoke, pad, trim] = ink;
         let arc = |a: f32| V(62. * sin(a), 9. + 68. * cos(a), 0.);
         self.patch(60, 18, yoke, &|s, u| {
@@ -223,7 +242,7 @@ impl Scene {
             )
         }
     }
-    fn pair(&mut self, w: f32, h: f32, stem: f32, ink: [Finish; 4]) {
+    pub(super) fn pair(&mut self, w: f32, h: f32, stem: f32, ink: [Finish; 4]) {
         let [body, cap, tip, trim] = ink;
         for sign in [-1., 1.] {
             let p = V(sign * 36., stem * 0.5, 0.);

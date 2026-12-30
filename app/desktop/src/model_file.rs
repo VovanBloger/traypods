@@ -1,11 +1,13 @@
-//! Text-only TrayPods model format. The Windows app and the in-browser
-//! preview share this exact parser. No paths, commands, scripts or textures.
+//! Text sketches and TPD2 device models. The Windows app and the in-browser
+//! preview share this exact parser. No paths, commands, scripts or bitmaps.
 use alloc::{
     string::{String, ToString},
     vec::Vec,
 };
 
 pub const LIMIT: usize = 4096;
+// A TPD2 envelope includes a v1 definition and bounded studio surfaces.
+pub const FILE_LIMIT: usize = 64 * 1024;
 pub const FINISHES: usize = 12;
 pub const PIECES: usize = 24;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -42,6 +44,7 @@ pub struct Model {
     pub family: Option<Shape>,
     // Conservative fit for any pose. All values are bounded before arithmetic.
     pub extent: [u16; 3],
+    pub(crate) detail: Option<alloc::boxed::Box<[u8]>>,
 }
 
 // A handle borrows a single parsed model, even for a card with many frames.
@@ -207,6 +210,24 @@ fn part(op: &str, args: &str) -> Result<Part, Issue> {
 }
 
 impl Model {
+    pub fn decode(bytes: &[u8]) -> Result<Self, Error> {
+        let text = |b: &[u8]| Self::parse(core::str::from_utf8(b).map_err(|_| (0, Issue::Text))?);
+        if bytes.len() > FILE_LIMIT {
+            return Err((0, Issue::Size));
+        }
+        let Some(raw) = bytes.strip_prefix(b"TPD2") else {
+            return text(bytes);
+        };
+        let (n, raw) = raw.split_at_checked(2).ok_or((0, Issue::Size))?;
+        let len = u16::from_le_bytes([n[0], n[1]]) as usize;
+        let (head, detail) = raw.split_at_checked(len).ok_or((0, Issue::Size))?;
+        let mut m = text(head)?;
+        if !crate::mesh::detail::valid(detail, m.finishes.len()) {
+            return Err((0, Issue::Body));
+        }
+        m.detail = Some(detail.into());
+        Ok(m)
+    }
     pub fn parse(s: &str) -> Result<Self, Error> {
         if s.len() > LIMIT {
             return Err((0, Issue::Size));
@@ -223,6 +244,7 @@ impl Model {
             parts: Vec::new(),
             family: None,
             extent: [0; 3],
+            detail: None,
         };
         for (index, original) in lines {
             let line = original.trim();

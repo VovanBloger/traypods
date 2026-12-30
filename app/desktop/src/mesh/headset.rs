@@ -1,9 +1,9 @@
 //! Neutral over-ear headphones and the shared Beats headband.
 use super::*;
-impl Scene {
+#[cfg(any(test, target_arch = "wasm32"))]
+impl super::bake::Recorder {
     pub(super) fn headset(&mut self) {
         use Finish::*;
-        self.paint = Swatch::from(Appearance::Silver);
         let arc = |t: f32| V(62.4 * sin(t), 7.2 + 70.8 * cos(t), 0.);
         self.patch(64, 30, Microfiber, &|i, j| {
             let a = (i - 0.5) * 2.86;

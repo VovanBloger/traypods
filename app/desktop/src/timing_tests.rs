@@ -12,6 +12,20 @@ fn save(filename: &str, data: &str) {
 #[test]
 #[ignore = "100 asynchronous wake-ups on a private event, no live tray"]
 fn menu_signal_latency() {
+    if let Ok(dir) = std::env::var("TRAYPODS_FRAME_CACHE") {
+        // Include the real disk lookup and decompression on the first build.
+        // Reject an empty test folder rather than measuring placeholders.
+        crate::library::with_cache(dir, || {
+            benchmark_menu();
+            for family in crate::mesh::Family::ALL {
+                assert!(crate::library::cached(family).is_some());
+            }
+        })
+    } else {
+        benchmark_menu();
+    }
+}
+fn benchmark_menu() {
     let mut a = fixture(Settings::default(), station_fixture());
     let stop = Handle::event().unwrap();
     let menu = Handle::auto_event().unwrap();

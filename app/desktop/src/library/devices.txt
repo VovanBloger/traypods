@@ -1,0 +1,129 @@
+audio-technica-at2020usb-x|9900|adc30c361410de1c2a78477db69fb9d502e546723a552530192c5be9739d7311|audio-technica at2020usb-x|at2020usb-x
+baseus-bowie-d05|16667|23db6c2aa7ff4a6670ca209febeec5f6ab2d6e194ae822ce63d5a60a20a4b098|baseus bowie d05|bowie d05
+baseus-eh10-nc|20332|6f4d414146c139dd8a30aa827f051cb43657c3e0262272a0d1030e460430d414|baseus eh10 nc|baseus eh10nc
+blue-yeti|14326|340774d4c7b7a16e287d32eafdac8ec6b234909137ac0da37621b13aedd4fc83|blue yeti|yeti stereo microphone|yeti classic
+blue-yeti-nano|11228|98d6cb529ef31480a16718b071cb510363f837feee6ebcf0799e34d2a52117ea|blue yeti nano|yeti nano
+bose-nc700|15176|4f210b95a2c31c7fa1ef72812bb0046fa1651e11d1c63e45cc369451ad7a51f2|bose noise cancelling headphones 700|bose nc 700 headphones|bose 700
+bose-qc-ultra|17973|54a6a695cd0c69e7cdaf80ceff7bb0e05e81c0b80398aacc778eadee7b9dc8c0|bose quietcomfort ultra headphones|bose qc ultra headphones|quietcomfort ultra headphones
+bose-qc45|18687|543c7c2aff66f9ca06a644608435e6f6e5207e0bfbb491b50942eeb073bc93a6|bose quietcomfort 45|quietcomfort 45|bose qc45
+bose-soundlink-flex|9865|74fb0d56ac85be6f2546440ffcd57b22444049952e31cd9bc06e17fca9e3a902|bose soundlink flex
+cmf-buds-pro-2|18801|68fe87990c7bfa7ef722b3af8aabe72fbb3af96bb3309b14fc18fdb6be04c37b|cmf buds pro 2|cmf by nothing buds pro 2
+creative-pebble-v3|14646|6d2c4e9ccab4726344c40f57afb6bae24d0b46d370bec451cb6fd4ba410082fb|creative pebble v3|pebble v3
+edifier-d12|17526|7b70085c3ad0cfe8e884a96737b2d5a700ec6e5b74036bde23b8abe85864c741|edifier d12|d12 speaker
+edifier-r1700bt|18052|be3335007a936719b4421c1b03462a73c6be84561dcbdb62d1c3a0bb3d965b89|edifier r1700bt|r1700bt
+elgato-wave-3|12549|6499b10f5f04c0c0dede0bd66ed4674930d5929cf054acafbb12b0ac43ed4423|elgato wave 3|wave 3
+fifine-am8|17662|16fe9ad5239a6ebad8d56e4ff45cd0c4e7465c29ce6c275d58f445d31b8a2392|fifine am8|fifine ampligame am8|fifine am8 microphone
+fifine-k658|18780|b68cce0f32acc5dfdfb10168a56eb0c9f4cb2bbcb681b79e415da5907d6a4ffc|fifine k658|fifine k658 microphone
+fifine-k688|13906|65f692be4c91d6f6621fed90557631e1b89dec4502788c3895477d73564824d9|fifine k688|fifine amplitank k688|fifine k688 microphone
+fiio-eh11|15385|8bd16ef5917497d1eaea1f47a4f4a6398227f714829b6ccb9a73ccf0c1627b74|fiio eh11|eh11
+honor-choice-earbuds-x5|13860|8d72d4266d754ab8bd7817fc2e34c419d3ae55472fa0eb21c52e1db574553f94|honor choice earbuds x5
+huawei-freebuds-6|13296|8eb1c42ce48af0189f148145b9eeed6c1ee3bfe55f0d29a5d7e6b55a60d295e8|huawei freebuds 6|freebuds 6
+huawei-freebuds-6i|17017|5ca51e623845e8c8bb81d4883f5c3b4814ce669712396aeab94e8cace6d7e2a6|huawei freebuds 6i|freebuds 6i
+huawei-freebuds-7i|15806|f3da04d78924e192e0e74b40619b87a9b23dda881da8e30a5ca359284750efef|huawei freebuds 7i|freebuds 7i
+huawei-freebuds-pro-3|20179|036e9624e11323805993653c520c0dd5a2ac988e577e76eb3a2dda53a363d347|huawei freebuds pro 3|freebuds pro 3
+huawei-freebuds-pro-4|21522|30a4cdc719864432cf57f5c6e45e15869b97408f5e992bcfbc2b342c30e68bbc|huawei freebuds pro 4|freebuds pro 4
+huawei-freebuds-se-2|11807|38863d671e8c52bdf8982255e9a152dc7ba7ac6990ad1624ed42a938bc2736e0|huawei freebuds se 2|freebuds se 2
+huawei-freeclip|19809|48b5d53b5893295da33f811c2b44c81525e474f473203e1be40dd2cb25876133|huawei freeclip|freeclip
+hyperx-cloud-alpha|27172|2b3f516a67ef53ecca9f4daed6c0c931c32a3948c834bd6759d4d583c0d449b8|hyperx cloud alpha|hyperx cloud alpha wireless
+hyperx-cloud-ii|23611|c0190b92444a89c83084d7482a52b930ce57bcc546b2346aeb0396041588e98d|hyperx cloud ii|hyperx cloud ii wireless
+hyperx-cloud-iii|24188|13022c8478d908f7d4e5ff4aeec98e84210e1178a8d530dbe69a3cb7236f7948|hyperx cloud iii|hyperx cloud iii wireless|hyperx cloud iii usb
+hyperx-duocast|14330|829d22cb2347526f21eee02b6014462f0c3d789646ed5a700e6d0756cbf614c9|hyperx duocast|duocast
+hyperx-quadcast|20899|707976a072d2243c7aa28567025cad9c1dcac08fba7bafa4264242fd1d39e04c|hyperx quadcast|quadcast
+hyperx-quadcast-s|20984|d8b8d9da21b35626d1b150ccc88bdc928fdf0ed85c776530490ae21f3359b579|hyperx quadcast s|quadcast s
+jbl-boombox-3|22618|fe3f5c040c56ca5b9146594f599f98c0e0b9c79fec0a6efae76e477402efc16b|jbl boombox 3
+jbl-charge-5|16655|a67ff2b0de3c00eaf192ddb495b87d5f792701f216ac1ca5c76e806a90783e22|jbl charge 5|jbl charge5
+jbl-charge-6|16013|ec11a93ddaa6f31f57ecc588dcfb997f5a2a62eed55b8c9b466e7516941a40e6|jbl charge 6|jbl charge6
+jbl-clip-4|14697|09eede79a2c4096d82acc28ce62dff358b05e7850f54e72545d4014d6632f639|jbl clip 4|jbl clip4
+jbl-clip-5|14805|3798c66d0fffd28cd6081d3cb60ca0576ff7af0e8f8c68fe98431a0e57b9d8b9|jbl clip 5|jbl clip5
+jbl-flip-6|13561|c29789f530fd8fbd959fd79b47836e3577ae98b25cb13cd3ea2d65e4984363b6|jbl flip 6|jbl flip6
+jbl-flip-7|14782|66f77bb1c3a44611ba671469fc64148f1f9b5bc3dd202a5eaf86986ccf4c9912|jbl flip 7|jbl flip7
+jbl-go-3|14478|fdd7b044258402e6cae80696094a10fc224852748c6d51099934ef9b8f6dffd8|jbl go 3|jbl go3
+jbl-go-4|14570|992bc717e02962f33f0ac37dce6a085e60b52402f9ba9b0ea0afc8767b5000a9|jbl go 4|jbl go4
+jbl-partybox-110|11634|60658858951c238b19b9531f5920bc6c78ea050635052da1952483381adefd62|jbl partybox 110
+jbl-partybox-encore-essential|10070|8523e0c495ed995c8e9e67129c8d33a08d40fdb59b468b69297e1a4983dd5ccb|jbl partybox encore essential
+jbl-tune-520bt|17727|23b762568e4af7a0f8c6f8f162e89042fa7006d8f814f7ba2d8fd71a3450594f|jbl tune 520bt|jbl tune520bt|tune 520bt
+jbl-tune-720bt|18103|f967eb6bff1cc1b6af36f751157d0070a6bf26062accce4ad1ab2d944eae03c8|jbl tune 720bt|jbl tune720bt|tune 720bt
+jbl-tune-770nc|18394|9239696525526e435f6d504f4cbdfe2d8205604f15d232c3a569080ed6ff2590|jbl tune 770nc|jbl tune770nc|tune 770nc
+jbl-tune-flex|17150|e78993b046c169a04700a506dc0be37ed3cd10215b9741acd65c0fe98c30d66e|jbl tune flex
+jbl-wave-beam|19792|41e8b31f6d6b6b67c06e40cda31071439c8fe8dfc770017f65c8e9941d132355|jbl wave beam|jbl vibe beam
+jbl-wave-buds|15429|d23c423280bc0e3f558eacfca2c13e3a17120a907a6f4da8443d8d78b5a80304|jbl wave buds|jbl vibe buds
+jbl-xtreme-4|20276|a5dbd09324f347e0465d3b1af27a6f24c4544066e07f9efd864ed33da493a21d|jbl xtreme 4
+logitech-g-pro-x|22810|4e254a37e150a5e46373e23e72771df0e3be054aa1659aba3b92877fe0e3a9dc|logitech g pro x|logitech pro x gaming headset
+logitech-g-pro-x-2|23403|58668bd6bc30af0d97155529bb54301962d0dff29f41953ed2904c8fc62ba765|logitech g pro x 2 lightspeed|pro x 2 lightspeed|logitech g pro x 2
+logitech-g435|22589|9c75d697b429d1b224397f0a509e0b1b4f89e53e69953a6aaea5a81bb0d19a58|logitech g435|g435 wireless gaming headset|g435 bluetooth gaming headset
+logitech-g733|26495|5aa3cc37fadbea225c8f45c291c2f4ffa9aa28c8423b4f48a5ffcabe9b1198aa|logitech g733 lightspeed|g733 gaming headset|g733
+logitech-z207|16538|bd650a3529c7988cacbe1282160a3e879bf3d460a89fdf27a4079811bc48e5bf|logitech z207|z207
+logitech-z407|17179|003217a1d3533488feab2e70bdfb16488be19ceebe1aa3fdae6b115302fa770c|logitech z407|z407
+maono-dgm20|10861|564fccb07f923acc123664f1dcadaec5b3bfd0b9d48ae371880109c085e0d2fd|maono dgm20|dgm20 microphone
+maono-pd200x|18991|f8de4017fba375c1575e80e8a2543de1f7a25e6168153927be14befb8836e8f7|maono pd200x|pd200x
+marshall-acton-iii|19424|900cb0de8185e2b1687b2779e9344c614a1d232504fb9e881209f95b5d5bb12d|marshall acton iii|acton iii
+marshall-emberton-ii|10532|e7b03e0a19c08e4b2c907c350c82c4ff9ee8fec9b8cdc3137c7168daab3472a4|marshall emberton ii|emberton ii
+marshall-kilburn-ii|22618|75bccdb38a7e8520395bce3b4d9cf2746bf9fd045743a22e4cf5a84640fbea5f|marshall kilburn ii|kilburn ii
+marshall-major-iv|31332|eb988582389718d266a6a0d545208c4ca0d053387d4791431936b8019df249e3|marshall major iv|major iv
+marshall-major-v|31759|c8a1d0bafaf38525355ead5fafea58a78f338ba3e5a22fee476e7db0aead4ca2|marshall major v|major v
+marshall-stanmore-iii|19311|43e749e1bdb63ab1f8430eb8fb7c1a15f38b9837cf0b10beb473be5141458eda|marshall stanmore iii|stanmore iii
+marshall-willen|10589|d2b9ba816990f40ad81fb78355a2a8d2a4df851026293eea931079b1e4873940|marshall willen|willen
+nothing-ear-2|24403|19f3d9e2707beaeb1b244c91f0b855e1d337cbb7766b8fb5841ca52907e87048|nothing ear (2)|ear (2)
+nothing-ear-2024|24410|91613ab1385a2ee2ff5ed36cc31617be4dfe356f37d5befaf121fdafe6b99909|nothing ear|nothing ear (2024)
+nothing-ear-a|26123|efef244b2d5c7076a2cd968e35d58baa30d5a83170225a0d833a6ebc3e850d7f|nothing ear (a)|ear (a)
+nothing-ear-stick|24072|9248fc5a3c7601a1014734901e9473c9b43ccb33d52db345f2eb5902254f948e|nothing ear (stick)|ear (stick)
+nothing-headphone-1|29351|db0fe7f87f73ef4d8d84de0d889aa9604ed0ccb2f406eff4b0b71ea4d0ec50db|nothing headphone (1)|headphone (1)
+nothing-headphone-a|28193|5fd5a7534a8e9f15cebe5f3eee186026de0e025b50371ec1e4a00267c9668320|nothing headphone (a)|headphone (a)
+oneplus-buds-3|17685|3f1caa409598d8d6647ac82a64c18d109b0e36314d32541ef7a9bd59ec82c4b7|oneplus buds 3
+qcy-melobuds-pro|17185|1bca1d13c984219d28f85f3a98313043c93992dd595199c0833f08a8ed2ec8cf|qcy melobuds pro|qcy ht08|qcy melobuds pro ht08
+qcy-t13|17871|938aa69a97d93bcc8ce2a5d16127fd5d1fd4f0a66deea9b1dd44e932ad1ce858|qcy t13
+razer-blackshark-v2-pro|22290|7e7284ca34231656959ec4c29a21f8390f10899d7afe01b3de440f6d434603f7|razer blackshark v2 pro|razer blackshark v2 pro 2.4
+realme-buds-air-7-pro|21205|e42e5aa66c2ba7a771e010f927e1886bcae0f2844fec2a0f14354ea3ceb3e686|realme buds air 7 pro|buds air 7 pro
+realme-buds-air-8|20254|dd56d1010a3c2d0d24e5dd41fa3023443f2d75a0fa1f6721753211a2d2c8b1bf|realme buds air 8|buds air 8
+rode-nt-usb-mini|11370|ac410702114652078735c24ca4bbf9557af5f0476e047aff419122d56ca9f5bf|rode nt-usb mini|nt-usb mini
+samsung-galaxy-buds-fe|15533|1efd21129a375691b33583fc4fc7535208886fc3924af76337d458167263a203|samsung galaxy buds fe|galaxy buds fe
+samsung-galaxy-buds-live|12838|08a62fc905b84ae7815f6d0244309fce8c7309d3bc315f2ade9c8e4065a0f8b6|samsung galaxy buds live|galaxy buds live
+samsung-galaxy-buds2-pro|16813|58716080b91f4c059b50cb078cdf13415e0c28b931899110004e345389c0378b|samsung galaxy buds2 pro|galaxy buds2 pro
+samsung-galaxy-buds3-pro|14825|998672cff1f4235c8a5622baa4f067b75d99ab6e2cf99f3df6f27a8f38d88185|samsung galaxy buds3 pro|galaxy buds3 pro
+sber-boom|25975|540e8c82e730b5c773690ea13a356be16b699ebf97de0a98f06d65a280a3491d|sberboom|сбербум
+sber-boom-home|18071|b70c231e1ed5d06b80a70e8c69ef314fc95c19233787515f7ca890328e9b1748|sberboom home|сбербум хоум
+sber-boom-mini-2|21049|3034be68b273bb18ad4ce0fe1c41bd1fb83a39ad5c9cf7b7531ac78d9e70c11d|sberboom mini 2|сбербум мини 2|sberboom mini2
+sennheiser-momentum-4|14697|75e4ae02ff9623bd97e22949037070e704cdbfbaa1221d62ed5c9c1e2a4759da|sennheiser momentum 4 wireless|momentum 4|momentum 4 wireless
+shure-mv7-plus|15081|40a3f06bb47f658db1e5f4108abda54fb7616025d44faffbd1a37a7efa69caef|shure mv7+|mv7+|shure mv7 plus
+sony-srs-xb100|23091|72cd9a70a05148968d3a24d9f980b0f39c587cb2e7c104972b812ab2b775673f|sony srs-xb100|srs-xb100
+sony-ult-wear|18454|db6bc129ca4370e0ac970578fe4392dfe7e6a942fe64342b00b1be2bb4fd9b9e|sony ult wear|ult wear|wh-ult900n
+sony-wf-1000xm5|15463|75b064e376f9998f9d514daec1aa592f26a88081fa6cedd38b1cb928270f914e|sony wf-1000xm5|wf-1000xm5
+sony-wf-c700n|13500|1cbccfb2929e924e209226e808b996515a97793536ec7686cdebf5eff8500e86|sony wf-c700n|wf-c700n
+sony-wh-1000xm4|21008|ddaaa31bdf2da9aaaf3ec96b88ee7ba479e6dcbc797496c2b13c65424ac0caba|sony wh-1000xm4|wh-1000xm4
+sony-wh-1000xm5|15999|65bd902bd5083ea239eb91d562ac96ee88ecccfa657ace54cb2a2921c1f9ac1d|sony wh-1000xm5|wh-1000xm5
+sony-wh-1000xm6|16454|4ef9fb1051e5fde01365fd174b7b7ebc627650e4d9b355ed5d65853c5635bf30|sony wh-1000xm6|wh-1000xm6
+sony-wh-ch520|19136|91ada34e9d7558e29816d7761db509f38e10ea4108bb4fb04995694a77a1633d|sony wh-ch520|wh-ch520
+sony-wh-ch720n|17942|dfa91d37c54979d8055a1862c473cbf50878902eeb9150e1d8735af6987377d3|sony wh-ch720n|wh-ch720n
+soundcore-2|8113|92d19e30f7d703c9e0d519b557b2c194c9b8b30fb62ae40353e52ce6597044f8|soundcore 2
+soundcore-boom-2|13043|1035e8d152bf3109f35b1c3f53b644c1c4f2d91b142d284282d62760272159c4|soundcore boom 2
+soundcore-k20i|14836|73fa63cf6ad96d38ebd2343276a9ce7ebd6cb4d8ace57ab08b954cced97600fd|soundcore k20i|k20i
+soundcore-liberty-4-nc|19466|5be40949eeaec4db40ed7c5af8b667680e6a3b4ea81589ee1e589f514d7d674c|soundcore liberty 4 nc|liberty 4 nc
+soundcore-life-q30|22885|a9bdad9b484719e3fdd5dc878bad155e2d621b327f7807709a93cf52fc7e0241|soundcore life q30|soundcore q30|life q30
+soundcore-motion-plus|8096|f466218deea262ce34b0898bf1494ed75bac3c2d8300a3ac5f9302e091b7f669|soundcore motion+
+soundcore-p20i|19774|f8e88f6f18ff1fb3187314f52da1e41e9a8ee16e9a6092c285610e76be4c54b9|soundcore p20i|soundcore p20i by anker
+soundcore-q20i|22813|d14fadd5cacf8daad4149f2dad9845d0614da635ab374209093613bb1623579a|soundcore q20i|soundcore life q20i
+soundcore-space-one|18603|19492ab66ea48e648fbe6f663ed00240591af76624008ff165680813e92e9bc3|soundcore space one|space one
+steelseries-arctis-nova-7|23237|43b8b9bf4f127fbc28d70beea17d07e4944e518b41cc12ff657ac89933132f65|steelseries arctis nova 7|arctis nova 7|steelseries arctis nova 7 game
+steelseries-arctis-nova-pro-wireless|21299|cf2a012f346d59a6127c7e23c892b9897e69d24a9275371ff50dc27c9b666c67|steelseries arctis nova pro wireless|arctis nova pro wireless
+ugreen-hitune-max5c|15051|61d71818cbbbeffa82cb0c34ab2f9b73937770fe7b3678914d1ae0f5294a2217|ugreen hitune max5c|hitune max5c|ugreen max5c
+ugreen-hitune-studio-pro|16654|a8db718e53103e4f457a8fef559c12dde694bb561631d2e9b3497653245f85af|ugreen hitune studio pro|ugreen studio pro|hitune studio pro
+vk-capsule-mini|10895|640caf311c16fea1bfee6d81eeef5e6af498fb483465d60ad17aada7dfe17b8e|vk капсула мини|капсула мини|vk capsule mini|capsule mini
+vk-capsule-neo|17808|e158108c42cbfc03666cc9d5302d5827f8ca7590f127819d5116c7f835792056|vk капсула нео|капсула нео|vk capsule neo|capsule neo
+xiaomi-buds-5|11414|f72811116ff1a0bdb236ecb8db4f9e519bdc6e8206b50b250f475ff1aab0e9b5|xiaomi buds 5
+xiaomi-redmi-buds-5|14605|33ad2de2cedeae0dbb841540d64efbd189aa1f526819d75c016c1d0913231964|xiaomi redmi buds 5|redmi buds 5
+xiaomi-redmi-buds-5-pro|15242|612256bc3556c45d84a971f4d82bec27331541d0edfcccce1ed308db17ae721c|redmi buds 5 pro|xiaomi redmi buds 5 pro
+xiaomi-redmi-buds-6|14607|5f4ff9cb55528c3ee74e42a5482d6eefa026d47df11346cc16da6d1dda274c87|xiaomi redmi buds 6|redmi buds 6
+xiaomi-redmi-buds-6-lite|14217|066a6a6e8b7dc70a1d74ab740c941cc1ed958c01c51c5a298fa2ad4bb8493e3f|xiaomi redmi buds 6 lite|redmi buds 6 lite
+xiaomi-redmi-buds-6-play|11250|392d2119bba2aac1ebb09889ad77d90dc48cbdaa8665d80b05c74eab6fb7c4f2|xiaomi redmi buds 6 play|redmi buds 6 play
+xiaomi-redmi-buds-6-pro|15834|219e2cc636b1df034b6c21a6753b2e496266c3c4d096d941a01b19ead1e706b2|redmi buds 6 pro|xiaomi redmi buds 6 pro
+xiaomi-redmi-buds-8-pro|17963|cfbd8518eeae9aba0c38b31ed5e1314368093ee577d9cf758eedb07271cd1e2e|xiaomi redmi buds 8 pro|redmi buds 8 pro
+xiaomi-sound-outdoor|11615|200b6dc3603537a7932b461fbe23f3537de029cf80803976e499f736a7f09d16|xiaomi sound outdoor
+xiaomi-sound-pocket|10378|a0f7fd90bbcc3a3b3321a157d5c3f5e68d9b481430fdcf11e45e5b1fb2c48ee3|xiaomi sound pocket
+yandex-station-2|6130|5eaf91da80bb54cd95b42e1ad168a84379451ff9e0abe9bbb86ec022df9fd31b|яндекс станция 2|станция 2|yandex station 2|station 2
+yandex-station-bork|23619|0329878e1c9fba6509bebbf02d5f085343741e1a3f95415765bc0733a0b203f5|яндекс станция bork|станция bork|yandex station bork|station bork
+yandex-station-duo-max|16652|4f3b6db40f5c10ef776020e5b17978603d5ac1ecae267ecfa4f1ae7545c71027|яндекс станция дуо макс|станция дуо макс|yandex station duo max|station duo max
+yandex-station-light|18402|685e9d14c07164554b4a6e817491bac79f683cf227e6d02c18dfe8ed393aeaac|яндекс станция лайт|станция лайт|yandex station light|station light|yandex station lite
+yandex-station-light-2|13276|288e3295a44c0e0cec62f11253715c4c5d5a87833d51b85fb12ffaf897aa762a|яндекс станция лайт 2|станция лайт 2|yandex station light 2|station light 2|yandex station lite 2
+yandex-station-midi|15667|79374511f862e73a77f242d1237519c44fea7969170500e604fc9f449076b346|яндекс станция миди|станция миди|yandex station midi|station midi
+yandex-station-mini-3|15429|8ad79aadfb35c09c9fb3211f8eb78a68fe342e17f2a3c74b4f77b295e766a53f|яндекс станция мини 3|станция мини 3|yandex station mini 3|station mini 3
+yandex-station-mini-3-pro|19318|4c0484d11fe4ef25e4984189928ef960ff0c11aba162bf32803bbf54ab3a111b|яндекс станция мини 3 про|станция мини 3 про|станция мини 3 pro|яндекс станция мини 3 pro|yandex station mini 3 pro|station mini 3 pro

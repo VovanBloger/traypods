@@ -1,6 +1,11 @@
 //! Win32 tests with synthetic endpoints. Never post input to the desktop,
 //! subscribe to real Bluetooth events, register shortcuts or change audio.
 use super::*;
+#[path = "library/connection_tests.rs"]
+mod connection_tests;
+#[cfg(feature = "device-catalog")]
+#[path = "library/product_connection_tests.rs"]
+mod product_connection_tests;
 #[path = "timing_tests.rs"]
 mod timing;
 
@@ -43,6 +48,7 @@ fn fixture(mut settings: Settings, list: Vec<Device>) -> App {
         last_level: Some((42, false)),
         updates: VolumeUpdates::default(),
         updater: Updater::new(u64::MAX),
+        models: Default::default(),
         sink: None,
         ble: None,
         next_scan: u64::MAX,

@@ -3,10 +3,24 @@
 //! starts a graphics driver context. Native cards release the scene at rest.
 use crate::devices::Kind;
 use crate::models::{Appearance, BeatsStyle, StationColor};
+#[cfg(any(test, target_arch = "wasm32"))]
+mod bake;
+#[cfg(test)]
+pub(crate) use bake::fixture as test_file;
+#[cfg(any(test, target_arch = "wasm32"))]
 mod beats;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod monitor;
+mod pack;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use pack::Family;
+pub(crate) use pack::Playback;
+
 pub(crate) mod community;
+pub(crate) mod detail;
 mod earbuds;
 mod fifine;
+#[cfg(any(test, target_arch = "wasm32"))]
 mod headset;
 mod max;
 mod station;
@@ -16,6 +30,7 @@ use core::{
     f32::consts::{FRAC_PI_2, PI, TAU},
     ops::{Add, Mul, Sub},
 };
+#[inline(always)]
 fn root(x: f32) -> f32 {
     #[cfg(target_arch = "wasm32")]
     return x.max(0.).sqrt();
@@ -25,12 +40,15 @@ fn root(x: f32) -> f32 {
         _mm_cvtss_f32(_mm_sqrt_ss(_mm_set_ss(x.max(0.))))
     }
 }
+#[inline(always)]
 fn sq(x: f32) -> f32 {
     x * x
 }
+#[inline(always)]
 fn unit(x: f32) -> f32 {
     x.clamp(0., 1.)
 }
+#[inline(always)]
 fn smooth(x: f32) -> f32 {
     let t = unit(x);
     t * t * (3. - 2. * t)
@@ -67,26 +85,31 @@ const Y: V = V(0., 1., 0.);
 const Z: V = V(0., 0., 1.);
 impl Add for V {
     type Output = Self;
+    #[inline(always)]
     fn add(self, b: Self) -> Self {
         Self(self.0 + b.0, self.1 + b.1, self.2 + b.2)
     }
 }
 impl Sub for V {
     type Output = Self;
+    #[inline(always)]
     fn sub(self, b: Self) -> Self {
         Self(self.0 - b.0, self.1 - b.1, self.2 - b.2)
     }
 }
 impl Mul<f32> for V {
     type Output = Self;
+    #[inline(always)]
     fn mul(self, k: f32) -> Self {
         Self(self.0 * k, self.1 * k, self.2 * k)
     }
 }
 impl V {
+    #[inline(always)]
     fn dot(self, b: Self) -> f32 {
         self.0 * b.0 + self.1 * b.1 + self.2 * b.2
     }
+    #[inline(always)]
     fn cross(self, b: Self) -> Self {
         Self(
             self.1 * b.2 - self.2 * b.1,
@@ -94,6 +117,7 @@ impl V {
             self.0 * b.1 - self.1 * b.0,
         )
     }
+    #[inline(always)]
     fn norm(self) -> Self {
         self * (1. / root(self.dot(self)).max(1e-6))
     }
@@ -106,6 +130,7 @@ impl V {
 #[derive(Clone, Copy)]
 enum Finish {
     Tint(u32),
+    Studio(u8),
     Cloth,
     Microfiber,
     Earpad,
@@ -190,6 +215,7 @@ impl Finish {
         let gray = |a: f32| V(a, a, a);
         let bar = |x: f32| sq(unit(1. - x.abs()));
         match self {
+            Self::Studio(_) => V::default(), // lit in detail.rs
             Self::Tint(rgb) => {
                 let channel = |shift: u32| ((rgb >> shift) & 255) as f32;
                 let base = V(channel(16), channel(8), channel(0));
@@ -369,6 +395,7 @@ pub(super) struct Buffers {
     verts: Vec<Vertex>,
 }
 struct Scene {
+    clear_shell: bool,
     paint: Swatch,
     size: usize,
     scale: f32,
@@ -387,6 +414,13 @@ impl Scene {
     fn new(size: usize, yaw: f32, tilt: f32, scale: f32) -> Self {
         Self::with_buffers(size, yaw, tilt, scale, Buffers::default())
     }
+    fn into_buffers(self) -> Buffers {
+        Buffers {
+            depth: self.depth,
+            grid: self.grid,
+            verts: self.verts,
+        }
+    }
     fn with_buffers(size: usize, yaw: f32, tilt: f32, scale: f32, mut buffers: Buffers) -> Self {
         buffers.depth.clear();
         buffers.depth.resize(
@@ -397,6 +431,7 @@ impl Scene {
             },
         );
         Self {
+            clear_shell: false,
             paint: Swatch::from(Appearance::Neutral),
             size,
             lens: 1290.,
@@ -412,6 +447,7 @@ impl Scene {
             verts: buffers.verts,
         }
     }
+    #[inline(always)]
     fn view(&self, p: V) -> V {
         let z = self.a * p.2 - self.b * p.0;
         V(
@@ -543,17 +579,53 @@ impl Scene {
         let c0 = pack(a.c);
         let c1 = pack(b.c - a.c);
         let c2 = pack(c.c - a.c);
+        // End caps contain long thin triangles. Clamp the scanline to the
+        // three half planes before visiting pixels, keeping a 1px safety rim.
+        let crop = matches!(f, Finish::Studio(_)) && right - left >= 14 && y1 - y0 >= 7;
+        let steps = [du, dv, -du - dv];
+        let inv = if crop {
+            steps.map(|x| if x.abs() > 1e-8 { 1. / x } else { 0. })
+        } else {
+            [0.; 3]
+        };
         for y in y0..y1 {
             let dy = y as i32 as f32 + 0.5 - a.p.1;
             let mut s = (dx * v.1 - dy * v.0) * t;
             let mut q = (dy * u.0 - dx * u.1) * t;
-            for x in left..right {
+            let (mut start, mut end) = (left, right);
+            if crop {
+                let base = [s, q, 1. - s - q];
+                let mut lo = 0.;
+                let mut hi = (right - left) as f32;
+                for i in 0..3 {
+                    let cut = (-0.00015 - base[i]) * inv[i];
+                    if inv[i] > 0. && cut > lo {
+                        lo = cut
+                    }
+                    if inv[i] < 0. && cut < hi {
+                        hi = cut
+                    }
+                }
+                if hi < lo - 1. {
+                    continue;
+                }
+                let offset = (lo as usize).saturating_sub(1).min(right - left);
+                start += offset;
+                end = right.min(left + (hi as usize) + 2);
+                s += du * offset as f32;
+                q += dv * offset as f32;
+            }
+            for x in start..end {
                 if s >= -0.00015 && q >= -0.00015 && q + s <= 1.00015 {
                     let depth = a.p.2 + u.2 * s + v.2 * q;
                     let pixel = &mut self.depth[y * max + x];
                     if depth > pixel.depth {
                         let mut vent = 0;
                         let noise = match f {
+                            Finish::Studio(id) if detail::textured(id) => {
+                                let tex = a.uv + ua * s + ub * q;
+                                detail::texture(id, tex.0, tex.1, loom)
+                            }
                             Finish::Backlight(_)
                             | Finish::Filter
                             | Finish::Foam
@@ -609,7 +681,25 @@ impl Scene {
                             let words = _mm_packs_epi32(ints, ints);
                             _mm_cvtsi128_si32(_mm_packus_epi16(words, words)) as u32 & 0xffffff
                         };
+                        let mut transmission = 0;
                         let rgb = match f {
+                            Finish::Studio(16) => {
+                                // Transparent shells are emitted after opaque geometry.
+                                // Keep the card background separate until compositing.
+                                let pass = (a.uv.2 + ua.2 * s + ub.2 * q).clamp(0., 252.) as u32;
+                                let behind = if pixel.depth <= -400. {
+                                    256
+                                } else {
+                                    pixel.color >> 24
+                                };
+                                transmission = (pass * behind) >> 8;
+                                let previous = ((pass - transmission) * 256) / (256 - transmission);
+                                fifine::blend(rgb, pixel.color, previous)
+                            }
+                            Finish::Studio(id) if detail::screen(id) => {
+                                let tex = a.uv + ua * s + ub * q;
+                                detail::aperture(id, rgb, tex.0, tex.1, loom)
+                            }
                             Finish::Backlight(_) => fifine::blend(0x1b1924, rgb, vent),
                             Finish::Filter => {
                                 // At a grazing angle the outer screen extends past the barrel.
@@ -630,6 +720,7 @@ impl Scene {
                             Finish::Halo => 2,
                             Finish::Ring => 3,
                             Finish::Canopy => vent,
+                            Finish::Studio(16) => transmission,
                             _ => 0,
                         };
                         pixel.color = rgb | (layer << 24);
@@ -707,14 +798,15 @@ impl Scene {
         n: usize,
         ss: usize,
     ) {
-        #[inline(always)]
-        fn sample(p: Pixel, background: u32) -> u32 {
-            if p.depth > -400. {
-                p.color
-            } else {
+        let sample = |p: Pixel, background: u32| {
+            if p.depth <= -400. {
                 background
+            } else if self.clear_shell && p.color >> 24 != 0 {
+                fifine::blend(p.color, background, p.color >> 24)
+            } else {
+                p.color
             }
-        }
+        };
         debug_assert!(ss == 1 || ss == 2);
         debug_assert_eq!(self.size, ss * n);
         let rows = canvas[y0 * width..].chunks_exact_mut(width).take(n);
@@ -723,7 +815,7 @@ impl Scene {
             if ss == 1 {
                 for (dst, &p) in dest.iter_mut().zip(samples) {
                     if p.depth > -400. {
-                        *dst = 0xff000000 | p.color;
+                        *dst = 0xff000000 | sample(p, *dst);
                     }
                 }
                 continue;
@@ -733,12 +825,12 @@ impl Scene {
             let (top, bottom) = samples.split_at(self.size);
             for ((dst, a), b) in dest
                 .iter_mut()
-                .zip(top.chunks_exact(2))
-                .zip(bottom.chunks_exact(2))
+                .zip(top.as_chunks::<2>().0)
+                .zip(bottom.as_chunks::<2>().0)
             {
-                // Do not make the transparent corners of a capsule opaque.
-                if *dst >> 24 != 255
-                    && a[0].depth <= -400.
+                // An uncovered pixel keeps its background, including the
+                // transparent corners of a volume capsule.
+                if a[0].depth <= -400.
                     && a[1].depth <= -400.
                     && b[0].depth <= -400.
                     && b[1].depth <= -400.
@@ -759,78 +851,37 @@ impl Scene {
     }
 }
 impl Scene {
-    // A neutral two-way monitor when Windows has no matching model.
-    fn monitor(&mut self) {
-        use Finish::*;
-        self.box_rings(
-            &[
-                (-78., 0.03, 0.01),
-                (-78., 44., 5.),
-                (-76., 47., 7.),
-                (-73., 48., 8.),
-                (73., 48., 8.),
-                (76., 47., 7.),
-                (78., 44., 5.),
-                (78., 0.03, 0.01),
-            ],
-            Port,
-        );
-        for (y, r) in [(-27., 39.), (42., 21.)] {
-            let profile = [
-                (1., 47.6),
-                (1., 49.),
-                (0.966, 50.6),
-                (0.926, 51.),
-                (0.88, 50.5),
-                (0.776, 52.4),
-                (0.68, 51.8),
-                (0.56, 49.3),
-                (0.32, 48.4),
-                (0.27, 50.7),
-                (0.16, 53.1),
-                (0., 53.9),
-            ];
-            for (lo, hi, mat) in [
-                (0, 2, Dial),
-                (2, 4, Satin),
-                (4, 6, Hole),
-                (6, 8, Chrome),
-                (8, 11, Dial),
-            ] {
-                self.patch(48, hi - lo, mat, &|u, v| {
-                    let (q, z) = profile[lo + ((hi - lo) as f32 * v + 0.5) as usize];
-                    V(cos(u * TAU) * r * q, y + sin(u * TAU) * r * q, z)
-                })
-            }
-        }
-    }
-    fn product(&mut self, kind: Kind, appearance: Appearance, t: f32) {
+    fn product(&mut self, kind: Kind, appearance: Appearance, t: f32, playback: &mut Playback) {
         if let Appearance::Custom(look) = appearance {
-            self.community(look)
-        } else if let Appearance::Fifine(color) = appearance {
-            self.fifine(color, t)
-        } else if kind == Kind::Speaker {
-            self.monitor()
-        } else if matches!(kind, Kind::Mini | Kind::Tower) {
-            self.station(kind, appearance, t)
-        } else if let Appearance::Beats(style) = appearance {
-            self.beats(style)
-        } else if kind == Kind::Buds {
-            self.pods(t, appearance)
-        } else if kind == Kind::Phones {
-            if appearance == Appearance::Vault {
-                self.vault()
-            } else {
-                self.headset()
+            self.community(look);
+            return;
+        }
+        if playback.render(self, kind, appearance, t) {
+            return;
+        }
+        // Always available during the first download and offline.
+        let ink = [Finish::White, Finish::Satin, Finish::Lining, Finish::Chrome];
+        match kind {
+            Kind::Buds => self.pair(20., 23., 38., ink),
+            Kind::Phones | Kind::Max => self.cans(33., 41., 16., 13., ink),
+            _ => {
+                self.case(V::default(), 51., 73., 29., 11., Finish::Port);
+                self.driver(V(0., -21., 30.), 39., Finish::Satin, Finish::Dial);
+                self.driver(V(0., 43., 30.), 17., Finish::Chrome, Finish::Dial);
             }
-        } else {
-            self.max(appearance)
         }
     }
 }
 // A fixed pose of the same model, averaged into a premultiplied DIB.
 // Limit the supersampled surface on high-DPI monitors.
 pub fn glyph(out: &mut [u32], size: usize, kind: Kind, appearance: Appearance) {
+    thumbnail(out, size, kind, appearance, false)
+}
+pub fn menu_glyph(out: &mut [u32], size: usize, kind: Kind, appearance: Appearance) {
+    thumbnail(out, size, kind, appearance, true)
+}
+fn thumbnail(out: &mut [u32], size: usize, kind: Kind, appearance: Appearance, menu: bool) {
+    let mut playback = Playback::default();
     let ss = if size <= 72 { 4 } else { 2 };
     let (turn, tilt, scale) = match kind {
         Kind::Mini | Kind::Tower => (-0.145, 0.25, 1.10),
@@ -843,11 +894,17 @@ pub fn glyph(out: &mut [u32], size: usize, kind: Kind, appearance: Appearance) {
     };
     let (turn, tilt, scale) = if let Appearance::Custom(look) = appearance {
         community::camera(look, 5.4, true)
+    } else if menu {
+        playback
+            .menu_pose(kind, appearance)
+            .unwrap_or((turn, tilt, scale))
     } else {
         (turn, tilt, scale)
     };
     let mut scene = Scene::new(size * ss, turn, tilt, scale);
-    scene.product(kind, appearance, 5.4);
+    scene.product(kind, appearance, 5.4, &mut playback);
+    let fine =
+        size <= 32 && matches!(appearance, Appearance::Custom(look) if look.model.detail.is_some());
     for (i, dest) in out.iter_mut().enumerate() {
         let start = (i / size * scene.size + i % size) * ss;
         let (mut rb, mut g, mut a) = (0u32, 0u32, 0u32);
@@ -855,14 +912,28 @@ pub fn glyph(out: &mut [u32], size: usize, kind: Kind, appearance: Appearance) {
             let offset = start + y * scene.size;
             for p in &scene.depth[offset..offset + ss] {
                 if p.depth > -400. {
-                    rb += p.color & 0xff00ff;
-                    g += p.color & 0xff00;
-                    a += 255;
+                    let through = if scene.clear_shell { p.color >> 24 } else { 0 };
+                    let ink = if through == 0 {
+                        p.color
+                    } else {
+                        fifine::blend(p.color, 0, through)
+                    };
+                    rb += ink & 0xff00ff;
+                    g += ink & 0xff00;
+                    a += (255 * (256 - through)) >> 8;
                 }
             }
         }
         let n = (ss * ss) as u32;
-        *dest = ((a / n) << 24) | ((rb / n) & 0xff00ff) | ((g / n) & 0xff00);
+        let pixel = ((a / n) << 24) | ((rb / n) & 0xff00ff) | ((g / n) & 0xff00);
+        // Keep narrow cables, headbands and mic stands legible below 1 px.
+        // All four premultiplied channels get the same coverage correction.
+        *dest = if fine {
+            let k = 255 - (pixel >> 24);
+            u32::from_le_bytes(pixel.to_le_bytes().map(|v| v + ((v as u32 * k) >> 9) as u8))
+        } else {
+            pixel
+        };
     }
 }
 #[cfg(test)]
@@ -890,6 +961,7 @@ pub fn render(
 }
 // Paint a square completely inside the opaque face. Tooltip and card use
 // the same camera and materials, but can place the model independently.
+#[cfg(any(test, target_arch = "wasm32"))]
 pub fn render_in(
     canvas: &mut [u32],
     width: usize,
@@ -897,6 +969,25 @@ pub fn render_in(
     kind: Kind,
     appearance: Appearance,
     t: f32,
+) {
+    render_cached(
+        canvas,
+        width,
+        rect,
+        kind,
+        appearance,
+        t,
+        &mut Playback::default(),
+    )
+}
+pub fn render_cached(
+    canvas: &mut [u32],
+    width: usize,
+    rect: (usize, usize, usize),
+    kind: Kind,
+    appearance: Appearance,
+    t: f32,
+    playback: &mut Playback,
 ) {
     let (x, y, size) = rect;
     if size == 0
@@ -908,9 +999,20 @@ pub fn render_in(
     }
     let ss = if size <= 432 { 2 } else { 1 };
     let (turn, tilt, scale) = camera(kind, appearance, t);
-    let mut painter = Scene::new(size * ss, turn, tilt, scale);
-    painter.product(kind, appearance, t);
+    let mut painter = Scene::with_buffers(
+        size * ss,
+        turn,
+        tilt,
+        scale,
+        core::mem::take(&mut playback.scratch),
+    );
+    painter.product(kind, appearance, t, playback);
     painter.composite(canvas, width, x, y, size, ss);
+    // Only a visible animation owns this storage. Drop it on the last
+    // frame even if the user is keeping the card open with the mouse.
+    if t < 5.4 {
+        playback.scratch = painter.into_buffers();
+    }
 }
 
 // The gallery draws at the requested pixel density. Its worker keeps only
@@ -930,11 +1032,9 @@ impl Buffers {
         // Keep both sin and cos inside the renderer's single-turn domain.
         let turn = (turn + yaw) % TAU;
         let mut scene = Scene::with_buffers(edge, turn, tilt, scale, core::mem::take(self));
-        scene.product(kind, appearance, t);
+        scene.product(kind, appearance, t, &mut Playback::default());
         scene.composite(canvas, edge, 0, 0, edge, 1);
-        self.depth = scene.depth;
-        self.grid = scene.grid;
-        self.verts = scene.verts;
+        *self = scene.into_buffers();
     }
 }
 
@@ -1178,8 +1278,8 @@ mod tests {
                 let mut data = vec![0xffffffff; 380 * 392];
                 render(&mut data, 380, 96, kind, appearance, t);
                 let mut coverage = 0;
-                for i in 0..data.len() {
-                    if data[i] != 0xffffffff {
+                for (i, &pixel) in data.iter().enumerate() {
+                    if pixel != 0xffffffff {
                         let (x, y) = (i % 380, i / 380);
                         assert!(
                             x > 82 && x < 297 && y > 69 && y < 284,
@@ -1293,3 +1393,6 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+pub(crate) mod fidelity;

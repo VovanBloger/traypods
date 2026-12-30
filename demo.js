@@ -1,4 +1,4 @@
-import { createGallery } from "./gallery.js?v=025";
+import { createGallery } from "./gallery.js?v=027";
 (() => {
   const $ = selector => document.querySelector(selector);
   const all = selector => [...document.querySelectorAll(selector)];

@@ -39,7 +39,14 @@ pub fn track(k: f32) -> Option<(i32, i32, i32)> {
 fn norm(x: f32, y: f32) -> f32 {
     sqrt(x * x + y * y)
 }
-pub fn draw(view: &Card, kind: Kind, dpi: u32, ms: u64, k: f32) -> Option<Canvas> {
+pub fn draw(
+    view: &Card,
+    kind: Kind,
+    dpi: u32,
+    ms: u64,
+    k: f32,
+    playback: &mut mesh::Playback,
+) -> Option<Canvas> {
     let mut c = Canvas::new(SIZE.0, SIZE.1, dpi.clamp(1, 336))?;
     let (value, muted) = view.level?;
     let width = c.width as usize;
@@ -111,13 +118,14 @@ pub fn draw(view: &Card, kind: Kind, dpi: u32, ms: u64, k: f32) -> Option<Canvas
         Kind::Phones => t + 2.10,
         _ => t + 1.21,
     };
-    mesh::render_in(
+    mesh::render_cached(
         c.pixels(),
         width,
         (x.saturating_sub(edge / 2), y.saturating_sub(edge / 2), edge),
         kind,
         view.appearance,
         phase,
+        playback,
     );
     if let Some((a, b, _)) = path {
         c.text(

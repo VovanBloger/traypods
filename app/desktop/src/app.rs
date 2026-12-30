@@ -27,7 +27,14 @@ use windows_sys::{
         UI::{Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
     },
 };
+#[cfg(not(feature = "models-local"))]
 const STOP_NAME: *const u16 = w!("Local\\TrayPods.Audio.Stop.1");
+#[cfg(feature = "models-local")]
+const STOP_NAME: *const u16 = w!("Local\\TrayPods.PackLab.Stop.1");
+#[cfg(feature = "models-local")]
+const APP_LOCK: *const u16 = w!("Local\\TrayPods.PackLab.1");
+#[cfg(not(feature = "models-local"))]
+const APP_LOCK: *const u16 = w!("Local\\TrayPods.Audio.1");
 const MENU_NAME: *const u16 = w!("Local\\TrayPods.Audio.Menu.1");
 const SAVE_ERROR: &str = "Настройки не сохранены";
 const RECHECK: usize = 4;
@@ -76,6 +83,7 @@ struct App {
     last_level: Option<(u8, bool)>,
     updates: VolumeUpdates,
     updater: Updater,
+    models: crate::library::Queue,
     sink: Option<AudioEvents>,
     ble: Option<Bluetooth>,
     next_scan: u64,
@@ -92,7 +100,9 @@ struct App {
 }
 impl App {
     fn start(mode: Mode) -> Option<Self> {
-        let mut ui = Ui::new()?;
+        Self::start_on(Ui::new()?, mode, None)
+    }
+    fn start_on(mut ui: Ui, mode: Mode, sample_theme: Option<Theme>) -> Option<Self> {
         let demo = matches!(mode, Mode::Demo(..));
         let mut settings = if demo {
             Settings::default()
@@ -101,6 +111,8 @@ impl App {
         };
         if !demo {
             settings.catalog = crate::catalog::startup()
+        } else if let Some(theme) = sample_theme {
+            settings.style.theme = theme;
         }
         ui.primary = settings.primary;
         ui.style = settings.style;
@@ -135,6 +147,7 @@ impl App {
             last_level: None,
             updates: VolumeUpdates::default(),
             updater: Updater::new(os::clock()),
+            models: Default::default(),
             sink,
             ble: None,
             next_scan: 0,
@@ -158,6 +171,7 @@ impl App {
         app.policy.manual(now);
         app.refresh_at = now + 45_000;
         app.ui.timer(ui::WAKE_TIMER, 1200);
+        app.sync_models(now);
         if let Mode::Demo(kind, appearance) = mode {
             app.ui.show(Card {
                 panel: Panel::Device(kind),
@@ -726,6 +740,7 @@ impl App {
             self.ui.paint(now, true);
         }
         self.bind_volume(id);
+        self.sync_models(now);
         self.ensure_watcher(now);
         self.sync_card_power(now);
         self.refresh_at = now + 45_000;
@@ -753,7 +768,63 @@ impl App {
             self.sink = AudioEvents::start()
         }
     }
+    // Only currently connected outputs (or an explicit demo) request data.
+    // A nearby beacon or a disconnected, remembered endpoint cannot trigger a download.
+    fn sync_models(&mut self, now: u64) {
+        use crate::mesh::Family;
+        let mut active = 0;
+        let mut focus = 0;
+        match self.mode {
+            Mode::Normal if !self.paused => {
+                #[cfg(feature = "device-catalog")]
+                self.models.products.begin();
+                for d in self.list.iter().filter(|d| d.active) {
+                    #[cfg(feature = "device-catalog")]
+                    if self
+                        .models
+                        .products
+                        .request(&self.settings, d, d.id == self.current)
+                    {
+                        continue;
+                    }
+                    if let Some(f) = Family::find(d.kind, self.appearance(d)) {
+                        active |= f.bit();
+                        if d.id == self.current {
+                            focus = f.bit()
+                        }
+                    }
+                }
+            }
+            Mode::Demo(kind, a) => {
+                active = Family::find(kind, a).map_or(0, Family::bit);
+            }
+            _ => return,
+        }
+        #[cfg(feature = "device-catalog")]
+        if self.normal() {
+            self.models.products.launch(now)
+        }
+        self.models.sync(active, focus, now)
+    }
+    #[cfg(feature = "device-catalog")]
+    fn poll_products(&mut self, now: u64) {
+        if !self.models.products.poll(&mut self.settings, now) {
+            return;
+        }
+        if let Some(device) = self.device(&self.card_id) {
+            let appearance = self.appearance(device);
+            self.ui.product_ready(appearance, now)
+        }
+    }
     fn tick(&mut self, now: u64) {
+        if !self.paused {
+            #[cfg(feature = "device-catalog")]
+            self.poll_products(now);
+            let changed = self.models.poll(now);
+            if changed != 0 {
+                self.ui.models_ready(changed, now)
+            }
+        }
         if matches!(self.mode, Mode::Demo(..)) || self.paused {
             return;
         }
@@ -1000,7 +1071,7 @@ impl App {
             &self.list,
             &self.settings,
             &self.current,
-            |d| self.charge(d),
+            |d| (self.charge(d), self.appearance(d)),
             self.ble.as_ref().is_some_and(Bluetooth::running),
             self.pending_target(),
         );
@@ -1399,6 +1470,18 @@ fn wait_input(stop: &Handle, menu: Option<&Handle>) -> u32 {
     }
 }
 pub fn execute(args: &[String]) -> i32 {
+    #[cfg(not(test))]
+    if let [action, slug] = args {
+        if action == "--model-data" {
+            return if crate::library::send(slug) { 0 } else { 13 };
+        }
+    }
+    // A local sample must never change devices, send stop to the installed
+    // controller, register global hotkeys, trigger updates or read Mini2.ini.
+    #[cfg(feature = "models-local")]
+    if !args.is_empty() && !matches!(mode(args), Some(Mode::Demo(..))) {
+        return 2;
+    }
     if matches!(args,[s] if s=="--update-feed") {
         return if update::send_feed() { 0 } else { 13 };
     }
@@ -1422,9 +1505,7 @@ pub fn execute(args: &[String]) -> i32 {
     }
     let Some(mode) = mode(args) else { return 2 };
     let live = matches!(args, [arg] if arg == "--live");
-    let Some(_lock) =
-        Handle::from(unsafe { CreateMutexW(null(), 0, w!("Local\\TrayPods.Audio.1")) })
-    else {
+    let Some(_lock) = Handle::from(unsafe { CreateMutexW(null(), 0, APP_LOCK) }) else {
         return 3;
     };
     if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
@@ -1438,7 +1519,7 @@ pub fn execute(args: &[String]) -> i32 {
         }
         return 4;
     }
-    let show = if mode == Mode::Normal {
+    let show = if !cfg!(feature = "models-local") && mode == Mode::Normal {
         Handle::from(unsafe { CreateEventW(null(), 0, 0, MENU_NAME) })
     } else {
         None
@@ -1449,9 +1530,22 @@ pub fn execute(args: &[String]) -> i32 {
     let Some(_rt) = events::Runtime::start() else {
         return 6;
     };
-    let Some(mut app) = App::start(mode) else {
+    #[cfg(not(feature = "models-local"))]
+    let launch = App::start(mode);
+    #[cfg(feature = "models-local")]
+    let launch = if args.is_empty() {
+        let Some(ui) = Ui::new() else { return 7 };
+        let Some((kind, look, theme)) = ui.choose_sample() else {
+            return 0;
+        };
+        App::start_on(ui, Mode::Demo(kind, look), Some(theme))
+    } else {
+        App::start(mode)
+    };
+    let Some(mut app) = launch else {
         return 7;
     };
+    let mode = app.mode;
     if mode == Mode::Normal {
         #[cfg(feature = "mini2")]
         app.attach_mini(login(args));
@@ -1566,7 +1660,10 @@ mod tests {
             assert_eq!(mode(&args), Some(Mode::Normal));
             assert_eq!(login(&args), should_choose);
         }
+        #[cfg(not(feature = "models-local"))]
         assert_eq!(execute(&["--probe".into()]), 0);
+        #[cfg(feature = "models-local")]
+        assert_eq!(execute(&["--probe".into()]), 2);
         for args in [
             vec!["--keep-output".into()],
             vec!["--observe".into(), "--tray".into()],
@@ -1575,6 +1672,23 @@ mod tests {
         ] {
             assert_eq!(execute(&args), 2);
         }
+    }
+    #[cfg(feature = "models-local")]
+    #[test]
+    fn sample_build_never_controls_the_real_tray_or_station() {
+        for flag in [
+            "--inspect",
+            "--probe",
+            "--stop",
+            "--update-feed",
+            "--observe",
+            "--tray",
+            "--live",
+            "--rollback",
+        ] {
+            assert_eq!(execute(&[flag.into()]), 2, "{flag}");
+        }
+        assert_eq!(execute(&["--tray".into(), "--keep-output".into()]), 2);
     }
     #[cfg(not(feature = "mini2"))]
     #[test]

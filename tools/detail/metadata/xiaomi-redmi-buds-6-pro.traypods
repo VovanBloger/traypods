@@ -1,0 +1,15 @@
+traypods 1
+name Redmi Buds 6 Pro
+match Xiaomi Redmi Buds 6 Pro
+color 363538 3B3A3D 1B1A19 F3F5F9 Космический чёрный
+color FAFAFA EEEEF0 D3D4D6 FFFFFF Ледяной белый
+color CBC7DF E6E6F6 898596 FEFAFF Лавандовый
+box 1 0 -44 0 146 73 74 30
+box 2 0 -9 0 140 12 70 6
+box 1 0 36 -46 144 72 36 18
+box 3 0 36 -30 132 63 6 3
+oval 2 -30 19 0 48 42 48
+box 2 -45 0 10 21 66 20 7
+oval 2 30 41 0 48 42 48
+box 2 45 21 10 21 66 20 7
+oval 4 0 -24 37 6 4 3

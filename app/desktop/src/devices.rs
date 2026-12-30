@@ -150,9 +150,20 @@ fn parse_device(
     let mut apple = apple_pid(node);
     let lower = name.to_lowercase();
     let model = apple.and_then(AirPods::from_pid);
-    let mini_name = lower.contains("станция мини")
-        || lower.contains("station mini")
-        || lower.contains("станция міні");
+    // Mini 3 and Mini 3 Pro have their own silhouettes. Keep the actual
+    // endpoint name for exact community matching instead of labeling it Mini 2.
+    let mini_name = [
+        "станция мини",
+        "station mini",
+        "станция міні",
+        "станція міні",
+    ]
+    .iter()
+    .any(|prefix| {
+        lower
+            .split_once(*prefix)
+            .is_some_and(|(_, suffix)| !suffix.trim_start().starts_with('3'))
+    });
     #[cfg(feature = "mini2")]
     let mini_name = mini_name || id.eq_ignore_ascii_case(audio::mini_id());
     let kind = if let Some((_, style)) = apple.and_then(beats) {
@@ -360,6 +371,24 @@ mod tests {
         )
     }
     #[test]
+    fn mini_three_can_use_a_model_file_without_becoming_a_mini_two() {
+        for name in [
+            "Яндекс Станция Мини 3",
+            "Станция Мини 3 Про",
+            "Station Mini 3 Pro",
+            "Station Mini3",
+            "Станція Міні 3",
+        ] {
+            let d = parse_device(TEST_ID.into(), 1, name.into(), String::new(), "test", 1).unwrap();
+            assert_eq!(d.kind, Kind::Speaker, "{name}");
+            assert_eq!(d.name, name);
+            let body = format!("traypods 1\nname {name}\ncolor 121212 232323 343434 454545 Test\ncylinder 1 0 0 0 88 64 88\n");
+            let set = [crate::model_file::Model::parse(&body).unwrap()];
+            assert!(crate::catalog::find(&set, &d).is_some());
+        }
+    }
+
+    #[test]
     fn paired_station_routes_are_identified_without_machine_ids() {
         for (name, kind) in [
             ("Яндекс Станция Мини new", Kind::Mini),
@@ -414,6 +443,28 @@ mod tests {
         ] {
             let d = parse_device(TEST_ID.into(), 1, name.into(), String::new(), "usb", 1).unwrap();
             assert!(!d.fifine());
+        }
+    }
+    #[cfg(feature = "device-catalog")]
+    #[test]
+    fn published_names_reach_the_catalogue_after_windows_classification() {
+        let settings = crate::prefs::Settings::default();
+        let mut queue = crate::library::products::Pending::default();
+        for line in include_str!("library/devices.txt").lines() {
+            for name in line.split('|').skip(3) {
+                for (node, form) in [
+                    ("usb", 1),
+                    (r"BTHENUM\{0000110B-0000-1000-8000-00805F9B34FB}", 3),
+                ] {
+                    let d = parse_device(TEST_ID.into(), 1, name.into(), String::new(), node, form)
+                        .unwrap();
+                    queue.begin();
+                    assert!(
+                        queue.request(&settings, &d, true),
+                        "reserved by another family: {name}"
+                    );
+                }
+            }
         }
     }
     #[test]

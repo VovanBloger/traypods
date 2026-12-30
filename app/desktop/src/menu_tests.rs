@@ -54,7 +54,12 @@ fn fixture_at(ui: &Ui, theme: Theme, dpi: u32, island: bool) -> Prepared {
             &devices,
             &s,
             &devices[0].id,
-            |d| (d.kind == Kind::Max).then_some(Charge::Estimate(90, None)),
+            |d| {
+                (
+                    (d.kind == Kind::Max).then_some(Charge::Estimate(90, None)),
+                    s.product_appearance(d),
+                )
+            },
             true,
             None,
         )
@@ -512,7 +517,12 @@ fn gallery() {
                     &devices,
                     &settings,
                     &devices[index].id,
-                    |d| (d.kind == Kind::Max).then_some(Charge::Estimate(80, None)),
+                    |d| {
+                        (
+                            (d.kind == Kind::Max).then_some(Charge::Estimate(80, None)),
+                            settings.product_appearance(d),
+                        )
+                    },
                     true,
                     None,
                 )
@@ -705,7 +715,14 @@ fn saved_island_position_only_checks_one_volume_row() {
         let (mut prefs, devs) = endpoints(theme);
         prefs.island = true;
         let raw = ui
-            .build_menu(&devs, &prefs, &devs[0].id, |_| None, true, None)
+            .build_menu(
+                &devs,
+                &prefs,
+                &devs[0].id,
+                |d| (None, prefs.product_appearance(d)),
+                true,
+                None,
+            )
             .unwrap();
         let menu =
             Prepared::new(raw, theme.resolve(theme::windows_light), 144, px(144, 1280)).unwrap();

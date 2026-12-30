@@ -1,0 +1,15 @@
+traypods 1
+name HUAWEI FreeBuds Pro 4
+match FreeBuds Pro 4
+color 28282A 3A3A3C 1B1C1F E3C174 Чёрный
+color FDFDFC E9E8E8 ACAAAB E2BD89 Белый
+color 68867F 879F96 324443 C8AD65 Зелёный
+box 1 0 -44 0 146 73 74 30
+box 2 0 -9 0 140 12 70 6
+box 1 0 36 -46 144 72 36 18
+box 3 0 36 -30 132 63 6 3
+oval 2 -30 19 0 48 42 48
+box 2 -45 0 10 21 66 20 7
+oval 2 30 41 0 48 42 48
+box 2 45 21 10 21 66 20 7
+oval 4 0 -24 37 6 4 3

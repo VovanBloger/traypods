@@ -86,6 +86,8 @@ impl Rule {
 pub struct Settings {
     pub rules: Vec<Rule>,
     pub catalog: &'static [crate::model_file::Model],
+    #[cfg(feature = "device-catalog")]
+    pub(crate) downloaded: Vec<&'static crate::model_file::Model>,
     pub hud: bool,
     pub island: bool,
     pub auto_updates: bool,
@@ -104,6 +106,8 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             catalog: &[],
+            #[cfg(feature = "device-catalog")]
+            downloaded: Vec::new(),
             rules: vec![
                 Rule::command(SWITCH, Chord::new(MOD_CONTROL | MOD_ALT, 32)),
                 Rule::command(OSD, None),
@@ -240,6 +244,10 @@ impl Settings {
             }
         }
         result
+    }
+    #[cfg(all(test, feature = "device-catalog"))]
+    pub(crate) fn reloaded(&self) -> Self {
+        Self::parse(&self.encode())
     }
     fn encode(&self) -> String {
         let slots = self.reserved;

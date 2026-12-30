@@ -11,7 +11,7 @@ use crate::{
     theme::{self, Palette, Theme},
     update::{View, CURRENT},
 };
-use alloc::{string::String, vec::Vec};
+use alloc::{rc::Rc, string::String, vec::Vec};
 use core::ptr::{null, null_mut};
 use windows_sys::{
     core::w,
@@ -23,6 +23,9 @@ use windows_sys::{
     },
 };
 pub const TRAY: u32 = WM_APP + 21;
+#[cfg(feature = "models-local")]
+#[path = "sample_menu.rs"]
+mod sample_menu;
 #[path = "tray_menu.rs"]
 mod tray_menu;
 pub const STOP: u32 = WM_APP + 22;
@@ -66,11 +69,86 @@ pub const STARTUP: u32 = 64;
 pub const FIRST: u32 = 100;
 pub const COLOR: u32 = 5;
 pub const ACTIONS: u32 = COLOR + crate::model_file::FINISHES as u32;
-type MenuImages = Vec<((Kind, Appearance), Glyph)>;
+type MenuImages = Vec<((Kind, Appearance), Rc<Glyph>)>;
+
+// A native menu borrows HBITMAPs until it is destroyed. Keep those handles
+// alive even if the next menu uses a different DPI or newly installed data.
+// Only the tiny DIBs stay resident, never the scene or decoded geometry.
+#[derive(Default)]
+struct Thumbnails {
+    dpi: u32,
+    epoch: u32,
+    dark: bool,
+    images: MenuImages,
+}
+impl Thumbnails {
+    fn get(
+        &mut self,
+        key: (Kind, Appearance),
+        dpi: u32,
+        epoch: u32,
+        dark: bool,
+    ) -> Option<Rc<Glyph>> {
+        if self.dpi != dpi || self.epoch != epoch || self.dark != dark {
+            self.dark = dark;
+            self.images.clear();
+            self.dpi = dpi;
+            self.epoch = epoch;
+        }
+        if let Some((_, g)) = self.images.iter().find(|(k, _)| *k == key) {
+            return Some(g.clone());
+        }
+        let glyph = Rc::new(Canvas::glyph(key.0, dpi, key.1, dark)?);
+        let edge = (dpi as usize * 22).div_ceil(96).max(1);
+        if self.images.len() < (65536 / 4 / edge / edge).min(20) {
+            self.images.push((key, glyph.clone()));
+        }
+        Some(glyph)
+    }
+}
+
+#[test]
+fn preview_cache_is_bounded_and_refreshes_when_the_file_arrives() {
+    use crate::library::{
+        tests::{finish, Lab},
+        with_cache,
+    };
+    let lab = Lab::new();
+    let mut thumbnails = Thumbnails::default();
+    let key = (Kind::Phones, Appearance::Vault);
+    let f = crate::mesh::Family::Vault;
+    with_cache(lab.cache.clone(), || {
+        let get = |cache: &mut Thumbnails, dpi, dark| {
+            cache.get(key, dpi, crate::library::epoch(), dark).unwrap()
+        };
+        let fallback = get(&mut thumbnails, 96, true);
+        lab.stock(f);
+        let mut q = lab.queue();
+        q.sync(f.bit(), 0, 1);
+        assert_eq!(finish(&mut q, 2), f.bit());
+        let exact = get(&mut thumbnails, 96, true);
+        assert_ne!(fallback.0, exact.0);
+        let epoch = thumbnails.epoch;
+        let same = thumbnails.get(key, 96, epoch, true).unwrap();
+        assert!(Rc::ptr_eq(&exact, &same));
+        let light = get(&mut thumbnails, 96, false);
+        assert_ne!(light.0, exact.0);
+        let big = get(&mut thumbnails, 192, false);
+        assert_ne!(light.0, big.0);
+        // Handles from the first menu remain leased after invalidation.
+        assert_ne!(fallback.0, big.0);
+        let _ = get(&mut thumbnails, 384, true);
+        for pair in crate::mesh::fidelity::CASES {
+            let _ = thumbnails.get(pair, 384, epoch, true).unwrap();
+        }
+        assert!(thumbnails.images.len() * 88 * 88 * 4 <= 65536);
+    })
+}
 // Each context menu has its own owner. Only the source lists belong to
 // root. All menus must be destroyed before their shared bitmaps.
 struct MenuTree {
     root: Menu,
+    colors: &'static Palette,
     cycle: HMENU, // Borrowed from the settings submenu while root is alive.
     devices: Vec<DeviceMenu>,
     _images: MenuImages,
@@ -226,6 +304,7 @@ pub struct Ui {
     #[cfg(test)]
     pub menus_built: core::cell::Cell<usize>,
     registered: Vec<i32>,
+    thumbnails: core::cell::RefCell<Thumbnails>,
 }
 impl Ui {
     pub fn new() -> Option<Self> {
@@ -287,6 +366,7 @@ impl Ui {
                 release: View::Idle,
                 startup: crate::startup::State::Off,
                 registered: Vec::new(),
+                thumbnails: Default::default(),
             };
             (!icon.is_null()).then_some(this)
         }
@@ -524,6 +604,35 @@ impl Ui {
         self.popup.end = now + 2200;
         self.paint(now, true)
     }
+    #[cfg(feature = "device-catalog")]
+    pub(crate) fn product_ready(&mut self, appearance: crate::models::Appearance, now: u64) {
+        let Some(card) = self.popup.content.as_mut() else {
+            return;
+        };
+        if matches!(
+            card.panel,
+            Panel::Device(_) | Panel::Volume(_) | Panel::Island(_)
+        ) && matches!(appearance, crate::models::Appearance::Custom(_))
+            && card.appearance != appearance
+        {
+            card.appearance = appearance;
+            self.popup.volume_icon = None;
+            self.paint(now, true);
+        }
+    }
+    pub(crate) fn models_ready(&mut self, changed: u32, now: u64) {
+        let Some(card) = self.popup.content.as_ref() else {
+            return;
+        };
+        let (Panel::Volume(kind) | Panel::Island(kind) | Panel::Device(kind)) = card.panel else {
+            return;
+        };
+        if crate::mesh::Family::find(kind, card.appearance).is_some_and(|f| f.bit() & changed != 0)
+        {
+            self.popup.volume_icon = None;
+            self.paint(now, true)
+        }
+    }
     pub fn paint(&mut self, now: u64, force: bool) {
         let Some(c) = &self.popup.content else { return };
         if self.popup.dragging {
@@ -736,16 +845,16 @@ impl Ui {
         ds: &[Device],
         s: &Settings,
         current: &str,
-        charge: impl Fn(&Device) -> Option<Charge>,
+        details: impl Fn(&Device) -> (Option<Charge>, Appearance),
         watch: bool,
         pending: Option<&str>,
     ) -> (u32, Option<Settings>) {
-        let build = || self.build_menu(ds, s, current, &charge, watch, pending);
+        let build = || self.build_menu(ds, s, current, &details, watch, pending);
         let Some(raw) = build() else {
             return (0, None);
         };
         let (area, dpi) = monitor(false);
-        let colors = s.style.theme.resolve(theme::windows_light);
+        let colors = raw.colors;
         // Rebuild the stock menu on any GDI failure. A partially decorated
         // tree must never reach the native menu loop.
         let Some(built) = (if tray_menu::high_contrast() {
@@ -782,11 +891,15 @@ impl Ui {
         ds: &[Device],
         s: &Settings,
         current: &str,
-        charge: impl Fn(&Device) -> Option<Charge>,
+        details: impl Fn(&Device) -> (Option<Charge>, Appearance),
         watch: bool,
         pending: Option<&str>,
     ) -> Option<MenuTree> {
+        let colors = s.style.theme.resolve(theme::windows_light);
+        let dark = core::ptr::eq(colors, &theme::DARK);
         let mut glyphs = MenuImages::new();
+        let epoch = crate::library::epoch();
+        let mut cache = self.thumbnails.try_borrow_mut().ok()?;
         let (_, dpi) = monitor(false);
         let m = Menu::new();
         if m.0.is_null() {
@@ -801,7 +914,7 @@ impl Ui {
             let bitmap = if let Some((_, g)) = glyphs.iter().find(|(k, _)| *k == key) {
                 g.0
             } else {
-                let image = Canvas::glyph(d.kind, dpi, appearance);
+                let image = cache.get(key, dpi, epoch, dark);
                 let Some(g) = image else {
                     return;
                 };
@@ -809,13 +922,7 @@ impl Ui {
                 glyphs.push((key, g));
                 handle
             };
-            let mut info = MENUITEMINFOW::default();
-            info.cbSize = bytes::<MENUITEMINFOW>();
-            info.fMask = MIIM_BITMAP;
-            info.hbmpItem = bitmap;
-            unsafe {
-                SetMenuItemInfoW(menu.0, cmd, 0, &info);
-            }
+            menu.bitmap(cmd, bitmap);
         };
         let item = |id: &str, title: &str| -> String {
             let Some(i) = s.rules.iter().position(|r| r.id == id) else {
@@ -847,7 +954,7 @@ impl Ui {
                 &m
             };
             let mut title = d.short_name().replace('&', "&&");
-            let appearance = s.product_appearance(d);
+            let (charge, appearance) = details(d);
             if matches!(appearance, Appearance::Station(_))
                 && ds
                     .iter()
@@ -860,7 +967,7 @@ impl Ui {
                     + 1;
                 title.push_str(&format!(" №{ordinal}"));
             }
-            let mut suffix = match charge(d) {
+            let mut suffix = match charge {
                 Some(Charge::System(x)) => format!("  ·  {x}%"),
                 Some(Charge::Estimate(x, _)) => format!("  ·  ≈{x}%"),
                 None => String::new(),
@@ -1096,6 +1203,7 @@ impl Ui {
         m.add(EXIT, "Закрыть приложение", false, true);
         Some(MenuTree {
             root: m,
+            colors,
             cycle: checklist,
             devices,
             _images: glyphs,
@@ -1104,7 +1212,9 @@ impl Ui {
 
     #[cfg(test)]
     pub(crate) fn verify_color_menu(&self, ds: &[Device], s: &Settings) -> Vec<(String, Vec<u32>)> {
-        let built = self.build_menu(ds, s, "", |_| None, false, None).unwrap();
+        let built = self
+            .build_menu(ds, s, "", |d| (None, s.product_appearance(d)), false, None)
+            .unwrap();
         let root = &built.root;
         unsafe fn title(menu: HMENU, pos: i32) -> String {
             let mut line = [0u16; 160];
@@ -1254,6 +1364,15 @@ fn monitor(primary: bool) -> (RECT, u32) {
 }
 struct Menu(HMENU);
 impl Menu {
+    fn bitmap(&self, cmd: u32, bitmap: HBITMAP) {
+        let mut info = MENUITEMINFOW::default();
+        info.cbSize = bytes::<MENUITEMINFOW>();
+        info.fMask = MIIM_BITMAP;
+        info.hbmpItem = bitmap;
+        unsafe {
+            SetMenuItemInfoW(self.0, cmd, 0, &info);
+        }
+    }
     fn new() -> Self {
         Self(unsafe { CreatePopupMenu() })
     }
@@ -1426,7 +1545,16 @@ mod tests {
                         theme,
                     };
                     s.primary = j % 2 == 0;
-                    let built = ui.build_menu(&[], &s, "", |_| None, false, None).unwrap();
+                    let built = ui
+                        .build_menu(
+                            &[],
+                            &s,
+                            "",
+                            |d| (None, s.product_appearance(d)),
+                            false,
+                            None,
+                        )
+                        .unwrap();
                     let root = built.root.0;
                     unsafe {
                         let settings = (0..GetMenuItemCount(root))

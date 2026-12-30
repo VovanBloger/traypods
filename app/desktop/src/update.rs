@@ -7,8 +7,17 @@ mod web;
 use crate::os::Task;
 use alloc::vec::Vec;
 pub(crate) use install::{acknowledge, Handoff};
+pub(crate) use manifest::hash;
+#[cfg(feature = "device-catalog")]
+pub(crate) use manifest::unhex;
 use manifest::Release;
 pub(crate) use manifest::{Version, CURRENT};
+#[cfg(not(any(feature = "models-local", test)))]
+pub(crate) use web::download_model;
+#[cfg(all(feature = "device-catalog", not(any(feature = "models-local", test))))]
+pub(crate) use web::download_product;
+#[cfg(not(test))]
+pub(crate) use web::send_bytes;
 pub(crate) use web::send_feed;
 
 const FIRST: u64 = 60_000;

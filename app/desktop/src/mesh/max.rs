@@ -29,8 +29,7 @@ mod tests {
     }
 }
 impl Scene {
-    pub(super) fn max(&mut self, appearance: Appearance) {
-        use Finish::*;
+    pub(super) fn max_material(&mut self, appearance: Appearance) {
         // Identical neutral studio light in both themes. The headband
         // stays legible against charcoal without outlining the model.
         self.paint = if appearance == Appearance::SpaceGray {
@@ -45,6 +44,12 @@ impl Scene {
         // The product shot uses a longer lens and a level axis. Keep the
         // face centred throughout the revolution, including both profiles.
         self.lens = 2000.;
+    }
+}
+#[cfg(any(test, target_arch = "wasm32"))]
+impl super::bake::Recorder {
+    pub(super) fn max(&mut self) {
+        use Finish::*;
         let arch = |t: f32| V(74.6 * sin(t), 5.99 + 79.35 * cos(t), 0.);
         let normal = |t: f32| V(sin(t), cos(t), 0.);
         let (cover, fabric, shell, center) = (Dark, Pad, Metal, Canopy);

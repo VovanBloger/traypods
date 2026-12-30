@@ -3,7 +3,7 @@
 let compiled;
 export function loadRenderer() {
   if (!compiled) {
-    compiled = fetch("./model.wasm?v=023").then(response => {
+    compiled = fetch("./model.wasm?v=027").then(response => {
       if (!response.ok) throw Error("Failed to load the TrayPods renderer");
       return response.arrayBuffer();
     }).then(bytes => WebAssembly.compile(bytes)).catch(error => {

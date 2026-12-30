@@ -1,4 +1,4 @@
-import { loadRenderer } from "./gallery.js?v=025";
+import { loadRenderer } from "./gallery.js?v=027";
 // Inputs stay in this tab. Only the explicit GitHub button opens an outside URL.
 (() => {
   const $ = selector => document.querySelector(selector);

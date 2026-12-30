@@ -80,6 +80,7 @@ impl Arc {
 
 #[derive(Default)]
 pub(crate) struct Backdrop {
+    pub(super) mesh: crate::mesh::Playback,
     pub(crate) mode: Option<Mode>,
     pub(crate) slider: bool,
     pub(crate) open: Option<f32>,
@@ -409,13 +410,14 @@ pub(super) fn draw(
     };
     let size = super::px(edge, c.dpi) as usize;
     let y = (super::px(mid, c.dpi) as usize).saturating_sub(size / 2);
-    mesh::render_in(
+    mesh::render_cached(
         c.pixels(),
         width,
         ((width - size) / 2, y, size),
         kind,
         view.appearance,
         ms as f32 * 0.001,
+        &mut backdrop.mesh,
     );
     Some(c)
 }

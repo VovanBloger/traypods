@@ -1,6 +1,6 @@
 [package]
 name = "TrayPods"
-version = "0.1.13"
+version = "0.1.14"
 edition = "2021"
 publish = false
 license = "MIT"
@@ -8,7 +8,11 @@ description = "Lightweight Bluetooth audio and device controls for Windows"
 default-run = "TrayPods"
 
 [features]
-default = ["mini2"]
+default = ["mini2", "device-catalog"]
+# Offline-only demo. Never contacts the model host or opens the real tray.
+models-local = []
+# Automatic matching of reviewed .traypods devices from the release catalogue.
+device-catalog = []
 mini2 = [
     "windows-sys/Win32_NetworkManagement_IpHelper",
     "windows-sys/Win32_NetworkManagement_Ndis",
@@ -28,6 +32,7 @@ features = [
     "Win32_Security_Cryptography",
     "Win32_Networking_WinHttp",
     "Win32_Storage_FileSystem",
+    "Win32_Storage_Compression",
     "Win32_System_Com",
     "Win32_System_Console",
     "Win32_System_Environment",

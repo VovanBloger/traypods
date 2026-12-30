@@ -191,73 +191,39 @@ impl Canvas {
         }
         c.pixels().to_vec()
     }
-    pub fn glyph(kind: Kind, dpi: u32, appearance: Appearance) -> Option<Glyph> {
-        let model = match appearance {
-            Appearance::Fifine(_) | Appearance::Custom(_) => true,
-            Appearance::Station(c) => kind.station_default().is_some_and(|initial| initial != c),
-            _ => false,
-        };
-        Self::make_glyph(kind, dpi, appearance, 22, model)
+    pub fn glyph(kind: Kind, dpi: u32, appearance: Appearance, dark: bool) -> Option<Glyph> {
+        Self::make_glyph(kind, dpi, appearance, 22, Some(dark))
     }
-    pub(crate) fn make_glyph(
+    fn make_glyph(
         kind: Kind,
         dpi: u32,
         appearance: Appearance,
         edge: i32,
-        model: bool,
+        menu: Option<bool>,
     ) -> Option<Glyph> {
         let mut c = Self::new(edge, edge, dpi)?;
-        let source = match kind {
-            Kind::Mini => 2,
-            Kind::Phones if appearance == Appearance::Vault => 3,
-            Kind::Tower => 4,
-            _ => 0,
-        };
-        let size = c.width;
-        let mut rendered = false;
-        if model {
-            crate::mesh::glyph(c.pixels(), size as usize, kind, appearance);
-            rendered = true;
-        } else if source != 0 {
-            unsafe {
-                use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
-                let icon = LoadImageW(
-                    GetModuleHandleW(core::ptr::null()),
-                    source as *const u16,
-                    IMAGE_ICON,
-                    size,
-                    size,
-                    LR_DEFAULTCOLOR,
-                );
-                if !icon.is_null() {
-                    rendered =
-                        DrawIconEx(c.dc, 0, 0, icon, size, size, 0, null_mut(), DI_NORMAL) != 0;
-                    GdiFlush();
-                    DestroyIcon(icon);
+        let size = c.width as usize;
+        if let Some(dark) = menu {
+            crate::mesh::menu_glyph(c.pixels(), size, kind, appearance);
+            // Adjust the exposure inside each pixel; the alpha/silhouette stays
+            // untouched. Work in premultiplied space, including translucent edges.
+            for p in c.pixels() {
+                let a = *p >> 24;
+                if a == 0 {
+                    continue;
                 }
+                let color = |v: u32| {
+                    let v = (v & 255).min(a);
+                    if dark {
+                        v.max((v * 3 / 2 + a / 10).min((v * 3 / 5 + a * 3 / 10).min(a)))
+                    } else {
+                        v - v * (a - v) / (a * 2)
+                    }
+                };
+                *p = (a << 24) | (color(*p >> 16) << 16) | (color(*p >> 8) << 8) | color(*p);
             }
-        }
-        if !rendered {
-            let scale = 169.0 / size as f32;
-            for (i, p) in c.pixels().iter_mut().enumerate() {
-                let x = (i % size as usize) as f32;
-                let y = (i / size as usize) as f32;
-                // Evaluate over black and white to recover premultiplied
-                // coverage on any light or dark native menu background.
-                let mut lights = [0, 0xffffff];
-                for l in &mut lights {
-                    art::paint(
-                        l,
-                        kind,
-                        (x + 0.5) * scale - 84.5,
-                        (y + 0.5) * scale - 84.5,
-                        0.35,
-                        scale * 0.78,
-                    )
-                }
-                let alpha = 255 - ((lights[1] & 255).saturating_sub(lights[0] & 255));
-                *p = lights[0] | (alpha << 24);
-            }
+        } else {
+            crate::mesh::glyph(c.pixels(), size, kind, appearance);
         }
         let bmp = core::mem::replace(&mut c.bmp, null_mut());
         Some(Glyph(bmp))
@@ -419,9 +385,7 @@ impl Canvas {
         let Panel::Volume(kind) = view.panel else {
             return None;
         };
-        // The bundled icons are sized for the 22 px menu. Draw a fixed
-        // model for the larger notification at the target DPI.
-        Self::make_glyph(kind, dpi, view.appearance, VOLUME_ICON, true)
+        Self::make_glyph(kind, dpi, view.appearance, VOLUME_ICON, None)
     }
     #[cfg(test)]
     pub fn draw(view: &Card, dpi: u32, ms: u64, colors: &crate::theme::Palette) -> Option<Self> {
@@ -455,6 +419,7 @@ impl Canvas {
                 backdrop
                     .open
                     .unwrap_or_else(|| island::opening(ms, u64::MAX)),
+                &mut backdrop.mesh,
             );
         }
         let (w, h) = view.size();
@@ -771,7 +736,7 @@ mod tests {
                 Kind::Tower,
                 Kind::Speaker,
             ] {
-                let g = Canvas::glyph(k, dpi, Appearance::Vault).unwrap();
+                let g = Canvas::glyph(k, dpi, Appearance::Vault, true).unwrap();
                 let mut b = BITMAP::default();
                 assert!(
                     unsafe {
@@ -1096,3 +1061,7 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "menu_icons.rs"]
+mod menu_icons;

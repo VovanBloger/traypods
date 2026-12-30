@@ -7,5 +7,6 @@
 *.mp4 binary
 *.woff2 binary
 *.wasm binary
+catalog/models.dat binary
 *.traypods text eol=lf
 *.sh text eol=lf

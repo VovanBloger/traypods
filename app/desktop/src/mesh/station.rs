@@ -203,23 +203,13 @@ impl Lights {
     }
 }
 impl Scene {
-    pub(super) fn station(&mut self, kind: Kind, appearance: Appearance, t: f32) {
+    pub(super) fn station_lighting(&mut self, kind: Kind, appearance: Appearance, t: f32) {
         let mini = kind == Kind::Mini;
         let color = match appearance {
             Appearance::Station(c) => c,
             _ => kind.station_default().unwrap_or(StationColor::Navy),
         };
         let pale = color == StationColor::White;
-        let cloth = if pale {
-            Finish::Cloth
-        } else {
-            Finish::Dyed(color)
-        };
-        if mini {
-            self.mini(cloth, pale)
-        } else {
-            self.tower(cloth, pale)
-        }
         let light = Lights::new(mini, pale, t);
         let inv = 1. / (self.scale * 1290.);
         for (j, row) in self.depth.chunks_mut(self.size).enumerate() {
@@ -251,6 +241,27 @@ impl Scene {
                 }
                 .rgb();
             }
+        }
+    }
+}
+#[cfg(any(test, target_arch = "wasm32"))]
+impl super::bake::Recorder {
+    pub(super) fn station(&mut self, kind: Kind, appearance: Appearance) {
+        let mini = kind == Kind::Mini;
+        let color = match appearance {
+            Appearance::Station(c) => c,
+            _ => kind.station_default().unwrap_or(StationColor::Navy),
+        };
+        let pale = color == StationColor::White;
+        let cloth = if pale {
+            Finish::Cloth
+        } else {
+            Finish::Dyed(color)
+        };
+        if mini {
+            self.mini(cloth, pale)
+        } else {
+            self.tower(cloth, pale)
         }
     }
     fn mini(&mut self, cloth: Finish, pale: bool) {
@@ -503,7 +514,9 @@ impl Scene {
                     p + (X * cos(a) + Z * sin(a)) * (2. + 0.48 * sin(v * TAU))
                         + Y * (0.48 * cos(v * TAU))
                 });
-                self.pipe(p + Z * 2., p + Z * 3.14, 0.42, glyph)
+                // The glyph stem ends 1.14 units above the ring, not at an angle.
+                const STEM_TIP: f32 = (2.0_f64 + 1.14) as f32;
+                self.pipe(p + Z * 2., p + Z * STEM_TIP, 0.42, glyph)
             }
         }
     }

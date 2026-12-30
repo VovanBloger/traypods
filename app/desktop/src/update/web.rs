@@ -1,4 +1,4 @@
-//! Anonymous WinHTTP requests for two public assets. No JSON, credentials,
+//! Anonymous WinHTTP requests for public assets. No JSON, credentials,
 //! cookies, custom certificate exceptions or shell. Reject untrusted redirects.
 use super::manifest::{Release, Version, MAX_FEED};
 use crate::{
@@ -82,8 +82,54 @@ fn location(request: &Internet) -> Option<String> {
     String::from_utf16(&buf[..len as usize / 2]).ok()
 }
 
-fn fetch(mut path: String, asset: &str, limit: usize) -> Option<Vec<u8>> {
-    let deadline = os::clock() + 45_000;
+// A pinned, content-addressed file on a separate data branch. Never
+// interpolate a display name or any other user-supplied string into the URL.
+#[cfg(not(any(feature = "models-local", test)))]
+pub(crate) fn download_model(file: &str, limit: usize) -> Option<Vec<u8>> {
+    if !valid_model_name(file) || !(1..=crate::library::MAX_SIZE).contains(&limit) {
+        return None;
+    }
+    fetch_from(
+        "raw.githubusercontent.com",
+        format!("/VovanBloger/traypods/f74d06be49ccfd11898e28f5a0188d981a80cf33/v1/{file}"),
+        "",
+        limit,
+    )
+}
+#[cfg(any(test, not(feature = "models-local")))]
+fn valid_model_name(file: &str) -> bool {
+    let Some((base, hash)) = file
+        .strip_suffix(".tpmesh")
+        .and_then(|x| x.rsplit_once('-'))
+    else {
+        return false;
+    };
+    hash.len() == 16
+        && hash.bytes().all(|x| x.is_ascii_hexdigit())
+        && crate::mesh::Family::ALL.iter().any(|f| f.slug() == base)
+}
+// This API only accepts a checked row from the compiled public catalogue.
+// The public data commit is immutable. No profile or endpoint text goes on the wire.
+#[cfg(all(feature = "device-catalog", not(any(feature = "models-local", test))))]
+pub(crate) fn download_product(item: crate::library::products::Item) -> Option<Vec<u8>> {
+    let id = item.id;
+    fetch_from(
+        "raw.githubusercontent.com",
+        format!("/VovanBloger/traypods/a4c5059ca8f836451c4b0204fae43345b8eba502/devices/v2/models/{id}.traypods"),
+        "",item.size,
+    )
+}
+fn fetch(path: String, asset: &str, limit: usize) -> Option<Vec<u8>> {
+    fetch_from(GITHUB, path, asset, limit)
+}
+fn fetch_from(
+    mut server: &'static str,
+    mut path: String,
+    asset: &str,
+    limit: usize,
+) -> Option<Vec<u8>> {
+    let model = server != GITHUB;
+    let deadline = os::clock() + if model { 12_000 } else { 45_000 };
     unsafe {
         let api = http::Api::load()?;
         let session = Internet::new(
@@ -96,10 +142,15 @@ fn fetch(mut path: String, asset: &str, limit: usize) -> Option<Vec<u8>> {
             ),
             &api,
         )?;
-        if (api.timeouts)(session.0, 5000, 5000, 6000, 9000) == 0 {
+        let (resolve, connect, send, read) = if model {
+            (2000, 2000, 2500, 3000)
+        } else {
+            (5000, 5000, 6000, 9000)
+        };
+        if (api.timeouts)(session.0, resolve, connect, send, read) == 0 {
             return None;
         }
-        let mut server = GITHUB;
+
         for _ in 0..4 {
             if os::clock() >= deadline {
                 return None;
@@ -185,12 +236,16 @@ pub(super) fn check() -> Option<Vec<u8>> {
 }
 
 pub(crate) fn send_feed() -> bool {
+    send_bytes(|| fetch(format!("{REPO}/latest/download/{FEED}"), FEED, MAX_FEED))
+}
+
+pub(crate) fn send_bytes(source: impl FnOnce() -> Option<Vec<u8>>) -> bool {
     unsafe {
         let output = GetStdHandle(STD_OUTPUT_HANDLE);
         if GetFileType(output) != FILE_TYPE_PIPE {
             return false;
         }
-        let Some(feed) = fetch(format!("{REPO}/latest/download/{FEED}"), FEED, MAX_FEED) else {
+        let Some(feed) = source() else {
             return false;
         };
         let mut written = 0;
@@ -216,6 +271,20 @@ pub(super) fn download(release: Release) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn no_endpoint_text_paths_or_redirects_in_model_requests() {
+        assert!(valid_model_name("airpods-max-5af4fe549ce626ed.tpmesh"));
+        for bad in [
+            "",
+            "airpods-max.tpmesh",
+            "../airpods-max-5af4fe549ce626ed.tpmesh",
+            "airpods-max-5af4fe549ce626ed.tpmesh?hello",
+            "unknown-5af4fe549ce626ed.tpmesh",
+            "airpods-max-xxxxxxxxxxxxxxxx.tpmesh",
+        ] {
+            assert!(!valid_model_name(bad));
+        }
+    }
     #[test]
     fn only_our_public_release_paths_can_redirect() {
         let valid = format!("https://{GITHUB}{REPO}/download/v0.2.11/{FEED}");

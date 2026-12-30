@@ -13,8 +13,14 @@ pub(super) fn angle(t: f32) -> (f32, f32, f32) {
     )
 }
 
+// The website can still show the reference headset without disk access.
+// Only the offline exporter builds this geometry on Windows.
+#[cfg(any(test, target_arch = "wasm32"))]
+type Builder = super::bake::Recorder;
+
 // An insulated lead and a flexible microphone stem share the same sweep.
-fn lead(scene: &mut Scene, [a, b, c, d]: [V; 4], radius: f32, steps: usize) {
+#[cfg(any(test, target_arch = "wasm32"))]
+fn lead(scene: &mut Builder, [a, b, c, d]: [V; 4], radius: f32, steps: usize) {
     scene.patch(steps, 10, Finish::Porcelain, &|t, j| {
         let s = 1. - t;
         let p = a * (s * s * s) + b * (3. * t * s * s) + c * (3. * t * t * s) + d * (t * t * t);
@@ -24,7 +30,8 @@ fn lead(scene: &mut Scene, [a, b, c, d]: [V; 4], radius: f32, steps: usize) {
     })
 }
 
-impl Scene {
+#[cfg(any(test, target_arch = "wasm32"))]
+impl Builder {
     fn vault_lock(&mut self, p: V, w: V, h: V, axis: V) {
         // Shallow chamfer around a squared injection-moulded cover.
         self.patch(24, 6, Finish::Porcelain, &|i, j| {
@@ -230,7 +237,7 @@ impl Scene {
     fn vault_mark(&mut self, p: V, n: V, up: V) {
         // Two angular eyebrows above the staggered double-V emblem.
         for side in [-1., 1.] {
-            let draw = |scene: &mut Scene, base: V, k: f32, f: Finish| {
+            let draw = |scene: &mut Builder, base: V, k: f32, f: Finish| {
                 let point = |d: f32, h: f32| base + Z * (k * d * side) + up * (h * k);
                 for [(x0, y0), (x1, y1), (x2, y2), (x3, y3)] in [
                     [(1.55, 1.), (3.43, 5.36), (9.55, 9.6), (6.8, 3.56)],

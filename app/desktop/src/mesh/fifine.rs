@@ -1,6 +1,7 @@
 //! Desktop FIFINE with a separate pop screen and rear pivoting stand.
 //! The illumination is a function of the card clock. No microphone input.
 use super::*;
+#[cfg(any(test, target_arch = "wasm32"))]
 use crate::models::FifineColor;
 
 pub(super) fn angle(t: f32) -> (f32, f32, f32) {
@@ -14,11 +15,13 @@ pub(super) fn blend(face: u32, through: u32, amount: u32) -> u32 {
     mix(0xff00ff) | mix(0xff00)
 }
 
+#[cfg(any(test, target_arch = "wasm32"))]
 fn radial(a: f32) -> V {
     X * sin(a) + Z * cos(a)
 }
 
-impl Scene {
+#[cfg(any(test, target_arch = "wasm32"))]
+impl super::bake::Recorder {
     pub(super) fn fifine(&mut self, color: FifineColor, t: f32) {
         use Finish::*;
         let white = color == FifineColor::White;
@@ -26,7 +29,7 @@ impl Scene {
         let trim = if white { Satin } else { Tint(0x17161a) };
         let bevel = if white { Engraved } else { Tint(0x46444b) };
         let screen = Tint(0x19181e);
-        let ring = |s: &mut Scene, mat: Finish, profile: &[(f32, f32)]| {
+        let ring = |s: &mut super::bake::Recorder, mat: Finish, profile: &[(f32, f32)]| {
             let m = profile.len() - 1;
             s.patch(48, m, mat, &|i, j| {
                 let (y, r) = profile[(j * m as f32 + 0.5) as usize];
@@ -185,7 +188,7 @@ impl Scene {
             ],
         );
         // Mesh lights stay attached to the cylinder even when the card is held.
-        let phase = 0.11 * sin((t % 6.) * (TAU / 6.)) - if white { 0.12 } else { 0. };
+        let phase = backlight(t, white);
         self.patch(50, 16, Backlight(phase), &|i, j| {
             radial(i * TAU - PI) * 21.33 + Y * (16.9 + 62.2 * j)
         });
@@ -199,13 +202,14 @@ impl Scene {
         }
 
         // Projecting band carrying the two standoffs and the front wordmark.
-        let lip = |s: &mut Scene, profile: &[(f32, f32)], angle: f32, mat: Finish| {
-            let m = profile.len() - 1;
-            s.patch(28, m, mat, &|i, j| {
-                let (y, r) = profile[(j * m as f32 + 0.5) as usize];
-                radial((2. * i - 1.) * angle) * r + Y * y
-            })
-        };
+        let lip =
+            |s: &mut super::bake::Recorder, profile: &[(f32, f32)], angle: f32, mat: Finish| {
+                let m = profile.len() - 1;
+                s.patch(28, m, mat, &|i, j| {
+                    let (y, r) = profile[(j * m as f32 + 0.5) as usize];
+                    radial((2. * i - 1.) * angle) * r + Y * y
+                })
+            };
         lip(
             self,
             &[
@@ -271,4 +275,8 @@ impl Scene {
         }
         stroke(14.02, 1.51, 0.34, 1.55);
     }
+}
+
+pub(super) fn backlight(t: f32, white: bool) -> f32 {
+    0.11 * sin((t % 6.) * (TAU / 6.)) - if white { 0.12 } else { 0. }
 }

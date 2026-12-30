@@ -1,0 +1,12 @@
+traypods 1
+name Nothing Ear (stick)
+match Ear (stick)
+color F3F2ED DADAD9 23232A ED322C Белый
+box 2 0 0 0 62 172 58 22
+box 1 0 10 12 60 141 38 17
+oval 1 0 30 32 42 35 27
+oval 1 0 -10 32 42 35 27
+box 3 3 46 44 13 53 12 6
+box 3 -3 -27 44 13 53 12 6
+oval 4 -3 -10 50 7 7 5
+box 4 0 -74 4 50 15 39 6
