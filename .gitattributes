@@ -3,3 +3,4 @@
 *.tpmesh binary
 *.traypods text eol=lf
 *.json text eol=lf
+devices/v2/models/*.traypods binary
