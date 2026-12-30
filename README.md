@@ -1,9 +1,9 @@
 [![TrayPods — переключайте наушники и колонки из трея Windows или с клавиатуры](media/cover.png)](https://vovanbloger.github.io/traypods/)
 
 <p align="center">
-  <strong><a href="https://github.com/VovanBloger/traypods/releases/download/v0.1.16/TrayPods.exe">Скачать TrayPods.exe</a></strong>
+  <strong><a href="https://github.com/VovanBloger/traypods/releases/download/v0.1.17/TrayPods.exe">Скачать TrayPods.exe</a></strong>
   &nbsp; · &nbsp; <a href="https://vovanbloger.github.io/traypods/">Попробовать в браузере</a>
-  &nbsp; · &nbsp; <a href="https://github.com/VovanBloger/traypods/releases/tag/v0.1.16">Выпуск 0.1.16</a>
+  &nbsp; · &nbsp; <a href="https://github.com/VovanBloger/traypods/releases/tag/v0.1.17">Выпуск 0.1.17</a>
 </p>
 
 **Бесплатно · [открытый исходный код](app/) · [MIT](LICENSE) · 382 КиБ · Windows x64**
@@ -12,17 +12,17 @@ TrayPods живёт в трее Windows. Выберите наушники ил�
 
 [![Карточки AirPods Pro, Станции Мини 2, FIFINE и Vault White в двух темах](media/devices.gif)](https://vovanbloger.github.io/traypods/#devices)
 
-## Что нового в 0.1.16
+## Что нового в 0.1.17
 
-- **Первый запуск.** Выберите папку и при желании включите запуск вместе с Windows. Можно по-прежнему работать прямо из папки с EXE. При обновлении из трея выбор повторять не придётся.
-- **13 умных колонок и 38 расцветок.** Посмотрите [HomePod mini](https://vovanbloger.github.io/traypods/catalog/#apple-homepod-mini), [Echo Dot Max](https://vovanbloger.github.io/traypods/catalog/#amazon-echo-dot-max), [Nest Audio](https://vovanbloger.github.io/traypods/catalog/#google-nest-audio), [Era 300](https://vovanbloger.github.io/traypods/catalog/#sonos-era-300) и [JBL Authentics 300](https://vovanbloger.github.io/traypods/catalog/#jbl-authentics-300).
-- **Каталог.** Модель следует за курсором даже при быстром перетаскивании. Можно выбрать цвет прямо во время поворота. Размер файла указан на кнопке скачивания.
+Кнопки [Sony WH-1000XM5](https://vovanbloger.github.io/traypods/catalog/#sony-wh-1000xm5~1), [XM4](https://vovanbloger.github.io/traypods/catalog/#sony-wh-1000xm4) и [XM6](https://vovanbloger.github.io/traypods/catalog/#sony-wh-1000xm6) теперь плотно прилегают к чашке при повороте. Исправление действует в карточках TrayPods и в каталоге, во всех 11 расцветках этих наушников.
+
+При подключении TrayPods обновит модель в папке `Models`. Выбранный цвет сохранится. Если вы скачали модель вручную и положили рядом с EXE, у неё остаётся приоритет. Замените такой файл самостоятельно, чтобы увидеть новые кнопки.
 
 ## Каталог устройств
 
 [**Откройте каталог**](https://vovanbloger.github.io/traypods/catalog/). В нём 84 модели наушников и гарнитур, 64 колонки и 26 микрофонов. Всего 505 расцветок. Поверните устройство мышью или пальцем и поделитесь ссылкой на любимый цвет.
 
-[![Подборка устройств из каталога TrayPods](https://raw.githubusercontent.com/VovanBloger/traypods/1cd61b39da0530e87ac6fb153de9e1d68e90fa5f/devices/v2/preview/cover.png)](https://vovanbloger.github.io/traypods/catalog/)
+[![Подборка устройств из каталога TrayPods](https://raw.githubusercontent.com/VovanBloger/traypods/281ec529460f9a214978c5e213ad548ba7985dc8/devices/v2/preview/cover.png)](https://vovanbloger.github.io/traypods/catalog/)
 
 Попробуйте [Яндекс Станцию BORK](https://vovanbloger.github.io/traypods/catalog/#yandex-station-bork), [Nothing Ear (a)](https://vovanbloger.github.io/traypods/catalog/#nothing-ear-a), [HUAWEI FreeBuds 6](https://vovanbloger.github.io/traypods/catalog/#huawei-freebuds-6) и [Xiaomi Buds 5](https://vovanbloger.github.io/traypods/catalog/#xiaomi-buds-5).
 
@@ -42,7 +42,7 @@ TrayPods живёт в трее Windows. Выберите наушники ил�
 
 ## Первый запуск
 
-1. Скачайте и откройте [TrayPods.exe](https://github.com/VovanBloger/traypods/releases/download/v0.1.16/TrayPods.exe).
+1. Скачайте и откройте [TrayPods.exe](https://github.com/VovanBloger/traypods/releases/download/v0.1.17/TrayPods.exe).
 2. При первом запуске проверьте предложенную папку или нажмите **Изменить…**. Галочка **Запускать вместе с Windows** изначально снята.
 3. Нажмите **Установить и запустить**, чтобы создать копию в выбранной папке. Кнопка **Запустить без установки** оставит программу там, где вы её открыли.
 4. Подключите аудиоустройство к Windows. У часов нажмите на фиолетовую волну TrayPods. Левый клик по устройству переключает звук, правый открывает его настройки.
@@ -89,21 +89,21 @@ TrayPods проверяет стабильные выпуски на GitHub. Е�
 
 ## Файл и обновление
 
-Версия **0.1.16** для **Windows x64** занимает **391 168 байт**. У EXE нет подписи Windows Authenticode. При первом запуске возможно предупреждение о неизвестном издателе. Обновления из трея проверяются отдельной подписью TrayPods. [Контрольная сумма SHA-256](https://github.com/VovanBloger/traypods/releases/download/v0.1.16/SHA256SUMS.txt)
+Версия **0.1.17** для **Windows x64** занимает **391 168 байт**. У EXE нет подписи Windows Authenticode. При первом запуске возможно предупреждение о неизвестном издателе. Обновления из трея проверяются отдельной подписью TrayPods. [Контрольная сумма SHA-256](https://github.com/VovanBloger/traypods/releases/download/v0.1.17/SHA256SUMS.txt)
 
 ```text
-5b6f072cdf66d26797e5bf54e58b6bbb1a6f8d9160fe21f5b81906ed1b5865ff
+c7158dc19cb6f1d2f276bc993412804675036801aacb3ec44d806bc05f67b5bd
 ```
 
 При обновлении из трея настройки, клавиши, `TrayPods.ini`, `Mini2.ini`, файлы `.traypods` и папка `Models` остаются в той же папке. [Как устроены проверка, установка и откат](UPDATES.md). Для удаления отключите автозагрузку, закройте приложение через трей и удалите EXE. Файлы настроек можно сохранить для следующей установки.
 
-На одном ПК с Windows x64 сравнили по шесть запусков обеих версий. Медиана собственной физической памяти в трее составила 2,29 МиБ у 0.1.15 и 2,31 МиБ у 0.1.16. У новой версии с общими страницами Windows получилось 17,22 МиБ. Медиана подготовки меню за 300 открытий составила 1,34 мс. Первое открытие в каждой серии заняло 16,4–18,2 мс. [Условия замера и сборка](app/README.md#измерения-0116).
+На одном ПК с Windows x64 сравнили по шесть запусков 0.1.16 и 0.1.17. Медиана собственной физической памяти в трее составила 2,25 МиБ у обеих версий. У 0.1.17 с общими страницами Windows получилось 17,18 МиБ. Медиана подготовки меню за 300 открытий составила 1,05 мс. Первое открытие в каждой серии заняло 14,0–14,6 мс. [Условия замера и сборка](app/README.md#измерения-0117).
 
 ## Разработка
 
 - [Код приложения на Rust и команды сборки](app/).
 - [Формат модели](MODELS.md), [примеры](app/examples/) и [правила предложений](CONTRIBUTING.md).
-- [Как устроены автоматическая загрузка и значки](app/MODEL_PACKS.md), [исходники детальных моделей](tools/detail/) и [данные выпуска](https://github.com/VovanBloger/traypods/tree/1cd61b39da0530e87ac6fb153de9e1d68e90fa5f/devices/v2).
+- [Как устроены автоматическая загрузка и значки](app/MODEL_PACKS.md), [исходники детальных моделей](tools/detail/) и [данные выпуска](https://github.com/VovanBloger/traypods/tree/281ec529460f9a214978c5e213ad548ba7985dc8/devices/v2).
 - [Исходники 0.1.7](https://github.com/VovanBloger/traypods/tree/488c630c8191295abb40824e286e3383eb1f9290/app). У старого тега `v0.1.7` автоматический архив содержит только исходную версию сайта.
 
 [Лицензия MIT](LICENSE) · [Компоненты приложения](THIRD-PARTY-NOTICES.txt) · [Лицензия шрифта Onest](fonts/OFL.txt)

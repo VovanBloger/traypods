@@ -1,6 +1,6 @@
 # Модели и значки TrayPods
 
-В **0.1.14** автоматическая загрузка включена по умолчанию. Есть [15 наборов базовой геометрии](https://github.com/VovanBloger/traypods/tree/f74d06be49ccfd11898e28f5a0188d981a80cf33/v1) и [каталог конкретных устройств](https://github.com/VovanBloger/traypods/tree/1cd61b39da0530e87ac6fb153de9e1d68e90fa5f/devices/v2). Эти две группы считаются отдельно. Один набор может обслуживать несколько моделей. [Открыть галерею](https://vovanbloger.github.io/traypods/catalog/).
+В **0.1.14** автоматическая загрузка включена по умолчанию. Есть [15 наборов базовой геометрии](https://github.com/VovanBloger/traypods/tree/f74d06be49ccfd11898e28f5a0188d981a80cf33/v1) и [каталог конкретных устройств](https://github.com/VovanBloger/traypods/tree/281ec529460f9a214978c5e213ad548ba7985dc8/devices/v2). Эти две группы считаются отдельно. Один набор может обслуживать несколько моделей. [Открыть галерею](https://vovanbloger.github.io/traypods/catalog/).
 
 ## Что видит пользователь
 
@@ -76,7 +76,7 @@ cargo test --locked --offline --release app::tray_tests::connection_tests::onlin
 
 ## Дополнительные устройства и расцветки
 
-В [каталоге v2](https://github.com/VovanBloger/traypods/tree/1cd61b39da0530e87ac6fb153de9e1d68e90fa5f/devices/v2) есть 84 модели наушников и гарнитур, 64 колонки и 26 микрофонов. В 174 файлах представлены 505 расцветок. Размер файлов составляет от 5 710 до 32 878 байт. Полный набор занимает 2 990 485 байт. Windows запрашивает файлы по одному, когда они нужны активным выходам.
+В [каталоге v2](https://github.com/VovanBloger/traypods/tree/281ec529460f9a214978c5e213ad548ba7985dc8/devices/v2) есть 84 модели наушников и гарнитур, 64 колонки и 26 микрофонов. В 174 файлах представлены 505 расцветок. Размер файлов составляет от 5 710 до 32 878 байт. Полный набор занимает 2 990 485 байт. Windows запрашивает файлы по одному, когда они нужны активным выходам.
 
 Обычная сборка использует `device-catalog`. Установка личных файлов доступна и без этой функции. Поддерживаются два варианта `.traypods`.
 
@@ -85,7 +85,7 @@ cargo test --locked --offline --release app::tray_tests::connection_tests::onlin
 | `traypods 1`, текст UTF-8 | 4096 байт | [Мастер](../MODELS.md) или текстовый редактор |
 | `TPD2`, двоичные данные с текстовым заголовком | 65 536 байт на файл, 4096 на заголовок | [Галерея](https://vovanbloger.github.io/traypods/catalog/) или [генератор](../tools/detail/) |
 
-У TPD2 первые четыре байта задают тип, следующие два байта задают длину заголовка в порядке little-endian. В заголовке находятся имена, палитры и примитивы текстового формата для совместимости. Дальше идут материалы и поперечные сечения поверхностей. [Спецификация](https://github.com/VovanBloger/traypods/tree/1cd61b39da0530e87ac6fb153de9e1d68e90fa5f/devices/v2/STANDARD.md) и [проверка геометрии](desktop/src/mesh/detail.rs) ограничивают объём работы перед отрисовкой. Приложение не исполняет код из файла. Каталог не даёт разрешения на управление устройствами. Переключение звука и работа с локальным профилем Мини 2 остаются в приложении.
+У TPD2 первые четыре байта задают тип, следующие два байта задают длину заголовка в порядке little-endian. В заголовке находятся имена, палитры и примитивы текстового формата для совместимости. Дальше идут материалы и поперечные сечения поверхностей. [Спецификация](https://github.com/VovanBloger/traypods/tree/281ec529460f9a214978c5e213ad548ba7985dc8/devices/v2/STANDARD.md) и [проверка геометрии](desktop/src/mesh/detail.rs) ограничивают объём работы перед отрисовкой. Приложение не исполняет код из файла. Каталог не даёт разрешения на управление устройствами. Переключение звука и работа с локальным профилем Мини 2 остаются в приложении.
 
 ### Выбор и загрузка
 
@@ -96,13 +96,14 @@ cargo test --locked --offline --release app::tray_tests::connection_tests::onlin
 
 ### Как проверить
 
-Для повторения нужен каталог данных из коммита `1cd61b39da0530e87ac6fb153de9e1d68e90fa5f`. В PowerShell из корня приложения задайте `$data` равным полному пути к `devices\v2` той копии. Подготовьте зависимости, как в [инструкции](README.md).
+Для повторения нужен каталог данных из коммита `281ec529460f9a214978c5e213ad548ba7985dc8`. В PowerShell из корня репозитория задайте `$data` равным полному пути к `devices\v2` той копии. Подготовьте зависимости, как в [инструкции](README.md). Для проверки обновления Sony задайте `$previous` равным полному пути к `devices\v2` из [каталога 0.1.16](https://github.com/VovanBloger/traypods/tree/1cd61b39da0530e87ac6fb153de9e1d68e90fa5f/devices/v2). В двух наборах размеры файлов, имена и расцветки Sony совпадают. Тест проверяет замену устаревшей геометрии по SHA-256, сохранение файла при отсутствии сети и повторное чтение с диска без загрузки.
 
 ```powershell
 $env:CARGO_TARGET_DIR = Join-Path ([IO.Path]::GetTempPath()) ("TrayPods-check-" + [guid]::NewGuid().ToString('N'))
 node tools/device-index.mjs "$data\index.json" --check
 if ($LASTEXITCODE) { throw 'Не совпала таблица каталога' }
 $env:TRAYPODS_CATALOGUE = (Resolve-Path -LiteralPath "$data\models").Path
+$env:TRAYPODS_XM_BASELINE = (Resolve-Path -LiteralPath "$previous\models").Path
 Set-Location app/desktop
 cargo build --release --locked --offline --features device-catalog
 if ($LASTEXITCODE) { throw 'Не собран загрузчик' }

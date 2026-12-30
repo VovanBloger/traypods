@@ -239,14 +239,22 @@ export function sony(s, generation) {
       ],
       { m: 52 }
     );
+    const shoulder = x4
+      ? [
+          [4, 36.3, 44.13],
+          [8, 34.9, 42.4],
+        ]
+      : [
+          [4.42, W * 0.969, H * 0.968],
+          [6.95, W * 0.927, H * 0.926],
+        ];
     if (!x4) {
       g.lathe(
         shell,
         [
           [2.53, W * 0.981, H * 0.98],
           [3.14, W * 0.979, H * 0.975],
-          [4.42, W * 0.969, H * 0.968],
-          [6.95, W * 0.927, H * 0.926],
+          ...shoulder,
           [10.7, W * 0.864, H * 0.857],
           [13.3, W * 0.8, H * 0.785],
           [15.74, W * 0.728, H * 0.716],
@@ -315,8 +323,7 @@ export function sony(s, generation) {
         shell,
         [
           [2.55, 36.5, 44.25],
-          [4, 36.3, 44.13],
-          [8, 34.9, 42.4],
+          ...shoulder,
           [13, 31.6, 39.8],
           [17, 28.9, 36.25],
           [18.2, 27.64, 34.95],
@@ -388,9 +395,31 @@ export function sony(s, generation) {
     lower.disk(metal, [-3, 0, 0.67], 3, 0.21, 0.21, 0.1, 0.17, { m: 12 });
     lower.ball(led, [3.1, 0, 0.52], 0.54, 0.48, 0.29, { m: 12, steps: 4, ao: false });
     if (side === 1) {
-      const controls = g.at([W * -0.625, H * -0.722, 5.06], [-0.62, -0.75, 0.35], [0.78, -0.6, 0]);
-      controls.disk(mold, O, 7.4, 1.85, 0.96, 0.4, 1.81, { m: 20 });
-      controls.disk(mold, [-12, -0.4, -0.55], 3.4, 1.86, 0.95, 0.35, 1.8, { m: 16 });
+      // Both switches sit on the curved shoulder. Moving the second key sideways
+      // in the first key's tangent plane leaves its far edge hanging in air.
+      const z = 5.06;
+      const [[z0, x0, y0], [z1, x1, y1]] = shoulder;
+      const dx = (x1 - x0) / (z1 - z0),
+        dy = (y1 - y0) / (z1 - z0),
+        rx = x0 + dx * (z - z0),
+        ry = y0 + dy * (z - z0);
+      const theta = Math.atan2(0.625, 0.722);
+      // Centre spacing is 12 mm along the ellipse, measured at the mid-angle.
+      const middle = theta + 6 / ((rx + ry) * 0.5);
+      const separation = 12 / Math.hypot(rx * cos(middle), ry * sin(middle));
+      for (const [t, half, rise, m] of [
+        [theta, 7.4, 0.62, 20],
+        [theta + separation, 3.4, 0.76, 16],
+      ]) {
+        const a = sin(t),
+          b = cos(t),
+          p = [-rx * a, -ry * b, z],
+          normal = [-a / rx, -b / ry, (-dx * a * a) / rx - (dy * b * b) / ry],
+          along = [rx * b, -ry * a, 0];
+        // Embed the bottom face past the sagitta at both ends of the switch.
+        const depth = 1.2;
+        g.at(p, normal, along).disk(mold, [0, 0, rise - depth], half, 1.84, depth, 0.36, 1.8, { m });
+      }
     }
   }
 }

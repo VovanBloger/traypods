@@ -255,3 +255,35 @@ fn disconnected_results_never_replace_a_current_device() {
         fs::remove_file(Path::new(&lab.cache).join(format!("{id}.traypods"))).unwrap()
     }
 }
+
+// A mesh can change without changing the byte length or any display names.
+// Both revisions must decode. Only the reviewed digest can make the cache current.
+#[test]
+#[ignore = "Requires the original Sony files from 0.1.16 and the reviewed catalogue"]
+fn same_size_sony_revision_preserves_colors_and_replaces_old_geometry() {
+    let old = std::env::var("TRAYPODS_XM_BASELINE").unwrap();
+    let new = std::env::var("TRAYPODS_CATALOGUE").unwrap();
+    let lab = Lab::new();
+    let dir = Folder::open(lab.cache.clone(), true).unwrap();
+    for id in ["sony-wh-1000xm4", "sony-wh-1000xm5", "sony-wh-1000xm6"] {
+        let item = by_id(id).unwrap();
+        let file = format!("{id}.traypods");
+        let stale = fs::read(Path::new(&old).join(&file)).unwrap();
+        let current = fs::read(Path::new(&new).join(&file)).unwrap();
+        assert_eq!(stale.len(), current.len());
+        let previous = Model::decode(&stale).unwrap();
+        let replacement = item.decode(&current).unwrap();
+        assert_eq!(previous.aliases, replacement.aliases);
+        assert_eq!(previous.finishes, replacement.finishes);
+        assert!(!item.valid(&stale));
+        let cache = item.path(&dir);
+        fs::write(&cache, &stale).unwrap();
+        assert!(item.ensure(&dir, |_| None).is_none());
+        assert_eq!(fs::read(&cache).unwrap(), stale);
+        let got = item.ensure(&dir, |_| Some(current.clone())).unwrap();
+        assert_eq!(got, replacement);
+        assert_eq!(fs::read(&cache).unwrap(), current);
+        let again = item.ensure(&dir, |_| panic!("already current")).unwrap();
+        assert_eq!(again, got);
+    }
+}

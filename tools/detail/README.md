@@ -1,6 +1,6 @@
 # Детальные модели TrayPods
 
-[Открыть каталог](https://vovanbloger.github.io/traypods/catalog/) · [Скачать данные 0.1.16](https://github.com/VovanBloger/traypods/tree/1cd61b39da0530e87ac6fb153de9e1d68e90fa5f/devices/v2) · [Стандарт TPD2](https://github.com/VovanBloger/traypods/tree/1cd61b39da0530e87ac6fb153de9e1d68e90fa5f/devices/v2/STANDARD.md)
+[Открыть каталог](https://vovanbloger.github.io/traypods/catalog/) · [Скачать данные 0.1.17](https://github.com/VovanBloger/traypods/tree/281ec529460f9a214978c5e213ad548ba7985dc8/devices/v2) · [Стандарт TPD2](https://github.com/VovanBloger/traypods/tree/281ec529460f9a214978c5e213ad548ba7985dc8/devices/v2/STANDARD.md)
 
 Для одной пользовательской модели достаточно [текстового шаблона](../../MODELS.md). Этот каталог нужен тем, кто воспроизводит выпуск или готовит детальную геометрию для проверки. TrayPods для Windows работает без Node.js.
 
@@ -12,9 +12,9 @@
 - [Проверка файла](../../app/desktop/src/model_file.rs), [геометрия, материалы и свет](../../app/desktop/src/mesh/detail.rs) общие для Windows и WebAssembly. [Браузерный модуль](../../app/desktop/src/studio.rs) позволяет менять ракурс, а [галерея](../../catalog/) рисует устройства в отдельном обработчике.
 - [gallery.mjs](gallery.mjs) упаковывает каталог для сайта. `catalog/models.dat` сжат gzip. Программа Windows этот файл не загружает. Она получает только нужные `.traypods` или базовые `.tpmesh`.
 
-## Воспроизведение 0.1.16
+## Воспроизведение 0.1.17
 
-Проверено с Node.js 24.19.0. Для генератора достаточно встроенных модулей Node.js. Запускайте из корня основного репозитория. Для 161 исходной модели генератор читает только заголовки из [проверенного архива v2](https://github.com/VovanBloger/traypods/tree/a4c5059ca8f836451c4b0204fae43345b8eba502/devices/v2). SHA-256 индекса и каждого файла проверяется на входе. Геометрия всех 174 устройств создаётся из кода. Для исходного набора результат обязан побайтно совпасть с проверенными файлами. Новые 13 колонок получают заголовки из `inputs.mjs`. Окончания строк исходников должны быть LF.
+Проверено с Node.js 24.19.0. Для генератора достаточно встроенных модулей Node.js. Запускайте из корня основного репозитория. Для 161 исходной модели генератор читает только заголовки из [проверенного архива v2](https://github.com/VovanBloger/traypods/tree/a4c5059ca8f836451c4b0204fae43345b8eba502/devices/v2). SHA-256 индекса и каждого файла проверяется на входе. Геометрия всех 174 устройств создаётся из кода. Для 158 исходных моделей файлы совпадают с базовой версией побайтно. Для Sony WH-1000XM4, XM5 и XM6 карта `revisions` в `inputs.mjs` задаёт новые контрольные суммы. Заголовки и порядок цветов сохранены. Проверка `check.mjs` дополнительно ищет просветы между кнопками и чашкой на разных ракурсах всех 11 расцветок. Ещё 13 колонок получают заголовки из `inputs.mjs`. Окончания строк исходников должны быть LF.
 
 ```powershell
 $lab = Join-Path ([IO.Path]::GetTempPath()) ("traypods-assets-" + [guid]::NewGuid().ToString('N'))
@@ -39,7 +39,7 @@ if ($LASTEXITCODE) { throw 'Ошибка отрисовки' }
 Для проверки отдельного устройства и подготовки автономной галереи выполните следующие команды. Вторая команда пересоберёт `catalog/models.dat` в рабочей копии и сохранит единый HTML в папке проверки.
 
 ```powershell
-node tools/detail/preview.mjs "$base" "$lab/raw" model.wasm "$lab/proof" '^jbl-authentics-300 l
+node tools/detail/preview.mjs "$base" "$lab/raw" model.wasm "$lab/proof" '^sony-wh-1000xm5$' l
 node tools/detail/gallery.mjs "$lab/v2" "$lab/TrayPods.html"
 ```
 

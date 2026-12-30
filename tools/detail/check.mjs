@@ -44,6 +44,30 @@ function inspect(row, color, yaw, tilt, background) {
   frames++;
   return digest(a);
 }
+// A skewed button can remain attached at one end but show a gap at the other.
+// At these side views a horizontal row across the bottom rim must be continuous.
+function rimGaps(color, yaw, pitch) {
+  const w = 512;
+  // Chroma key outside the Sony palette, including the shaded black finish.
+  const at = engine.model_frame(color, 0x00ff00, w, yaw, pitch);
+  assert(at);
+  const pixels = new Uint32Array(engine.memory.buffer, at, w * w);
+  const x0 = yaw > 0 ? 300 : 86;
+  const x1 = yaw > 0 ? 426 : 212;
+  let gaps = 0,
+    filled = 0;
+  for (let y = 357; y < 451; ++y) {
+    let runs = 0;
+    for (let x = x0; x < x1; ++x) {
+      const p = y * w + x;
+      if (pixels[p] !== pixels[0] && (x === x0 || pixels[p - 1] === pixels[0])) ++runs;
+    }
+    if (runs) ++filled;
+    if (runs > 1) ++gaps;
+  }
+  assert(filled > 40, 'expected the Sony rim in view');
+  return gaps;
+}
 for (const row of index.devices) {
   assert.match(row.id, /^[a-z0-9]+(-[a-z0-9]+)*$/);
   assert(!ids.has(row.id));
@@ -56,6 +80,16 @@ for (const row of index.devices) {
   const yaw = file.readInt16LE(h),
     pitch = file.readInt16LE(h + 2);
   const n = file[h + 8];
+  if (/^sony-wh-1000xm[456]$/.test(row.id)) {
+    for (let color = 0; color < n; color++) {
+      for (const [angle, tilt] of [[1125, 28], [1090, 33], [-1560, 39]]) {
+        const gaps = rimGaps(color, angle, tilt);
+        // Allow one rasterized row where the two separate keys meet the rim.
+        assert(gaps <= 1, `${row.id} finish ${color} at ${angle}/${tilt} has ${gaps} split rows`);
+        frames++;
+      }
+    }
+  }
   assert(!engine.model_frame(n, 0, edge, yaw, pitch));
   assert(!engine.model_frame(0, 0, 769, 0, 0));
   assert(!engine.model_frame(0, 0, 15, 0, 0));

@@ -4,7 +4,7 @@ import { strict as assert } from 'node:assert';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-const digest = '73beb26f69b6062afbcc51d199da2b6255cd91fa28ae1451d6dbb5c9e0bed21b';
+const digest = '9d3f544392f5a15c20724f6abe7ce53341c1da3dee7471833280a35373e3f901';
 const target = fileURLToPath(new URL('../app/desktop/src/library/devices.txt', import.meta.url));
 const body = readFileSync(process.argv[2]);
 assert.equal(createHash('sha256').update(body).digest('hex'), digest, 'review the index and update its pin first');

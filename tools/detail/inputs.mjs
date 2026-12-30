@@ -8,6 +8,14 @@ import { join } from 'node:path';
 const digest = (b) => createHash('sha256').update(b).digest('hex');
 const stock = '7edd948cbd41036d2a1121ee6a7c3d566637171d2951d036507e5d0d79f9bf0c';
 
+// Geometry corrections to the original catalogue. The base metadata and
+// the generated results are verified independently.
+const revisions = new Map([
+  ['sony-wh-1000xm4', 'f84a5319d651d69e3c0ed14df8dfc57f67af18af1b358e07a3250ece659d0bf7'],
+  ['sony-wh-1000xm5', '37eab31e5ff315232b570b2e29e58727bf4b175732486bf1180ba9f2015ca2b1'],
+  ['sony-wh-1000xm6', '5169f6edc8899f709c4857995d390688d79ed17a9b3dfcff15ece476439d7f95'],
+]);
+
 // Finish order is persistent. The native controls describe an existing
 // Windows output only. In particular, a HomePod file cannot add AirPlay.
 const ice = 'E5E4E0 CBCBC9 62CEF8 F9F9F8 Ледяной белый';
@@ -74,7 +82,7 @@ export function inputs(base) {
     assert.equal(bytes.subarray(0, 4).toString(), 'TPD2');
     const end = 6 + bytes.readUInt16LE(4);
     assert(end > 6 && end <= 4102 && end < bytes.length);
-    rows.set(item.id, { ...item, header: bytes.subarray(6, end) });
+    rows.set(item.id, { ...item, sha256: revisions.get(item.id) ?? item.sha256, header: bytes.subarray(6, end) });
   }
   for (const [id, [names, paint, shape, bind = 'exact']] of Object.entries(speakers)) {
     assert(!rows.has(id));

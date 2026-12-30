@@ -55,7 +55,7 @@ async function asset(id, path) {
   return new Uint8Array(await response.arrayBuffer());
 }
 async function dataSource() {
-  const bin = await asset('package', './models.dat?v=016');
+  const bin = await asset('package', './models.dat?v=017');
   if (bin.length > 5_000_000) throw Error('Invalid catalogue length');
   // A host may already have decompressed the response.
   let payload = bin;

@@ -115,7 +115,7 @@ pub(crate) fn download_product(item: crate::library::products::Item) -> Option<V
     let id = item.id;
     fetch_from(
         "raw.githubusercontent.com",
-        format!("/VovanBloger/traypods/1cd61b39da0530e87ac6fb153de9e1d68e90fa5f/devices/v2/models/{id}.traypods"),
+        format!("/VovanBloger/traypods/281ec529460f9a214978c5e213ad548ba7985dc8/devices/v2/models/{id}.traypods"),
         "",item.size,
     )
 }
