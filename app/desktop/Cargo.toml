@@ -1,6 +1,6 @@
 [package]
 name = "TrayPods"
-version = "0.1.17"
+version = "0.1.18"
 edition = "2021"
 publish = false
 license = "MIT"
@@ -8,7 +8,13 @@ description = "Lightweight Bluetooth audio and device controls for Windows"
 default-run = "TrayPods"
 
 [features]
-default = ["mini2", "device-catalog"]
+default = ["mini2", "device-catalog", "airpods-bridge"]
+# Optional user-mode client. Never installs a service or device driver.
+airpods-controls = ["windows-sys/Win32_System_Services"]
+# Optional TrayPods control protocol. No USB adapter or broker in the tray process.
+airpods-bridge = ["airpods-controls", "dep:traypods-aap"]
+# Only for integration tests with generated HCI/USB traffic on an isolated pipe.
+airpods-bridge-lab = ["airpods-bridge", "traypods-aap/lab"]
 # Offline-only demo. Never contacts the model host or opens the real tray.
 models-local = []
 # Automatic matching of reviewed .traypods devices from the release catalogue.
@@ -18,6 +24,11 @@ mini2 = [
     "windows-sys/Win32_NetworkManagement_Ndis",
     "windows-sys/Win32_Networking_WinSock",
 ]
+
+[dependencies.traypods-aap]
+path = "../aap"
+optional = true
+default-features = false
 
 [dependencies.windows-sys]
 version = "=0.61.2"

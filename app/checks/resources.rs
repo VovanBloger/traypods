@@ -62,6 +62,9 @@ fn block(key: &str, len: u16, kind: u16, body: impl FnOnce(&mut Vec<u8>)) -> Vec
     b
 }
 fn version() -> Vec<u8> {
+    version_for("TrayPods", "TrayPods · Выбор аудиовыхода")
+}
+fn version_for(product: &str, description: &str) -> Vec<u8> {
     let (ver, build, file_version) = {
         let major = env!("CARGO_PKG_VERSION_MAJOR").parse::<u16>().unwrap() as u32;
         let minor = env!("CARGO_PKG_VERSION_MINOR").parse::<u16>().unwrap() as u32;
@@ -88,15 +91,9 @@ fn version() -> Vec<u8> {
         b.extend(block("StringFileInfo", 0, 1, |s| {
             s.extend(block("041904B0", 0, 1, |t| {
                 for (k, v) in [
-                    (
-                        "FileDescription",
-                        "TrayPods · Выбор аудиовыхода",
-                    ),
+                    ("FileDescription", description),
                     ("FileVersion", file_version),
-                    (
-                        "ProductName",
-                        "TrayPods",
-                    ),
+                    ("ProductName", product),
                     ("ProductVersion", env!("CARGO_PKG_VERSION")),
                     ("InternalName", env!("CARGO_PKG_NAME")),
                 ] {
@@ -123,7 +120,7 @@ fn icon(map: &mut Map, name: &str, group: u32, sizes: &[u8]) {
     let count = u16::from_le_bytes([f[4], f[5]]) as usize;
     for (i, &size) in sizes.iter().enumerate() {
         let r = f[6..6 + count * 16]
-            .chunks_exact(16)
+            .as_chunks::<16>().0.iter()
             .find(|r| r[0] == size && r[1] == size)
             .unwrap();
         let n = u32::from_le_bytes(r[8..12].try_into().unwrap()) as usize;
@@ -213,6 +210,9 @@ fn emit(map: Map) {
     println!("cargo:rustc-link-arg={}", obj.display());
     if env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu") {
         // Identical source and resources must give a verifiable, stable PE.
-        println!("cargo:rustc-link-arg=-Wl,--no-insert-timestamp");
+        let direct = env::var("CARGO_ENCODED_RUSTFLAGS")
+            .is_ok_and(|flags| flags.split('\x1f').any(|arg| arg == "linker-flavor=ld"));
+        let prefix = if direct { "" } else { "-Wl," };
+        println!("cargo:rustc-link-arg={prefix}--no-insert-timestamp");
     }
 }

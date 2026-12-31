@@ -1,0 +1,107 @@
+//! Only a user click may start this job. Never launch the setup with elevation.
+//! Keep the verified local copy for recovery even without internet.
+use super::{
+    install::{destination, launch, regular, Temporary},
+    manifest::{hash, unhex},
+    web, Failure,
+};
+use core::ptr::null_mut;
+use windows_sys::Win32::Storage::FileSystem::{ReadFile, FILE_SHARE_READ};
+
+const SIZE: usize = 377344;
+const PIN: &str = "a2acc0325828462e54a9a700e076f5a49bdb585fb0b387389619b42c7d9fb9b3";
+fn valid(data: &[u8]) -> bool {
+    data.len() == SIZE && hash(data).is_some_and(|digest| Some(digest) == unhex(PIN))
+}
+fn checked(
+    path: &str,
+    fetch: impl FnOnce() -> Option<alloc::vec::Vec<u8>>,
+    run: impl FnOnce(&str) -> bool,
+) -> Result<(), Failure> {
+    let locked = if let Some(existing) = regular(path, FILE_SHARE_READ) {
+        existing
+    } else {
+        let data = fetch().ok_or(Failure::Network)?;
+        if !valid(&data) {
+            return Err(Failure::Authenticity);
+        }
+        Temporary::save(path.into(), &data)
+            .ok_or(Failure::Folder)?
+            .keep();
+        regular(path, FILE_SHARE_READ).ok_or(Failure::Folder)?
+    };
+    // Recheck local bytes under a no-write/no-delete handle through CreateProcess.
+    let mut buf = vec![0u8; SIZE + 1];
+    let mut read = 0;
+    if unsafe {
+        ReadFile(
+            locked.0,
+            buf.as_mut_ptr(),
+            buf.len() as u32,
+            &mut read,
+            null_mut(),
+        )
+    } == 0
+        || !valid(&buf[..read as usize])
+    {
+        return Err(Failure::Authenticity);
+    }
+    if !run(path) {
+        return Err(Failure::Folder);
+    }
+    drop(locked);
+    Ok(())
+}
+pub(super) fn open() -> Result<(), Failure> {
+    let exe = destination().ok_or(Failure::Folder)?;
+    let (folder, _) = exe.rsplit_once('\\').ok_or(Failure::Folder)?;
+    let path = format!(r"{folder}\TrayPods-AirPods-0.1.18.exe");
+    checked(
+        &path,
+        || web::wizard(SIZE),
+        |file| launch(file, "").is_some(),
+    )
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn missing_or_wrong_payload_never_runs() {
+        let p = std::env::temp_dir().join(format!("TrayPodsSetup-{}-bad.test", std::process::id()));
+        let path = p.to_str().unwrap();
+        assert_eq!(checked(path, || None, |_| panic!()), Err(Failure::Network));
+        for n in [0, SIZE - 1, SIZE, SIZE + 1] {
+            assert_eq!(
+                checked(path, || Some(vec![0; n]), |_| panic!()),
+                Err(Failure::Authenticity)
+            );
+        }
+        assert!(!p.exists());
+    }
+    #[test]
+    fn pinned_payload_and_cache_are_verified_without_execution() {
+        let Some(source) = std::env::var_os("TRAYPODS_SETUP_FIXTURE") else {
+            return;
+        };
+        let bytes = std::fs::read(source).unwrap();
+        assert!(valid(&bytes));
+        let p =
+            std::env::temp_dir().join(format!("TrayPodsSetup-{}-good.test", std::process::id()));
+        let path = p.to_str().unwrap();
+        assert_eq!(
+            checked(
+                path,
+                || Some(bytes),
+                |f| std::fs::OpenOptions::new().write(true).open(f).is_err()
+            ),
+            Ok(())
+        );
+        assert_eq!(checked(path, || panic!(), |_| true), Ok(()));
+        std::fs::write(&p, b"changed").unwrap();
+        assert_eq!(
+            checked(path, || panic!(), |_| panic!()),
+            Err(Failure::Authenticity)
+        );
+        std::fs::remove_file(p).unwrap();
+    }
+}

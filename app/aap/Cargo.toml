@@ -1,0 +1,60 @@
+[package]
+name = "traypods-aap"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "Isolated AirPods controls and USB audio transport lab"
+
+[lib]
+name = "traypods_aap"
+
+[[bin]]
+name = "TrayPods-Aap-Lab"
+path = "src/main.rs"
+required-features = ["lab"]
+
+[features]
+default = ["lab"]
+engine = []
+lab = [
+    "engine",
+    "windows-sys/Win32_Foundation",
+    "windows-sys/Win32_Storage_FileSystem",
+    "windows-sys/Win32_System_Console",
+    "windows-sys/Win32_Security",
+    "windows-sys/Win32_System_IO",
+    "windows-sys/Win32_System_Memory",
+    "windows-sys/Win32_System_Threading",
+    "windows-sys/Win32_System_Performance",
+]
+# Library adapter for a pre-opened handle. No discovery, installation or driver binding.
+native-transport = ["windows-abi"]
+# Compiles the very same transport in the test harness, with a closed set of
+# synthetic calls in place of all WinUSB functions. No physical adapter.
+transport-mock = ["windows-abi"]
+windows-abi = [
+    "engine",
+    "windows-sys/Win32_Foundation",
+    "windows-sys/Win32_Devices_Usb",
+    "windows-sys/Win32_Security",
+    "windows-sys/Win32_System_IO",
+    "windows-sys/Win32_System_Threading",
+    "windows-sys/Win32_Storage_FileSystem",
+]
+
+[dependencies.windows-sys]
+version = "=0.61.2"
+optional = true
+
+[profile.release]
+opt-level = "z"
+lto = true
+panic = "abort"
+codegen-units = 1
+strip = "symbols"
+debug = 0
+incremental = false
+
+[profile.dev]
+panic = "abort"

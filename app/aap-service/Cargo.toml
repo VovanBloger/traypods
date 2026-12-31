@@ -1,0 +1,61 @@
+[package]
+name = "traypods-aap-service"
+version = "0.1.0"
+publish = false
+license = "MIT"
+edition = "2021"
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[[bin]]
+name = "TrayPods-Aap-Host"
+path = "src/main.rs"
+
+[features]
+setup-inventory = ["windows-service"]
+default = ["bench"]
+bench = ["traypods-aap/lab","windows-sys/Win32_System_ProcessStatus","windows-sys/Win32_System_Performance"]
+windows-service = [
+    "traypods-aap/native-transport",
+    "windows-sys/Win32_System_Registry",
+    "windows-sys/Win32_System_Services",
+    "windows-sys/Win32_System_Diagnostics_Debug",
+    "windows-sys/Win32_Devices_DeviceAndDriverInstallation",
+    "windows-sys/Win32_Devices_Properties",
+    "windows-sys/Win32_NetworkManagement_IpHelper",
+    "windows-sys/Win32_NetworkManagement_Ndis",
+]
+
+[dependencies]
+traypods-aap = { path = "../aap", default-features = false, features = ["engine"] }
+windows-sys = { version = "=0.61.2", features = [
+    "Win32_Foundation", "Win32_Security", "Win32_Security_Authorization",
+    "Win32_Security_Cryptography", "Win32_System_Console",
+    "Win32_System_Threading", "Win32_System_Pipes", "Win32_System_IO",
+    "Win32_System_LibraryLoader", "Win32_System_JobObjects",
+    "Win32_System_Memory", "Win32_System_SystemInformation",
+    "Win32_System_RemoteDesktop", "Win32_Storage_FileSystem",
+    "Win32_Networking_WinSock",
+] }
+
+# Inspection is a separate executable, never an option to install.
+[[example]]
+name = "inspect-airpods"
+path = "examples/inspect-airpods.rs"
+required-features = ["setup-inventory"]
+test = false
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = "symbols"
+panic = "abort"
+debug = 0
+incremental = false
+
+[profile.dev]
+panic = "abort"

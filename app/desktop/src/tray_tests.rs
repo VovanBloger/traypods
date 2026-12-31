@@ -3,6 +3,9 @@
 use super::*;
 #[path = "library/connection_tests.rs"]
 mod connection_tests;
+#[cfg(feature = "airpods-controls")]
+#[path = "listening_app_tests.rs"]
+mod listening_cases;
 #[cfg(feature = "device-catalog")]
 #[path = "library/product_connection_tests.rs"]
 mod product_connection_tests;
@@ -49,6 +52,8 @@ fn fixture(mut settings: Settings, list: Vec<Device>) -> App {
         updates: VolumeUpdates::default(),
         updater: Updater::new(u64::MAX),
         picker: None,
+        #[cfg(feature = "airpods-controls")]
+        mode_change: None,
         models: Default::default(),
         sink: None,
         ble: None,

@@ -1,5 +1,8 @@
 //! Exercise only our own window, menus and synthetic devices.
 use super::*;
+#[cfg(feature = "airpods-controls")]
+#[path = "listening_menu_tests.rs"]
+mod listening_cases;
 use windows_sys::Win32::System::Threading::{
     GetCurrentProcess, GetGuiResources, GR_GDIOBJECTS, GR_USEROBJECTS,
 };
@@ -274,7 +277,12 @@ fn device_options_are_separate_from_global_settings_and_exit_is_text_only() {
         .filter(|r| r.menu == prefs)
         .map(title)
         .collect();
-    assert_eq!(general.len(), 11);
+    assert_eq!(
+        general.len(),
+        11 + usize::from(cfg!(feature = "airpods-bridge"))
+    );
+    #[cfg(feature = "airpods-bridge")]
+    assert_eq!(general[7], "Мастер AirPods · Экспериментально…");
     assert_eq!(
         &general[..5],
         [
@@ -288,7 +296,7 @@ fn device_options_are_separate_from_global_settings_and_exit_is_text_only() {
     assert!(general[5].starts_with("Поиск AirPods и Beats"));
     assert_eq!(general[6], "Обновить поиск AirPods и Beats");
     assert_eq!(
-        &general[7..],
+        &general[7 + usize::from(cfg!(feature = "airpods-bridge"))..],
         [
             "",
             "Запускать вместе с Windows",
@@ -297,7 +305,10 @@ fn device_options_are_separate_from_global_settings_and_exit_is_text_only() {
         ]
     );
     unsafe {
-        assert_eq!(GetMenuItemID(prefs, 8), STARTUP);
+        assert_eq!(
+            GetMenuItemID(prefs, 8 + i32::from(cfg!(feature = "airpods-bridge"))),
+            STARTUP
+        );
         assert_eq!(GetMenuState(prefs, STARTUP, MF_BYCOMMAND) & MF_CHECKED, 0);
     }
     let folder = submenu(&menu, prefs, "Папка приложения");
@@ -712,6 +723,8 @@ fn popup_manager() {
                 assert_eq!(GetWindowLongPtrW(ui.host, GWLP_USERDATA), 0);
                 cascade::verify_tray_position(&ui, theme);
                 cascade::verify(&ui, theme);
+                #[cfg(feature = "airpods-controls")]
+                cascade::verify_listening(&ui, theme);
             }
             ui.registered.clear();
         })

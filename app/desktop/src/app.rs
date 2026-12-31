@@ -40,6 +40,10 @@ const MENU_NAME: *const u16 = w!("Local\\TrayPods.Audio.Menu.1");
 const SAVE_ERROR: &str = "Настройки не сохранены";
 const RECHECK: usize = 4;
 const UPDATE_TIMER: usize = 7;
+#[cfg(feature = "airpods-controls")]
+const LISTENING_TIMER: usize = 9;
+#[cfg(feature = "airpods-controls")]
+use crate::noise::control as modes;
 // Keep the first deadline in a burst. Changing ids makes a queued WM_TIMER
 // harmless after KillTimer, even if another endpoint is already bound.
 const FIRST_VOLUME_TIMER: usize = 0x1000;
@@ -85,6 +89,8 @@ struct App {
     updates: VolumeUpdates,
     updater: Updater,
     picker: Option<location::Picker>,
+    #[cfg(feature = "airpods-controls")]
+    mode_change: Option<modes::Job>,
     models: crate::library::Queue,
     sink: Option<AudioEvents>,
     ble: Option<Bluetooth>,
@@ -150,6 +156,8 @@ impl App {
             updates: VolumeUpdates::default(),
             updater: Updater::new(os::clock()),
             picker: None,
+            #[cfg(feature = "airpods-controls")]
+            mode_change: None,
             models: Default::default(),
             sink,
             ble: None,
@@ -733,6 +741,14 @@ impl App {
             }
         }
         self.list = ds;
+        #[cfg(feature = "airpods-controls")]
+        if self
+            .mode_change
+            .as_ref()
+            .is_some_and(|job| !self.list.iter().any(|d| job.target.matches(d)))
+        {
+            self.cancel_mode();
+        }
         if self.ui.popup.watch.is_some()
             && !self
                 .list
@@ -1060,6 +1076,19 @@ impl App {
         }
         match action {
             Action::Quiet => {}
+            #[cfg(feature = "airpods-bridge")]
+            Action::Wizard(result) => {
+                if let Err(err) = result {
+                    self.status(
+                        "Мастер AirPods",
+                        match err {
+                            Failure::Network => "Не удалось скачать с GitHub",
+                            Failure::Authenticity => "Файл не прошёл проверку",
+                            Failure::Folder => "Проверьте папку приложения",
+                        },
+                    );
+                }
+            }
             Action::Switch(handoff) => return Some(Restart::Update(handoff)),
             Action::UpToDate => self.status(
                 &format!("TrayPods {}", update::CURRENT),
@@ -1077,6 +1106,58 @@ impl App {
         }
         None
     }
+    #[cfg(feature = "airpods-controls")]
+    fn cancel_mode(&mut self) {
+        self.ui.timer(LISTENING_TIMER, 0);
+        self.ui.selected_mode.take();
+        self.mode_change.take();
+    }
+    #[cfg(feature = "airpods-controls")]
+    fn choose_mode(&mut self, index: usize, offset: u32) {
+        let Some(job) = self.ui.selected_mode.take() else {
+            return;
+        };
+        let Some((mode, _)) = modes::CHOICES.get((offset - ui::NOISE) as usize) else {
+            return;
+        };
+        if !self.normal() || self.mode_change.is_some() {
+            return;
+        }
+        let Some(d) = self.list.get(index).filter(|d| job.target.matches(d)) else {
+            return;
+        };
+        if self.ui.arm(LISTENING_TIMER, 45) && job.start(d, *mode) {
+            self.mode_change = Some(job);
+        } else {
+            self.cancel_mode();
+            self.status("AirPods", "Режим не подтверждён");
+        }
+    }
+    #[cfg(feature = "airpods-controls")]
+    fn poll_mode(&mut self) {
+        if self.mode_change.as_ref().is_some_and(|j| !j.done()) {
+            return;
+        }
+        self.ui.timer(LISTENING_TIMER, 0);
+        let Some(job) = self.mode_change.take() else {
+            return;
+        };
+        if !self.normal() {
+            return;
+        }
+        let Some(d) = self.list.iter().find(|d| job.target.matches(d)) else {
+            return;
+        };
+        let title: String = d.short_name().into();
+        let result = job.finish();
+        let status = modes::CHOICES
+            .iter()
+            .find(|(m, _)| Some(*m) == result)
+            .map_or("Режим не подтверждён", |(_, label)| {
+                *label
+            });
+        self.status(&title, status);
+    }
     fn menu(&mut self) -> bool {
         if !self.normal() {
             return true;
@@ -1093,7 +1174,11 @@ impl App {
             self.ble.as_ref().is_some_and(Bluetooth::running),
             self.pending_target(),
         );
-        self.finish_menu(cmd, cycle)
+        let keep = self.finish_menu(cmd, cycle);
+        // A failed preferences write or a stale selection can skip dispatch.
+        #[cfg(feature = "airpods-controls")]
+        self.ui.selected_mode.take();
+        keep
     }
     fn finish_menu(&mut self, cmd: u32, cycle: Option<Settings>) -> bool {
         if !self.normal() {
@@ -1152,6 +1237,16 @@ impl App {
                         "Автозагрузка недоступна",
                         "Проверьте доступ к папке автозагрузки",
                     ),
+                }
+            }
+            #[cfg(feature = "airpods-bridge")]
+            ui::AIRPODS_SETUP => {
+                if self.picker.is_none() && self.pending_target().is_none() && self.updater.wizard()
+                {
+                    self.ui.timer(UPDATE_TIMER, 140);
+                    self.status("AirPods", "Проверяю мастер…");
+                } else {
+                    self.status("Мастер AirPods", "Повторите после текущей операции");
                 }
             }
             ui::UPDATE_AUTO => {
@@ -1303,6 +1398,8 @@ impl App {
                                 self.commit_settings(prefs, SAVE_ERROR);
                             }
                         }
+                        #[cfg(feature = "airpods-controls")]
+                        opt if opt >= ui::NOISE => self.choose_mode(index as usize, opt),
                         opt => {
                             self.set_color(self.settings.clone(), &id, (opt - ui::COLOR) as usize)
                         }
@@ -1329,6 +1426,8 @@ impl App {
                 ui::PAUSE if matches!(self.mode, Mode::Demo(..)) => return false,
                 ui::PAUSE => {
                     self.paused = true;
+                    #[cfg(feature = "airpods-controls")]
+                    self.cancel_mode();
                     self.cancel();
                     #[cfg(feature = "mini2")]
                     if let Some(mini) = self.mini.as_mut() {
@@ -1343,6 +1442,8 @@ impl App {
                 ui::RESUME if matches!(self.mode, Mode::Demo(..)) => return false,
                 ui::RESUME => {
                     self.paused = false;
+                    #[cfg(feature = "airpods-controls")]
+                    self.cancel_mode();
                     self.next_scan = 0;
                     self.restore_audio_events();
                     self.policy.settle(now, 8000);
@@ -1366,6 +1467,8 @@ impl App {
                 WM_HOTKEY => self.hotkey(wp as i32, lp),
                 WM_TIMER if lp == 0 => match wp {
                     ui::WAKE_TIMER => self.tick(now),
+                    #[cfg(feature = "airpods-controls")]
+                    LISTENING_TIMER => self.poll_mode(),
                     UPDATE_TIMER => {} // polled by execute after the message loop unwinds
                     #[cfg(feature = "mini2")]
                     MINI_TIMER => self.poll_mini(now),
@@ -1422,6 +1525,8 @@ impl App {
 }
 impl Drop for App {
     fn drop(&mut self) {
+        #[cfg(feature = "airpods-controls")]
+        self.cancel_mode();
         events::bind(null_mut());
         #[cfg(feature = "mini2")]
         self.mini.take();

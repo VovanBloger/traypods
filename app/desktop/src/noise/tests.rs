@@ -129,3 +129,35 @@ fn one_card_cannot_receive_another_pairs_reports() {
     second.stop.cancel();
     assert_eq!(second.current(), None);
 }
+
+#[test]
+fn profile_path_needs_one_unique_apple_match_and_a_terminated_list() {
+    use super::windows::select_path;
+    let suffix = "#{10F099BF-0838-413A-9ABE-0A772795BFD0}";
+    let mac = 0x020000000001;
+    let matched = format!(
+        r"\\?\BTHENUM#{{74ec2172-0bad-4d01-8f77-997b2be0722a}}_vid&0001004c_pid&200a#7&456fff&0&020000000001_c00000000{suffix}"
+    );
+    let other = matched.replace("020000000001", "020000000002");
+    let list = |a: &str| a.encode_utf16().collect::<Vec<_>>();
+    let two = list(&format!("{other}\0{matched}\0\0"));
+    assert_eq!(
+        select_path(&two, 0x200a, mac, suffix),
+        Some(list(&format!("{matched}\0")))
+    );
+    assert_eq!(
+        select_path(&two, 0x200a, mac + 1, suffix),
+        Some(list(&format!("{other}\0")))
+    );
+    assert!(select_path(&two, 0x201f, mac, suffix).is_none());
+    assert!(select_path(&two, 0x200a, mac + 2, suffix).is_none());
+    assert!(select_path(&two, 0x200a, mac, "#{9EEC98BB-3C54-45D4-A843-7900C4635E08}").is_none());
+    for bad in [
+        format!("{matched}\0{matched}\0\0"),
+        format!("{matched}\0"),
+        format!("{matched}\0\0{other}\0\0"),
+        format!("\0{matched}\0\0"),
+    ] {
+        assert!(select_path(&list(&bad), 0x200a, mac, suffix).is_none());
+    }
+}

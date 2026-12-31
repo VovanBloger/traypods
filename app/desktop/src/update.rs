@@ -3,6 +3,8 @@
 pub(crate) mod install;
 mod manifest;
 mod web;
+#[cfg(feature = "airpods-bridge")]
+mod wizard;
 
 use crate::os::Task;
 use alloc::vec::Vec;
@@ -40,6 +42,8 @@ pub(crate) enum Failure {
 }
 
 pub(crate) enum Action {
+    #[cfg(feature = "airpods-bridge")]
+    Wizard(Result<(), Failure>),
     Quiet,
     UpToDate,
     Offer(Version),
@@ -48,6 +52,8 @@ pub(crate) enum Action {
 }
 
 enum Response {
+    #[cfg(feature = "airpods-bridge")]
+    Wizard(Result<(), Failure>),
     Checked(Result<Release, Failure>),
     Downloaded(Result<Vec<u8>, Failure>),
 }
@@ -86,6 +92,14 @@ impl Updater {
     }
     fn due(&self, now: u64, auto: bool) -> bool {
         auto && self.job.is_none() && now >= self.next
+    }
+    #[cfg(feature = "airpods-bridge")]
+    pub fn wizard(&mut self) -> bool {
+        if self.busy() {
+            return false;
+        }
+        self.job = Task::spawn(|| Response::Wizard(wizard::open()));
+        self.busy()
     }
     pub fn check(&mut self, manual: bool) -> bool {
         if self.job.is_some() {
@@ -168,6 +182,8 @@ impl Updater {
         let result = self.job.take().and_then(|task| task.join(0));
         self.installing = false;
         match result {
+            #[cfg(feature = "airpods-bridge")]
+            Some(Response::Wizard(result)) => Action::Wizard(result),
             Some(Response::Checked(result)) => self.checked(now, auto, result),
             Some(Response::Downloaded(Ok(bytes))) => {
                 if let Some(swap) = self.available.and_then(|r| Handoff::replace(r, &bytes)) {

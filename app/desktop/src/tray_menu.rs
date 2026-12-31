@@ -6,6 +6,9 @@ use crate::art::mix;
 mod frame;
 #[path = "menu_input.rs"]
 mod input;
+#[cfg(feature = "airpods-controls")]
+#[path = "listening_menu.rs"]
+mod listening;
 #[cfg(test)]
 #[path = "menu_tests.rs"]
 mod tests;
@@ -25,6 +28,8 @@ pub(super) struct Prepared {
     in_context: core::cell::Cell<bool>,
     command: core::cell::Cell<u32>,
     input: input::Selection,
+    #[cfg(feature = "airpods-controls")]
+    pub(super) listening: listening::Listening,
 }
 
 impl Prepared {
@@ -35,6 +40,8 @@ impl Prepared {
             in_context: core::cell::Cell::new(false),
             command: core::cell::Cell::new(0),
             input: input::Selection::default(),
+            #[cfg(feature = "airpods-controls")]
+            listening: Default::default(),
         }
     }
     pub(super) fn new(
@@ -145,6 +152,8 @@ impl Prepared {
             rcExclude: bounds,
         };
         self.in_context.set(true);
+        #[cfg(feature = "airpods-controls")]
+        self.listening.begin(host, &self.native, opts);
         // Defer command dispatch until both native menu loops have unwound.
         let cmd = TrackPopupMenuEx(
             opts,
@@ -157,6 +166,8 @@ impl Prepared {
             host,
             &params,
         ) as u32;
+        #[cfg(feature = "airpods-controls")]
+        self.listening.end(host, cmd);
         self.in_context.set(false);
         if cmd != 0 && GetMenuState(opts, cmd, MF_BYCOMMAND) != u32::MAX {
             self.command.set(cmd);

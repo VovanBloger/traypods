@@ -517,3 +517,63 @@ unsafe fn verify_shortcut(
     assert!(!menu.in_context.get());
     assert_eq!(GetWindowLongPtrW(ui.host, GWLP_USERDATA), 0);
 }
+
+// Reuse the native menu harness on a private, never activated desktop.
+// The control is initially disabled, becomes checked during TrackPopupMenuEx,
+// then is selected with a message sent only to our own test HWND.
+#[cfg(feature = "airpods-controls")]
+pub(super) unsafe fn verify_listening(ui: &Ui, theme: Theme) {
+    use crate::noise::{control::Reading, Mode};
+    let initial = Reading::Known(Mode::Transparent);
+    ui.mode_fixture.set(Some(initial));
+    let (menu, device, opts) = super::listening_cases::configured(ui, theme, 96, true);
+    ui.mode_fixture.set(None);
+    ui.mode_dpi.set(None);
+    let root = menu.root();
+    let base = FIRST + 3 * ACTIONS + NOISE;
+    assert_ne!(GetMenuState(opts, base, MF_BYCOMMAND) & MFS_DISABLED, 0);
+    MENUS.replace(vec![root, opts]);
+    SHOTS.take();
+    for (id, ms) in [(913, 140), (916, 560), (917, 1550), (918, 2200)] {
+        assert_ne!(SetTimer(ui.host, id, ms, Some(right_release)), 0);
+    }
+    let cmd = menu.track(ui.host, POINT { x: 460, y: 540 });
+    for id in 910..=918 {
+        KillTimer(ui.host, id);
+    }
+    let shots = SHOTS.take();
+    assert_eq!(shots.len(), 2);
+    assert_eq!(cmd, base + 2);
+    assert_ne!(GetMenuState(opts, base + 1, MF_BYCOMMAND) & MF_CHECKED, 0);
+    assert_eq!(
+        GetMenuState(opts, base + 2, MF_BYCOMMAND) & (MFS_DISABLED | MF_CHECKED),
+        0
+    );
+    assert_ne!(GetMenuState(root, FIRST, MF_BYCOMMAND) & MF_CHECKED, 0);
+    assert_eq!(GetWindowLongPtrW(ui.host, GWLP_USERDATA), 0);
+    let Some(job) = menu.listening.claim(cmd) else {
+        panic!("menu did not retain the transaction");
+    };
+    assert_eq!(job.current(), Some(initial));
+    assert!(job.start(&device, Mode::Cancel));
+    let start = os::clock();
+    while !job.done() {
+        assert!(os::clock().saturating_sub(start) < 2_000);
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    assert_eq!(job.finish(), Some(Mode::Cancel));
+    let b = shots[1].bounds;
+    let a = shots[0].bounds;
+    let gap = (b.left - a.right).max(a.left - b.right);
+    assert_eq!(gap, 4);
+    export(
+        &format!("listening-native-{}", theme.token()),
+        b.right - b.left,
+        b.bottom - b.top,
+        &shots[1].pixels,
+    );
+    println!(
+        "{} native AirPods menu, confirmed change, {gap}px gap",
+        theme.token()
+    );
+}

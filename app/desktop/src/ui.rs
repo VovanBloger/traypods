@@ -68,9 +68,17 @@ const UPDATE_VERSION: u32 = 63;
 pub const STARTUP: u32 = 64;
 pub const OPEN_FOLDER: u32 = 65;
 pub const MOVE_FOLDER: u32 = 66;
+#[cfg(feature = "airpods-bridge")]
+pub const AIRPODS_SETUP: u32 = 67;
 pub const FIRST: u32 = 100;
 pub const COLOR: u32 = 5;
-pub const ACTIONS: u32 = COLOR + crate::model_file::FINISHES as u32;
+#[cfg(feature = "airpods-controls")]
+use crate::noise::control as modes;
+pub const NOISE: u32 = COLOR + crate::model_file::FINISHES as u32;
+#[cfg(feature = "airpods-controls")]
+pub const ACTIONS: u32 = NOISE + modes::CHOICES.len() as u32;
+#[cfg(not(feature = "airpods-controls"))]
+pub const ACTIONS: u32 = NOISE;
 type MenuImages = Vec<((Kind, Appearance), Rc<Glyph>)>;
 
 // A native menu borrows HBITMAPs until it is destroyed. Keep those handles
@@ -154,12 +162,18 @@ struct MenuTree {
     cycle: HMENU, // Borrowed from the settings submenu while root is alive.
     devices: Vec<DeviceMenu>,
     _images: MenuImages,
+    #[cfg(feature = "airpods-controls")]
+    _listening_images: Vec<Glyph>,
+    #[cfg(all(test, feature = "airpods-controls"))]
+    mode_fixture: Option<modes::Reading>,
 }
 struct DeviceMenu {
     source: HMENU,
     command: u32,
     alternative: bool,
     options: Menu,
+    #[cfg(feature = "airpods-controls")]
+    listening: Option<modes::Target>,
 }
 impl MenuTree {
     fn options_for(&self, source: HMENU, pos: usize) -> Option<HMENU> {
@@ -307,6 +321,12 @@ pub struct Ui {
     pub menus_built: core::cell::Cell<usize>,
     registered: Vec<i32>,
     thumbnails: core::cell::RefCell<Thumbnails>,
+    #[cfg(feature = "airpods-controls")]
+    pub(crate) selected_mode: core::cell::Cell<Option<modes::Job>>,
+    #[cfg(all(test, feature = "airpods-controls"))]
+    mode_fixture: core::cell::Cell<Option<modes::Reading>>,
+    #[cfg(all(test, feature = "airpods-controls"))]
+    mode_dpi: core::cell::Cell<Option<u32>>,
 }
 impl Ui {
     pub fn new() -> Option<Self> {
@@ -369,6 +389,12 @@ impl Ui {
                 startup: crate::startup::State::Off,
                 registered: Vec::new(),
                 thumbnails: Default::default(),
+                #[cfg(feature = "airpods-controls")]
+                selected_mode: Default::default(),
+                #[cfg(all(test, feature = "airpods-controls"))]
+                mode_fixture: Default::default(),
+                #[cfg(all(test, feature = "airpods-controls"))]
+                mode_dpi: Default::default(),
             };
             (!icon.is_null()).then_some(this)
         }
@@ -851,6 +877,8 @@ impl Ui {
         watch: bool,
         pending: Option<&str>,
     ) -> (u32, Option<Settings>) {
+        #[cfg(feature = "airpods-controls")]
+        self.selected_mode.take();
         let build = || self.build_menu(ds, s, current, &details, watch, pending);
         let Some(raw) = build() else {
             return (0, None);
@@ -884,6 +912,8 @@ impl Ui {
             GetCursorPos(&mut p);
             SetForegroundWindow(self.host);
             let cmd = built.track(self.host, p);
+            #[cfg(feature = "airpods-controls")]
+            self.selected_mode.set(built.listening.claim(cmd));
             PostMessageW(self.host, WM_NULL, 0, 0);
             (cmd, built.cycle_changes(ds, s))
         }
@@ -900,9 +930,13 @@ impl Ui {
         let colors = s.style.theme.resolve(theme::windows_light);
         let dark = core::ptr::eq(colors, &theme::DARK);
         let mut glyphs = MenuImages::new();
+        #[cfg(feature = "airpods-controls")]
+        let mut listening_images = Vec::new();
         let epoch = crate::library::epoch();
         let mut cache = self.thumbnails.try_borrow_mut().ok()?;
         let (_, dpi) = monitor(false);
+        #[cfg(all(test, feature = "airpods-controls"))]
+        let dpi = self.mode_dpi.get().unwrap_or(dpi);
         let m = Menu::new();
         if m.0.is_null() {
             return None;
@@ -1012,6 +1046,36 @@ impl Ui {
                 opts.add(key + 4, "Показать карточку", false, true);
                 opts.add(key + 1, &item(&d.id, "Назначить клавиши…"), false, true);
                 opts.add(key + 3, "Выбирать при подключении", r.auto, true);
+                #[cfg(feature = "airpods-controls")]
+                let listening = modes::Target::offered(d);
+                #[cfg(all(test, feature = "airpods-controls"))]
+                let listening = if self.mode_fixture.get().is_some() {
+                    modes::Target::new(d)
+                } else {
+                    listening
+                };
+                #[cfg(feature = "airpods-controls")]
+                if listening.is_some() {
+                    opts.line();
+                    for (i, (mode, label)) in modes::CHOICES.iter().copied().enumerate() {
+                        let action = key + NOISE + i as u32;
+                        opts.add(action, label, false, false);
+                        if let Some(glyph) = Canvas::listening_glyph(dpi, colors.ink, mode) {
+                            opts.bitmap(action, glyph.0);
+                            listening_images.push(glyph);
+                        }
+                    }
+                }
+                #[cfg(feature = "airpods-bridge")]
+                if listening.is_none() && modes::Target::new(d).is_some() {
+                    opts.line();
+                    opts.add(
+                        AIRPODS_SETUP,
+                        "Режимы шума · Экспериментально…",
+                        false,
+                        true,
+                    );
+                }
                 if let Some(look) = s.look(d).filter(|look| look.model.finishes.len() > 1) {
                     opts.line();
                     for (i, palette) in look.model.finishes.iter().enumerate() {
@@ -1052,6 +1116,8 @@ impl Ui {
                     command: key,
                     alternative: d.active && d.id != current,
                     options: opts,
+                    #[cfg(feature = "airpods-controls")]
+                    listening,
                 });
             }
         }
@@ -1156,6 +1222,13 @@ impl Ui {
             false,
             true,
         );
+        #[cfg(feature = "airpods-bridge")]
+        prefs.add(
+            AIRPODS_SETUP,
+            "Мастер AirPods · Экспериментально…",
+            false,
+            true,
+        );
         let mut updates = Menu::new();
         updates.add(
             UPDATE_VERSION,
@@ -1221,6 +1294,10 @@ impl Ui {
             cycle: checklist,
             devices,
             _images: glyphs,
+            #[cfg(feature = "airpods-controls")]
+            _listening_images: listening_images,
+            #[cfg(all(test, feature = "airpods-controls"))]
+            mode_fixture: self.mode_fixture.get(),
         })
     }
 
@@ -1245,13 +1322,14 @@ impl Ui {
             assert!(!(0..GetMenuItemCount(root.0)).any(|i| title(root.0, i) == "Цвет Станции"));
             let submenu = (0..GetMenuItemCount(root.0)).find(|&i| title(root.0, i) == "Настройки");
             let prefs = GetSubMenu(root.0, submenu.unwrap());
-            assert_eq!(GetMenuItemCount(prefs), 11);
-            assert_eq!(title(prefs, 8), "Запускать вместе с Windows");
-            assert_eq!(title(prefs, 9), "Папка приложения");
-            let folder = GetSubMenu(prefs, 9);
+            let shift = i32::from(cfg!(feature = "airpods-bridge"));
+            assert_eq!(GetMenuItemCount(prefs), 11 + shift);
+            assert_eq!(title(prefs, 8 + shift), "Запускать вместе с Windows");
+            assert_eq!(title(prefs, 9 + shift), "Папка приложения");
+            let folder = GetSubMenu(prefs, 9 + shift);
             assert_eq!(title(folder, 0), "Открыть в Проводнике");
             assert_eq!(title(folder, 1), "Перенести в другую папку…");
-            assert_eq!(title(prefs, 10), "Обновления");
+            assert_eq!(title(prefs, 10 + shift), "Обновления");
             assert_eq!(title(prefs, 0), "Переключение выходов");
             let mut result = Vec::new();
             assert_eq!(

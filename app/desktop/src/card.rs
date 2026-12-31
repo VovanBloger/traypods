@@ -194,6 +194,13 @@ impl Canvas {
     pub fn glyph(kind: Kind, dpi: u32, appearance: Appearance, dark: bool) -> Option<Glyph> {
         Self::make_glyph(kind, dpi, appearance, 22, Some(dark))
     }
+    #[cfg(feature = "airpods-controls")]
+    pub(crate) fn listening_glyph(dpi: u32, ink: u32, mode: crate::noise::Mode) -> Option<Glyph> {
+        let mut canvas = Self::new(22, 22, dpi)?;
+        let n = canvas.width as usize;
+        art::listening(canvas.pixels(), n, ink, mode);
+        Some(Glyph(core::mem::replace(&mut canvas.bmp, null_mut())))
+    }
     fn make_glyph(
         kind: Kind,
         dpi: u32,

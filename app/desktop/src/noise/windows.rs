@@ -16,6 +16,11 @@ use windows_sys::{
 };
 
 const MAGIC: GUID = GUID::from_u128(0x9eec98bb_3c54_45d4_a843_7900c4635e08);
+const MAGIC_SUFFIX: &str = "#{9EEC98BB-3C54-45D4-A843-7900C4635E08}";
+#[cfg(feature = "airpods-controls")]
+const PROFILE: GUID = GUID::from_u128(0x10f099bf_0838_413a_9abe_0a772795bfd0);
+#[cfg(feature = "airpods-controls")]
+const PROFILE_SUFFIX: &str = "#{10F099BF-0838-413A-9ABE-0A772795BFD0}";
 const MAC_SUFFIX: &str = "_C";
 const APPLE: &str = "_VID&0001004C_PID&";
 
@@ -45,12 +50,17 @@ pub(super) fn stereo_address(node: &str, pid: u16) -> Option<u64> {
     address(instance)
 }
 
+#[cfg(test)]
 pub(super) fn is_interface(path: &str, pid: u16, addr: u64) -> bool {
+    matches_interface(path, pid, addr, MAGIC_SUFFIX)
+}
+
+fn matches_interface(path: &str, pid: u16, addr: u64, suffix: &str) -> bool {
     let path = path.to_ascii_uppercase();
     let Some(rest) = path.strip_prefix(r"\\?\BTHENUM#") else {
         return false;
     };
-    let Some(rest) = rest.strip_suffix("#{9EEC98BB-3C54-45D4-A843-7900C4635E08}") else {
+    let Some(rest) = rest.strip_suffix(suffix) else {
         return false;
     };
     if rest.contains(['\\', '/', '\0']) {
@@ -73,6 +83,13 @@ pub(super) fn is_interface(path: &str, pid: u16, addr: u64) -> bool {
 }
 
 pub(super) fn present() -> bool {
+    registered(&MAGIC)
+}
+#[cfg(feature = "airpods-controls")]
+pub(super) fn has_driver() -> bool {
+    registered(&PROFILE)
+}
+fn registered(class: &GUID) -> bool {
     // The hidden tray fixtures must never open a real device.
     if cfg!(test) {
         return false;
@@ -81,7 +98,7 @@ pub(super) fn present() -> bool {
     unsafe {
         CM_Get_Device_Interface_List_SizeW(
             &mut size,
-            &MAGIC,
+            class,
             null(),
             CM_GET_DEVICE_INTERFACE_LIST_PRESENT,
         ) == CR_SUCCESS
@@ -89,11 +106,34 @@ pub(super) fn present() -> bool {
     }
 }
 
-fn interface(pid: u16, addr: u64) -> Option<Vec<u16>> {
+pub(super) fn select_path(all: &[u16], pid: u16, addr: u64, suffix: &str) -> Option<Vec<u16>> {
+    // CM returns a MULTI_SZ list. An ambiguous match must not choose the
+    // first of two devices, even when both have the same product name.
+    if !all.ends_with(&[0, 0]) {
+        return None;
+    }
+    let end = all.windows(2).position(|pair| pair == [0, 0])?;
+    if all[end..].iter().any(|&v| v != 0) {
+        return None;
+    }
+    let mut hit = None;
+    for name in all[..end].split(|&c| c == 0) {
+        if name.is_empty() {
+            return None;
+        }
+        if matches_interface(&os::text(name), pid, addr, suffix) && hit.replace(name).is_some() {
+            return None;
+        }
+    }
+    let mut z = hit?.to_vec();
+    z.push(0);
+    Some(z)
+}
+fn interface(pid: u16, addr: u64, class: &GUID, suffix: &str) -> Option<Vec<u16>> {
     for _ in 0..3 {
         let mut size = 0u32;
         let flags = CM_GET_DEVICE_INTERFACE_LIST_PRESENT;
-        if unsafe { CM_Get_Device_Interface_List_SizeW(&mut size, &MAGIC, null(), flags) }
+        if unsafe { CM_Get_Device_Interface_List_SizeW(&mut size, class, null(), flags) }
             != CR_SUCCESS
         {
             return None;
@@ -105,31 +145,20 @@ fn interface(pid: u16, addr: u64) -> Option<Vec<u16>> {
             return None;
         }
         let mut all = vec![0u16; size as usize];
-        match unsafe {
-            CM_Get_Device_Interface_ListW(&MAGIC, null(), all.as_mut_ptr(), size, flags)
-        } {
+        match unsafe { CM_Get_Device_Interface_ListW(class, null(), all.as_mut_ptr(), size, flags) }
+        {
             CR_BUFFER_SMALL => continue,
             CR_SUCCESS => {}
             _ => return None,
         }
-        let mut hit = None;
-        for name in all.split(|&c| c == 0).take_while(|path| !path.is_empty()) {
-            if is_interface(&os::text(name), pid, addr) && hit.replace(name).is_some() {
-                return None;
-            }
-        }
-        return hit.map(|p| {
-            let mut z = p.to_vec();
-            z.push(0);
-            z
-        });
+        return select_path(&all, pid, addr, suffix);
     }
     None
 }
 
-struct DeviceIo(Handle);
+pub(super) struct DeviceIo(pub(super) Handle);
 impl DeviceIo {
-    fn open(path: &[u16]) -> Option<Self> {
+    pub(super) fn open(path: &[u16]) -> Option<Self> {
         if path.last() != Some(&0) {
             return None;
         }
@@ -150,7 +179,7 @@ impl DeviceIo {
 
     // Keep the buffers, event and OVERLAPPED alive through cancellation. We never
     // queue another request behind a pending read on a sequential profile driver.
-    fn transfer(
+    pub(super) fn transfer(
         &self,
         stop: &Stop,
         start: impl FnOnce(HANDLE, *mut OVERLAPPED) -> i32,
@@ -209,9 +238,21 @@ impl DeviceIo {
     }
 }
 
+#[cfg(feature = "airpods-controls")]
+pub(super) fn control_path(pid: u16, addr: u64, raw: bool) -> Option<Vec<u16>> {
+    if cfg!(test) {
+        return None;
+    }
+    if raw {
+        interface(pid, addr, &MAGIC, MAGIC_SUFFIX)
+    } else {
+        interface(pid, addr, &PROFILE, PROFILE_SUFFIX)
+    }
+}
+
 pub(super) fn observe(id: &str, pid: u16, stop: &Stop, slot: &Slot) -> Option<()> {
     let addr = stereo_address(&devices::node_id(id), pid)?;
-    let path = interface(pid, addr)?;
+    let path = interface(pid, addr, &MAGIC, MAGIC_SUFFIX)?;
     if stop.stopped() {
         return None;
     }

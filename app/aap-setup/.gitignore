@@ -1,0 +1,10 @@
+# A lab operator's local plan and extracted payloads are never source.
+*.plan
+*.part
+*.archive
+*.sys
+*.cat
+*.inf
+Transaction.bin
+Transaction.new
+Payload.new

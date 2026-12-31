@@ -1,5 +1,5 @@
-//! A listening-mode indication belongs to one visible Max card. No persistent
-//! state, no inferred button cycle, no control in preferences or global hotkeys.
+//! Transient reading for the visible Max card. An optional, independent
+//! context-menu transaction can submit one selected listening mode.
 use crate::{
     devices::{Device, Kind},
     models::AirPods,
@@ -8,6 +8,8 @@ use crate::{
 use alloc::sync::Arc;
 use core::sync::atomic::{AtomicU8, Ordering};
 
+#[cfg(feature = "airpods-controls")]
+pub(crate) mod control;
 mod windows;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

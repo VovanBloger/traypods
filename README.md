@@ -1,18 +1,24 @@
 [![TrayPods — переключайте наушники и колонки из трея Windows или с клавиатуры](media/cover.png)](https://vovanbloger.github.io/traypods/)
 
 <p align="center">
-  <strong><a href="https://github.com/VovanBloger/traypods/releases/download/v0.1.17/TrayPods.exe">Скачать TrayPods.exe</a></strong>
+  <strong><a href="https://github.com/VovanBloger/traypods/releases/download/v0.1.18/TrayPods.exe">Скачать TrayPods.exe</a></strong>
   &nbsp; · &nbsp; <a href="https://vovanbloger.github.io/traypods/">Попробовать в браузере</a>
-  &nbsp; · &nbsp; <a href="https://github.com/VovanBloger/traypods/releases/tag/v0.1.17">Выпуск 0.1.17</a>
+  &nbsp; · &nbsp; <a href="https://github.com/VovanBloger/traypods/releases/tag/v0.1.18">Выпуск 0.1.18</a>
 </p>
 
-**Бесплатно · [открытый исходный код](app/) · [MIT](LICENSE) · 382 КиБ · Windows x64**
+**Бесплатно · [открытый исходный код](app/) · [MIT](LICENSE) · 402 КиБ · Windows x64**
 
 TrayPods живёт в трее Windows. Выберите наушники или колонки одним кликом, назначьте сочетания клавиш и посмотрите заряд поддерживаемых устройств прямо на карточке подключения.
 
 [![Карточки AirPods Pro, Станции Мини 2, FIFINE и Vault White в двух темах](media/devices.gif)](https://vovanbloger.github.io/traypods/#devices)
 
-## Что нового в 0.1.17
+## Что нового в 0.1.18
+
+Появилось экспериментальное [управление режимами AirPods](app/desktop/AIRPODS.md). Нажмите правой кнопкой на подключённые наушники. При наличии совместимого канала можно выбрать шумоподавление, прозрачность или «Выкл.».
+
+В настройках доступен отдельный мастер. Обновление TrayPods не меняет драйверы. Установка модуля через мастер может отключить все устройства выбранного Bluetooth-адаптера и затронуть USB-концентраторы. Управление проверено на имитаторе. На физическом адаптере результат пока не подтверждён.
+
+## Изменения в 0.1.17
 
 Кнопки [Sony WH-1000XM5](https://vovanbloger.github.io/traypods/catalog/#sony-wh-1000xm5~1), [XM4](https://vovanbloger.github.io/traypods/catalog/#sony-wh-1000xm4) и [XM6](https://vovanbloger.github.io/traypods/catalog/#sony-wh-1000xm6) теперь плотно прилегают к чашке при повороте. Исправление действует в карточках TrayPods и в каталоге, во всех 11 расцветках этих наушников.
 
@@ -42,7 +48,7 @@ TrayPods живёт в трее Windows. Выберите наушники ил�
 
 ## Первый запуск
 
-1. Скачайте и откройте [TrayPods.exe](https://github.com/VovanBloger/traypods/releases/download/v0.1.17/TrayPods.exe).
+1. Скачайте и откройте [TrayPods.exe](https://github.com/VovanBloger/traypods/releases/download/v0.1.18/TrayPods.exe).
 2. При первом запуске проверьте предложенную папку или нажмите **Изменить…**. Галочка **Запускать вместе с Windows** изначально снята.
 3. Нажмите **Установить и запустить**, чтобы создать копию в выбранной папке. Кнопка **Запустить без установки** оставит программу там, где вы её открыли.
 4. Подключите аудиоустройство к Windows. У часов нажмите на фиолетовую волну TrayPods. Левый клик по устройству переключает звук, правый открывает его настройки.
@@ -89,10 +95,10 @@ TrayPods проверяет стабильные выпуски на GitHub. Е�
 
 ## Файл и обновление
 
-Версия **0.1.17** для **Windows x64** занимает **391 168 байт**. У EXE нет подписи Windows Authenticode. При первом запуске возможно предупреждение о неизвестном издателе. Обновления из трея проверяются отдельной подписью TrayPods. [Контрольная сумма SHA-256](https://github.com/VovanBloger/traypods/releases/download/v0.1.17/SHA256SUMS.txt)
+Версия **0.1.18** для **Windows x64** занимает **411 648 байт**. У EXE нет подписи Windows Authenticode. При первом запуске возможно предупреждение о неизвестном издателе. Обновления из трея проверяются отдельной подписью TrayPods. [Контрольная сумма SHA-256](https://github.com/VovanBloger/traypods/releases/download/v0.1.18/SHA256SUMS.txt)
 
 ```text
-c7158dc19cb6f1d2f276bc993412804675036801aacb3ec44d806bc05f67b5bd
+a890a248d12f0ab7947681626a71b118a55ed7ae7cd45b23ee7ebcb0f3cfef87
 ```
 
 При обновлении из трея настройки, клавиши, `TrayPods.ini`, `Mini2.ini`, файлы `.traypods` и папка `Models` остаются в той же папке. [Как устроены проверка, установка и откат](UPDATES.md). Для удаления отключите автозагрузку, закройте приложение через трей и удалите EXE. Файлы настроек можно сохранить для следующей установки.
