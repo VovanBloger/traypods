@@ -6,7 +6,7 @@ mod web;
 #[cfg(feature = "airpods-bridge")]
 mod wizard;
 
-use crate::os::Task;
+use crate::os::{self, Task};
 use alloc::vec::Vec;
 pub(crate) use install::{acknowledge, Handoff};
 pub(crate) use manifest::hash;
@@ -21,9 +21,19 @@ pub(crate) use web::download_product;
 pub(crate) use web::send_bytes;
 pub(crate) use web::send_feed;
 
-const FIRST: u64 = 60_000;
-const RETRY: u64 = 3_600_000;
-const DAY: u64 = 24 * RETRY;
+const FIRST: u64 = 10_000;
+const MINUTE: u64 = 60_000;
+const RETRY: u64 = 5 * MINUTE;
+const INTERACTIVE: u64 = 15 * MINUTE;
+const BACKGROUND: u64 = 180 * MINUTE;
+const CACHE: &str = "TrayPods.update.cache";
+
+fn restore(feed: &[u8], installed: &str) -> Option<Release> {
+    let installed = Version::parse(installed)?;
+    Release::read(feed).filter(|r| r.version > installed)
+}
+
+type Check = Result<(Release, Vec<u8>), Failure>;
 
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum View {
@@ -54,12 +64,14 @@ pub(crate) enum Action {
 enum Response {
     #[cfg(feature = "airpods-bridge")]
     Wizard(Result<(), Failure>),
-    Checked(Result<Release, Failure>),
     Downloaded(Result<Vec<u8>, Failure>),
 }
 
 pub(crate) struct Updater {
     next: u64,
+    interactive: u64,
+    // A slow background check must never block installation of a verified offer.
+    probe: Option<Task<Check>>,
     manual: bool,
     available: Option<Release>,
     job: Option<Task<Response>>,
@@ -70,49 +82,77 @@ impl Updater {
     pub fn new(now: u64) -> Self {
         Self {
             next: now.saturating_add(FIRST),
+            interactive: now.saturating_add(INTERACTIVE),
+            probe: None,
             manual: false,
             available: None,
             job: None,
             installing: false,
         }
     }
+    pub fn restore_cache(&mut self) {
+        self.available = os::app_path(CACHE)
+            .and_then(|p| os::read_prefix(&p, manifest::MAX_FEED + 1))
+            .and_then(|bytes| restore(&bytes, CURRENT));
+    }
     pub fn view(&self) -> View {
         if self.installing {
             View::Downloading
-        } else if self.job.is_some() {
-            View::Checking
         } else if let Some(r) = self.available {
             View::Available(r.version)
+        } else if self.busy() {
+            View::Checking
         } else {
             View::Idle
         }
     }
     pub fn busy(&self) -> bool {
-        self.job.is_some()
+        self.job.is_some() || self.probe.is_some()
+    }
+    // Menu / resume are hints. Use the same deadline and in-flight check
+    // as the background timer; do not wait for GitHub on the UI thread.
+    pub fn refresh_if_stale(&mut self, now: u64, auto: bool) {
+        if auto && now >= self.interactive {
+            self.next = self.next.min(now);
+            self.start_if_due(now, auto);
+        }
+    }
+    fn start_if_due(&mut self, now: u64, auto: bool) {
+        if self.due(now, auto) {
+            self.schedule(now, false);
+            self.check(false);
+        }
+    }
+    fn schedule(&mut self, now: u64, success: bool) {
+        self.next = now.saturating_add(if success { BACKGROUND } else { RETRY });
+        self.interactive = now.saturating_add(INTERACTIVE);
     }
     fn due(&self, now: u64, auto: bool) -> bool {
-        auto && self.job.is_none() && now >= self.next
+        auto && !self.busy() && now >= self.next
     }
     #[cfg(feature = "airpods-bridge")]
     pub fn wizard(&mut self) -> bool {
-        if self.busy() {
+        if self.job.is_some() {
             return false;
         }
         self.job = Task::spawn(|| Response::Wizard(wizard::open()));
-        self.busy()
+        self.job.is_some()
     }
     pub fn check(&mut self, manual: bool) -> bool {
         if self.job.is_some() {
             return false;
         }
+        if self.probe.is_some() {
+            self.manual |= manual;
+            return true;
+        }
         self.manual = manual;
-        self.job = Task::spawn(|| {
-            let feed = web::check().ok_or(Failure::Network);
-            Response::Checked(
-                feed.and_then(|data| Release::read(&data).ok_or(Failure::Authenticity)),
-            )
+        self.probe = Task::spawn(|| {
+            let bytes = web::check().ok_or(Failure::Network)?;
+            let release = Release::read(&bytes).ok_or(Failure::Authenticity)?;
+            Ok((release, bytes))
         });
-        self.job.is_some()
+        self.probe.is_some()
     }
 
     // The only call site is the explicit "Update to ..." menu command.
@@ -140,18 +180,20 @@ impl Updater {
         if !self.manual && !auto {
             return Action::Quiet;
         }
-        self.next = now.saturating_add(if result.is_ok() { DAY } else { RETRY });
+        // A stale CDN response must not erase a newer verified release.
+        let result = result.and_then(|r| {
+            if self.available.is_some_and(|old| {
+                old.version > r.version || (old.version == r.version && old != r)
+            }) {
+                Err(Failure::Authenticity)
+            } else {
+                Ok(r)
+            }
+        });
+        self.schedule(now, result.is_ok());
         match result {
             Ok(r) if r.newer() => {
-                if self.available.is_some_and(|old| old.version > r.version) {
-                    return if self.manual {
-                        Action::Error(Failure::Authenticity)
-                    } else {
-                        Action::Quiet
-                    };
-                }
-                let notify =
-                    self.manual || self.available.is_none_or(|old| old.version != r.version);
+                let notify = self.available.is_none_or(|old| old.version != r.version);
                 self.available = Some(r);
                 if notify {
                     Action::Offer(r.version)
@@ -172,9 +214,24 @@ impl Updater {
         }
     }
     pub fn poll(&mut self, now: u64, auto: bool) -> Action {
-        if self.due(now, auto) {
-            self.next = now.saturating_add(RETRY);
-            self.check(false);
+        self.start_if_due(now, auto);
+        // Process the foreground response first. Never switch the release
+        // associated with an EXE while the download is running.
+        if self.job.is_none() && self.probe.as_ref().is_some_and(Task::done) {
+            let result = self
+                .probe
+                .take()
+                .and_then(|p| p.join(0))
+                .unwrap_or(Err(Failure::Network));
+            let action = self.checked(now, auto, result.as_ref().map(|(r, _)| *r).map_err(|e| *e));
+            if let (Action::Offer(_), Ok((_, bytes))) = (&action, result) {
+                // Save only the already verified original bytes. An unwritable
+                // portable folder must not disable updates in this session.
+                if let Ok(text) = core::str::from_utf8(&bytes) {
+                    os::atomic_report(CACHE, text);
+                }
+            }
+            return action;
         }
         if !self.job.as_ref().is_some_and(Task::done) {
             return Action::Quiet;
@@ -184,7 +241,6 @@ impl Updater {
         match result {
             #[cfg(feature = "airpods-bridge")]
             Some(Response::Wizard(result)) => Action::Wizard(result),
-            Some(Response::Checked(result)) => self.checked(now, auto, result),
             Some(Response::Downloaded(Ok(bytes))) => {
                 if let Some(swap) = self.available.and_then(|r| Handoff::replace(r, &bytes)) {
                     Action::Switch(swap)
@@ -203,6 +259,59 @@ mod tests {
     use super::*;
     fn sample(version: &str) -> Release {
         Release::sample(Version::parse(version).unwrap())
+    }
+    #[test]
+    fn menu_resume_and_retry_share_one_clock() {
+        let mut u = Updater::new(123);
+        assert!(!u.due(10122, true));
+        assert!(u.due(10123, true));
+        u.checked(11000, true, Ok(sample(CURRENT)));
+        let later = 11000 + 900_000;
+        u.refresh_if_stale(later - 1, true);
+        u.refresh_if_stale(later, false);
+        assert!(!u.busy());
+        assert!(!u.due(11000 + 10_800_000 - 1, true));
+        assert!(u.due(11000 + 10_800_000, true));
+        // A second resume while a probe is in flight must reuse its result.
+        u.probe = Task::spawn(|| Err(Failure::Network));
+        assert!(u.busy());
+        u.refresh_if_stale(later, true);
+        assert_eq!(u.next, later);
+        assert!(!u.due(later, true));
+        assert!(u.probe.take().unwrap().join(2000).unwrap().is_err());
+        u.checked(later, true, Err(Failure::Network));
+        u.refresh_if_stale(later + 299_999, true);
+        assert!(!u.busy());
+        assert!(!u.due(later + 299_999, true));
+        assert!(u.due(later + 300_000, true));
+    }
+    #[test]
+    fn cached_offer_survives_failed_checks_and_never_repeats_its_notice() {
+        let mut u = Updater::new(0);
+        let r = sample("65535.0.2");
+        u.available = Some(r);
+        u.probe = Task::spawn(|| Err(Failure::Network));
+        assert_eq!(u.view(), View::Available(r.version));
+        assert!(u.check(true));
+        assert!(u.probe.take().unwrap().join(2000).unwrap().is_err());
+        assert!(matches!(u.checked(12, true, Ok(r)), Action::Quiet));
+        u.manual = false;
+        let mut changed = r;
+        changed.len += 1;
+        for result in [
+            Err(Failure::Network),
+            Err(Failure::Authenticity),
+            Ok(sample("65535.0.1")),
+            Ok(changed),
+        ] {
+            assert!(matches!(u.checked(13, true, result), Action::Quiet));
+            assert_eq!(u.available, Some(r));
+        }
+        assert_eq!(u.view(), View::Available(r.version));
+        assert!(matches!(
+            u.checked(18, true, Ok(sample("65535.0.3"))),
+            Action::Offer(_)
+        ));
     }
     #[test]
     fn checks_are_bounded_silent_and_optional() {
@@ -227,8 +336,8 @@ mod tests {
             u.checked(210, true, Ok(sample(CURRENT))),
             Action::Quiet
         ));
-        assert!(!u.due(210 + DAY - 1, true));
-        assert!(u.due(210 + DAY, true));
+        assert!(!u.due(210 + BACKGROUND - 1, true));
+        assert!(u.due(210 + BACKGROUND, true));
     }
     #[test]
     fn one_offer_per_version_and_manual_feedback_without_downloading() {
@@ -243,13 +352,15 @@ mod tests {
             u.checked(3, false, Err(Failure::Network)),
             Action::Error(Failure::Network)
         ));
-        assert!(matches!(u.checked(4, false, Ok(next)), Action::Offer(_)));
+        assert!(matches!(u.checked(4, false, Ok(next)), Action::Quiet));
         assert!(matches!(
             u.checked(5, false, Ok(sample(CURRENT))),
-            Action::UpToDate
+            Action::Error(Failure::Authenticity)
         ));
-        assert!(!u.download());
-        assert_eq!(u.view(), View::Idle);
+        assert_eq!(u.view(), View::Available(next.version));
+        let later = sample("65535.0.2");
+        assert!(matches!(u.checked(6, true, Ok(later)), Action::Offer(_)));
+        assert_eq!(u.view(), View::Available(later.version));
     }
     #[test]
     #[ignore = "verify a signed local release in TRAYPODS_RELEASE, without running it"]
@@ -259,6 +370,12 @@ mod tests {
         let release = Release::read(&data).expect("publisher signature");
         assert_eq!(release.version.label(), CURRENT);
         assert!(!release.newer());
+        assert_eq!(restore(&data, "0.1.18"), Some(release));
+        assert_eq!(restore(&data, CURRENT), None);
+        let mut altered = data.clone();
+        altered[25] ^= 1;
+        assert_eq!(restore(&altered, "0.1.18"), None);
+        assert_eq!(restore(&data[..data.len() - 1], "0.1.18"), None);
         let mut bytes = std::fs::read(path.join("TrayPods.exe")).unwrap();
         assert!(release.matches(&bytes));
         bytes[100] ^= 1;

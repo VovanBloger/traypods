@@ -305,6 +305,7 @@ pub struct Ui {
     pub host: HWND,
     pub screen: HWND,
     icon: HICON,
+    marked: bool,
     pub taskbar: u32,
     pub shell_ok: bool,
     pub release: View,
@@ -373,6 +374,7 @@ impl Ui {
                 host,
                 screen,
                 icon,
+                marked: false,
                 taskbar: RegisterWindowMessageW(w!("TaskbarCreated")),
                 shell_ok: false,
                 v4: false,
@@ -419,8 +421,32 @@ impl Ui {
         data.hIcon = self.icon;
         data.uCallbackMessage = TRAY;
         data.uFlags = NIF_ICON | NIF_TIP | NIF_MESSAGE | NIF_SHOWTIP;
-        put(&mut data.szTip, "TrayPods · Аудиовыходы");
+        put(
+            &mut data.szTip,
+            if self.marked {
+                "TrayPods · Доступно обновление"
+            } else {
+                "TrayPods · Аудиовыходы"
+            },
+        );
         data
+    }
+    pub fn mark_update(&mut self) {
+        if self.marked {
+            return;
+        }
+        self.marked = true;
+        unsafe {
+            let n = GetSystemMetricsForDpi(SM_CXSMICON, GetDpiForSystem()).max(16);
+            if let Some(badge) = Canvas::update_icon(self.icon, n) {
+                DestroyIcon(core::mem::replace(&mut self.icon, badge));
+            }
+            if self.shell_ok {
+                let mut data = self.data();
+                data.uFlags = NIF_ICON | NIF_TIP | NIF_SHOWTIP;
+                self.shell_ok = Shell_NotifyIconW(NIM_MODIFY, &data) != 0;
+            }
+        }
     }
     pub fn tray(&mut self) {
         let mut d = self.data();
@@ -1515,6 +1541,51 @@ pub(crate) fn motion(elapsed: u64, remaining: u64) -> (f32, u8) {
 mod tests {
     use super::*;
     use crate::models::Appearance;
+    #[test]
+    fn badge_keeps_the_original_tray_identity_at_all_sizes() {
+        let mut ui = Ui::new().unwrap();
+        ui.offscreen = true;
+        unsafe {
+            for n in [16, 20, 24, 32, 48] {
+                let marked = Canvas::update_icon(ui.icon, n).unwrap();
+                let mut info = ICONINFO::default();
+                assert_ne!(GetIconInfo(marked, &mut info), 0);
+                let color = Glyph(info.hbmColor);
+                let _mask = Glyph(info.hbmMask);
+                let dc = CreateCompatibleDC(null_mut());
+                let mut bitmap = BITMAPINFO::default();
+                bitmap.bmiHeader.biSize = 40;
+                bitmap.bmiHeader.biWidth = n;
+                bitmap.bmiHeader.biHeight = -n;
+                bitmap.bmiHeader.biPlanes = 1;
+                bitmap.bmiHeader.biBitCount = 32;
+                let mut pixels = vec![0u32; (n * n) as usize];
+                let rows = GetDIBits(
+                    dc,
+                    color.0,
+                    0,
+                    n as u32,
+                    pixels.as_mut_ptr().cast(),
+                    &mut bitmap,
+                    DIB_RGB_COLORS,
+                );
+                DeleteDC(dc);
+                DestroyIcon(marked);
+                assert_eq!(rows, n);
+                let c = n * 4 / 5;
+                assert_eq!(pixels[(c * n + c) as usize] & 0xffffff, 0x48f2b2);
+                assert!(pixels[(n * n / 2 + n / 2) as usize] >> 24 > 0);
+                assert_eq!(pixels[0] >> 24, 0);
+            }
+        }
+        let original = ui.data();
+        ui.mark_update();
+        let once = ui.data();
+        assert_ne!(once.hIcon, original.hIcon);
+        assert_eq!(once.uID, original.uID);
+        ui.mark_update();
+        assert_eq!(once.hIcon, ui.data().hIcon);
+    }
     #[test]
     fn volume_reuses_one_icon_until_hide_or_change_of_device() {
         let mut ui = Ui::new().unwrap();

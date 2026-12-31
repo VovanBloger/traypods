@@ -182,6 +182,57 @@ impl Drop for Glyph {
     }
 }
 impl Canvas {
+    /// Overlay a mint dot on the actual system-size tray icon. The normal
+    /// icon has no extra bitmap or timer. CreateIconIndirect copies both DIBs.
+    pub(crate) fn update_icon(icon: HICON, n: i32) -> Option<HICON> {
+        if !(16..=128).contains(&n) {
+            return None;
+        }
+        let mut c = Self::new(n, n, 96)?;
+        c.pixels().fill(0);
+        unsafe {
+            if DrawIconEx(c.dc, 0, 0, icon, n, n, 0, null_mut(), DI_NORMAL) == 0 {
+                return None;
+            }
+            GdiFlush();
+        }
+        let radius = n as f32 * 0.154;
+        let rim = n as f32 * 0.055;
+        let center = n as f32 - radius - rim;
+        for (i, pixel) in c.pixels().iter_mut().enumerate() {
+            let x = (i as i32 % n) as f32 + 0.5 - center;
+            let y = (i as i32 / n) as f32 + 0.5 - center;
+            let dist = art::sqrt(x * x + y * y);
+            for (r, color) in [(radius + rim, 0xff232033u32), (radius, 0xff48f2b2u32)] {
+                let a = ((r + 0.5 - dist).clamp(0.0, 1.0) * 255.0) as u32;
+                if a == 0 {
+                    continue;
+                }
+                let mut next = 0;
+                for shift in [0, 8, 16, 24] {
+                    let from = (*pixel >> shift) & 255;
+                    let to = (color >> shift) & 255;
+                    next |= ((from * (255 - a) + to * a + 127) / 255) << shift;
+                }
+                *pixel = next;
+            }
+        }
+        unsafe {
+            SelectObject(c.dc, c.old);
+            let mask = Glyph(CreateBitmap(n, n, 1, 1, core::ptr::null()));
+            if mask.0.is_null() {
+                return None;
+            }
+            let result = CreateIconIndirect(&ICONINFO {
+                fIcon: 1,
+                hbmMask: mask.0,
+                hbmColor: c.bmp,
+                ..Default::default()
+            });
+            (!result.is_null()).then_some(result)
+        }
+    }
+
     #[cfg(test)]
     pub(crate) fn sample_dc(width: i32, height: i32, paint: impl FnOnce(HDC)) -> Vec<u32> {
         let mut c = Self::new(width, height, 96).unwrap();

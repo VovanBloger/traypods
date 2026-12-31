@@ -139,7 +139,12 @@ impl App {
             AudioEvents::start()
         };
         let mut failed = 0;
+        let mut updater = Updater::new(os::clock());
         if mode == Mode::Normal {
+            updater.restore_cache();
+            if matches!(updater.view(), update::View::Available(_)) {
+                ui.mark_update();
+            }
             ui.tray();
             failed = ui.register(&settings, &list);
         }
@@ -154,7 +159,7 @@ impl App {
             fake_level: None,
             last_level: None,
             updates: VolumeUpdates::default(),
-            updater: Updater::new(os::clock()),
+            updater,
             picker: None,
             #[cfg(feature = "airpods-controls")]
             mode_change: None,
@@ -1094,7 +1099,10 @@ impl App {
                 &format!("TrayPods {}", update::CURRENT),
                 "У вас последняя версия",
             ),
-            Action::Offer(version) => self.ui.release_notice(&version.label()),
+            Action::Offer(version) => {
+                self.ui.mark_update();
+                self.ui.release_notice(&version.label());
+            }
             Action::Error(failure) => self.status(
                 "Обновление не выполнено",
                 match failure {
@@ -1163,7 +1171,10 @@ impl App {
             return true;
         }
         self.dismiss();
-        self.refresh(os::clock(), false);
+        let now = os::clock();
+        self.updater
+            .refresh_if_stale(now, self.settings.auto_updates);
+        self.refresh(now, false);
         self.ui.release = self.updater.view();
         self.ui.startup = crate::startup::current();
         let (cmd, cycle) = self.ui.menu(
@@ -1442,6 +1453,8 @@ impl App {
                 ui::RESUME if matches!(self.mode, Mode::Demo(..)) => return false,
                 ui::RESUME => {
                     self.paused = false;
+                    self.updater
+                        .refresh_if_stale(now, self.settings.auto_updates);
                     #[cfg(feature = "airpods-controls")]
                     self.cancel_mode();
                     self.next_scan = 0;

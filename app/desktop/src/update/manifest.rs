@@ -96,7 +96,7 @@ fn authentic(bytes: &[u8], signature: &[u8; 64], public: &[u8; 72]) -> bool {
     }
 }
 
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub(super) struct Release {
     pub version: Version,
     pub len: usize,
