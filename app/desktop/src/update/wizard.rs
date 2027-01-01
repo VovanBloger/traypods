@@ -8,9 +8,9 @@ use super::{
 use core::ptr::null_mut;
 use windows_sys::Win32::Storage::FileSystem::{ReadFile, FILE_SHARE_READ};
 
-pub(super) const VERSION: &str = "0.1.20";
-const SIZE: usize = 386560;
-const PIN: &str = "39c73ab0b40d2a8edc4fbe2e806da1a4be6cc6b3406fb916933286b2afe9420e";
+pub(super) const VERSION: &str = "0.1.21";
+const SIZE: usize = 387584;
+const PIN: &str = "5af63d9b6bd5b5660cb082224df477c6e598c3636321b4a7db608e905ecca37b";
 fn valid(data: &[u8]) -> bool {
     data.len() == SIZE && hash(data).is_some_and(|digest| Some(digest) == unhex(PIN))
 }

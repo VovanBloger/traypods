@@ -43,6 +43,30 @@ fn language_round_trip_in_scratch_copy() {
         assert_eq!(app.ui.style, initial.style);
         assert_eq!(app.settings.rules, initial.rules);
     }
+    // The actual tray command changes only this setting; loading the next
+    // session from the same folder must keep it even after a language change.
+    for automatic in [false, true, false] {
+        let mut expected = app.settings.clone();
+        expected.auto_updates = automatic;
+        assert!(app.finish_menu(ui::UPDATE_AUTO, None));
+        assert_eq!(app.settings, expected);
+        assert_eq!(Settings::load().encode(), expected.encode());
+        assert_eq!(app.current, current);
+        assert_eq!(app.fake_level, Some((42, false)));
+        assert!(!app.updater.busy());
+    }
+    assert!(app.finish_menu(ui::LANGUAGE + 1, None));
+    assert!(!Settings::load().auto_updates);
+    assert!(app.finish_menu(ui::LANGUAGE + 2, None));
+    assert!(!Settings::load().auto_updates);
+    // A fresh test process also has to read manual mode; it cannot reuse
+    // the fixture's in-memory settings. Only the isolated test EXE runs.
+    let child = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--ignored", "manual_update_preference_on_cold_start"])
+        .output()
+        .unwrap();
+    assert!(child.status.success());
+    assert!(String::from_utf8_lossy(&child.stdout).contains("1 passed"));
     // Saving failed -> leave both runtime selection and disk contents in English.
     use std::os::windows::fs::OpenOptionsExt;
     let bytes = std::fs::read(&file).unwrap();
@@ -55,6 +79,9 @@ fn language_round_trip_in_scratch_copy() {
     assert_eq!(active(), 1);
     assert_eq!(app.settings.language, Language::EN);
     assert_eq!(std::fs::read(&file).unwrap(), bytes);
+    assert!(app.finish_menu(ui::UPDATE_AUTO, None));
+    assert!(!app.settings.auto_updates);
+    assert_eq!(std::fs::read(&file).unwrap(), bytes);
     assert_eq!(
         app.ui.popup.content.as_ref().unwrap().title,
         "Couldn't save settings"
@@ -62,7 +89,23 @@ fn language_round_trip_in_scratch_copy() {
     assert_eq!(app.current, current);
     assert_eq!(app.fake_level, Some((42, false)));
     drop(lock);
+    assert!(app.finish_menu(ui::UPDATE_AUTO, None));
+    assert!(Settings::load().auto_updates);
     assert!(app.finish_menu(ui::LANGUAGE, None));
     assert_eq!(active(), 0);
     assert_eq!(std::fs::read(&file).unwrap(), initial.encode().as_bytes());
+}
+
+#[test]
+#[ignore = "invoked by language_round_trip_in_scratch_copy, synthetic preferences only"]
+fn manual_update_preference_on_cold_start() {
+    let file = std::path::PathBuf::from(os::app_path("TrayPods.ini").unwrap());
+    assert_eq!(file.parent().unwrap().file_name().unwrap(), "language-test");
+    let settings = Settings::load();
+    assert_eq!(settings.language, Language::EN);
+    assert!(!settings.auto_updates);
+    let mut u = crate::update::Updater::new(0);
+    u.refresh_if_stale(u64::MAX, settings.auto_updates);
+    let _ = u.poll(u64::MAX, settings.auto_updates);
+    assert!(!u.busy());
 }

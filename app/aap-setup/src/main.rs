@@ -22,6 +22,8 @@ extern crate alloc;
 mod i18n;
 #[cfg(feature = "bench")]
 mod bench;
+#[cfg(any(test, feature = "windows-setup"))]
+mod dialog_text;
 mod digest;
 #[cfg(all(test, feature = "bench", feature = "bundle"))]
 mod disk_tests;

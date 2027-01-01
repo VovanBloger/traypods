@@ -262,6 +262,32 @@ mod tests {
         Release::sample(Version::parse(version).unwrap())
     }
     #[test]
+    fn manual_only_ignores_all_automatic_triggers_and_late_results() {
+        let mut u = Updater::new(1);
+        let deadlines = (u.next, u.interactive);
+        for now in [1, deadlines.0, deadlines.1, u64::MAX] {
+            u.refresh_if_stale(now, false);
+            assert!(matches!(u.poll(now, false), Action::Quiet));
+            assert!(!u.busy());
+            assert_eq!((u.next, u.interactive), deadlines);
+        }
+        let newer = sample("65535.0.1");
+        assert!(matches!(u.checked(10, false, Ok(newer)), Action::Quiet));
+        assert_eq!(u.view(), View::Idle);
+        // Reuse an in-flight synthetic response instead of contacting GitHub.
+        u.probe = Task::spawn(move || Ok((newer, Vec::new())));
+        assert!(u.probe.is_some());
+        assert!(u.check(true));
+        let (release, _) = u.probe.take().unwrap().join(2000).unwrap().unwrap();
+        assert!(matches!(
+            u.checked(11, false, Ok(release)),
+            Action::Offer(_)
+        ));
+        assert_eq!(u.view(), View::Available(newer.version));
+        assert!(!u.due(u64::MAX, false));
+        assert!(u.due(u64::MAX, true));
+    }
+    #[test]
     fn menu_resume_and_retry_share_one_clock() {
         let mut u = Updater::new(123);
         assert!(!u.due(10122, true));

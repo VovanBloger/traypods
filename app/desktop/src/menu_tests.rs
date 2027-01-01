@@ -198,7 +198,7 @@ fn startup_checkmark_tracks_the_shortcut_independently_of_updates_and_devices() 
             ui.startup = state;
             let menu = fixture(&ui, theme, dpi);
             let prefs = submenu(&menu, menu.root(), "Настройки");
-            let updates = submenu(&menu, prefs, "Обновления");
+            let updates = submenu(&menu, prefs, "Обновления  ·  Автопроверка вкл.");
             unsafe {
                 let status = GetMenuState(prefs, STARTUP, MF_BYCOMMAND);
                 assert_ne!(status, u32::MAX);
@@ -224,7 +224,7 @@ fn updates_offer_one_action_and_disable_busy_items() {
             let menu = fixture(&ui, theme, 120);
             let root = menu.root();
             let prefs = submenu(&menu, root, "Настройки");
-            let update = submenu(&menu, prefs, "Обновления");
+            let update = submenu(&menu, prefs, "Обновления  ·  Автопроверка вкл.");
             let offer: Vec<_> = menu
                 .style
                 .as_ref()
@@ -303,7 +303,7 @@ fn device_options_are_separate_from_global_settings_and_exit_is_text_only() {
             "",
             "Запускать вместе с Windows",
             "Папка приложения",
-            "Обновления",
+            "Обновления  ·  Автопроверка вкл.",
             "Язык / Language"
         ]
     );
@@ -315,7 +315,7 @@ fn device_options_are_separate_from_global_settings_and_exit_is_text_only() {
         assert_eq!(GetMenuState(prefs, STARTUP, MF_BYCOMMAND) & MF_CHECKED, 0);
     }
     let folder = submenu(&menu, prefs, "Папка приложения");
-    let updates = submenu(&menu, prefs, "Обновления");
+    let updates = submenu(&menu, prefs, "Обновления  ·  Автопроверка вкл.");
     unsafe {
         assert_eq!(GetMenuItemCount(folder), 2);
         assert_eq!(GetMenuItemID(folder, 0), OPEN_FOLDER);
@@ -503,7 +503,7 @@ fn review_menu() {
                     "folder",
                 ),
                 (
-                    submenu(&menu, opts, "Обновления"),
+                    submenu(&menu, opts, "Обновления  ·  Автопроверка вкл."),
                     "Проверить сейчас",
                     "updates",
                 ),

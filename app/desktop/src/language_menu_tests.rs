@@ -15,7 +15,10 @@ fn bilingual_menu_command_ids_icons_checks_and_layout() {
     ] {
         language.apply();
         for theme in [Theme::Light, Theme::Dark] {
-            for dpi in [96, 120, 144, 192] {
+            for (dpi, auto) in [96, 120, 144, 192]
+                .into_iter()
+                .flat_map(|dpi| [(dpi, true), (dpi, false)])
+            {
                 #[cfg(feature = "airpods-controls")]
                 ui.mode_dpi.set(Some(dpi));
                 let (mut settings, mut devices) = endpoints(theme);
@@ -23,6 +26,7 @@ fn bilingual_menu_command_ids_icons_checks_and_layout() {
                 devices[4].name = "Монитор A & B".into();
                 settings.language = language;
                 settings.island = true;
+                settings.auto_updates = auto;
                 let native = ui
                     .build_menu(
                         &devices,
@@ -50,7 +54,12 @@ fn bilingual_menu_command_ids_icons_checks_and_layout() {
                 let others = submenu(&menu, root, tr!(OtherOutputs));
                 let choose = submenu(&menu, prefs, tr!(Language));
                 let card = submenu(&menu, prefs, tr!(Card));
-                let updates = submenu(&menu, prefs, tr!(Updates));
+                let updates_title = if auto {
+                    tr!(UpdatesAuto)
+                } else {
+                    tr!(UpdatesManual)
+                };
+                let updates = submenu(&menu, prefs, updates_title);
                 let volume = submenu(&menu, prefs, tr!(Volume));
                 let cycle = submenu(&menu, prefs, tr!(CycleSettings));
                 let mini = menu.native.options_for(root, 1).unwrap();
@@ -120,6 +129,19 @@ fn bilingual_menu_command_ids_icons_checks_and_layout() {
                 );
                 menu.with_owner(ui.host, || unsafe {
                     assert_ne!(GetMenuState(root, FIRST, MF_BYCOMMAND) & MF_CHECKED, 0);
+                    let state = GetMenuState(updates, UPDATE_AUTO, MF_BYCOMMAND);
+                    assert_ne!(state, u32::MAX);
+                    assert_eq!(state & MF_CHECKED != 0, auto);
+                    assert_eq!(
+                        GetMenuState(updates, UPDATE_CHECK, MF_BYCOMMAND)
+                            & (MF_DISABLED | MF_GRAYED),
+                        0
+                    );
+                    assert_ne!(tr!(UpdatesAuto), tr!(UpdatesManual));
+                    assert!(style
+                        .rows
+                        .iter()
+                        .any(|r| r.menu == updates && title(r) == tr!(AutoCheck)));
                     for (i, option) in Language::ALL.into_iter().enumerate() {
                         let state = GetMenuState(choose, LANGUAGE + i as u32, MF_BYCOMMAND);
                         assert_ne!(state, u32::MAX);
@@ -151,7 +173,12 @@ fn bilingual_menu_command_ids_icons_checks_and_layout() {
                             (mini, "", "mini"),
                             (updates, "", "updates"),
                         ] {
-                            let prefix = format!("lang-{code}-{}-{dpi}-{id}", theme.token());
+                            if !auto && !matches!(id, "settings" | "updates") {
+                                continue;
+                            }
+                            let suffix = if auto { "" } else { "-manual" };
+                            let prefix =
+                                format!("lang-{code}-{}-{dpi}-{id}{suffix}", theme.token());
                             render(
                                 &ui,
                                 &menu,
@@ -167,5 +194,5 @@ fn bilingual_menu_command_ids_icons_checks_and_layout() {
         }
     }
     ui.registered.clear();
-    assert_eq!(seen, 24);
+    assert_eq!(seen, 48);
 }

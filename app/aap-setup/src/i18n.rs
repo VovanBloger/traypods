@@ -109,17 +109,27 @@ mod tests {
             assert_eq!(active() as usize, i);
             assert!(tr!(PairCount, 7).contains('7'));
             assert!(tr!(UpgradeBody).contains("USB"));
-            assert!(tr!(InstallRisk).contains("WinUSB"));
-            assert!(tr!(InstallRisk).contains("USB 3.0"));
-            assert!(tr!(Consent).contains("Bluetooth"));
-            assert!(tr!(UpgradeTitle).contains("0.9.7.4"));
-            assert!(tr!(UpgradeTitle).contains("0.9.8.1"));
+            for warning in [tr!(InstallRisk), tr!(Consent)] {
+                assert!(warning.contains("Bluetooth") && warning.contains("USB"));
+            }
+            assert!(tr!(InstallDetails).contains("WinUSB"));
+            assert!(tr!(InstallDetails).contains("USB 3.0"));
+            assert!(tr!(UpgradeBody).contains("0.9.7.4"));
+            assert!(tr!(UpgradeBody).contains("0.9.8.1"));
+            assert!(tr!(RestoreUsbTitle).contains("0.9.7.4"));
+            assert!(tr!(ResumeBody).contains("Bluetooth"));
+            assert!(tr!(RecoveryBody).contains("Bluetooth"));
+            assert_ne!(tr!(ShowDetails), tr!(HideDetails));
+            assert!(tr!(ErrorReboot).contains("AirPods"));
+            assert!(!tr!(ErrorReboot).contains("USBip"));
         }
         Language::EN.apply();
-        assert_eq!(tr!(Install), "Install");
-        assert_eq!(tr!(RestoreUsbAction), "Continue rollback");
+        assert_eq!(tr!(ConfirmAction), "Install module");
+        assert_eq!(tr!(ResumeAction), "Resume setup");
+        assert_eq!(tr!(ShowDetails), "Show details");
         Language::RU.apply();
-        assert_eq!(tr!(Install), "Установить");
-        assert_eq!(tr!(RestoreUsbAction), "Продолжить возврат");
+        assert_eq!(tr!(ConfirmAction), "Установить модуль");
+        assert_eq!(tr!(ResumeAction), "Продолжить установку");
+        assert_eq!(tr!(ShowDetails), "Подробнее");
     }
 }

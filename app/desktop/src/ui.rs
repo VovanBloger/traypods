@@ -1277,7 +1277,12 @@ impl Ui {
         if !folder.0.is_null() {
             return None;
         }
-        prefs.sub(&mut updates, tr!(Updates));
+        let updates_title = if s.auto_updates {
+            tr!(UpdatesAuto)
+        } else {
+            tr!(UpdatesManual)
+        };
+        prefs.sub(&mut updates, updates_title);
         if !updates.0.is_null() {
             return None;
         }
@@ -1354,7 +1359,14 @@ impl Ui {
             let folder = GetSubMenu(prefs, 9 + shift);
             assert_eq!(title(folder, 0), "Открыть в Проводнике");
             assert_eq!(title(folder, 1), "Перенести в другую папку…");
-            assert_eq!(title(prefs, 10 + shift), "Обновления");
+            assert_eq!(
+                title(prefs, 10 + shift),
+                if s.auto_updates {
+                    tr!(UpdatesAuto)
+                } else {
+                    tr!(UpdatesManual)
+                }
+            );
             assert_eq!(title(prefs, 0), "Переключение выходов");
             let mut result = Vec::new();
             assert_eq!(

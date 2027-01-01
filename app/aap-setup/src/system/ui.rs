@@ -1,6 +1,7 @@
 //! No unattended mode. Only the preview button requests a standard Windows UAC prompt.
 //! The administrator must read the warning and opt in on the lab machine.
 use super::{files, local, security, text, wide, Handle, System};
+use crate::dialog_text;
 use crate::handoff::{self, Review};
 use crate::{
     engine::{self, Fault, Machine, Outcome, Res},
@@ -154,41 +155,80 @@ unsafe extern "system" fn confirm_tick(
     }
     0
 }
-fn confirm(title: &str, detail: &str, action: &str) -> Res<bool> {
-    let head = wide(title);
-    let body = wide(detail);
-    let label = wide(action);
-    let consent = wide(tr!(Consent));
-    let button = TASKDIALOG_BUTTON {
-        nButtonID: CONFIRM,
-        pszButtonText: label.as_ptr(),
-    };
-    let title = wide(tr!(WizardTitle));
-    let cfg = TASKDIALOGCONFIG {
-        cbSize: size_of::<TASKDIALOGCONFIG>() as u32,
-        pszWindowTitle: title.as_ptr(),
-        dwFlags: TDF_ALLOW_DIALOG_CANCELLATION | TDF_USE_COMMAND_LINKS,
-        Anonymous1: TASKDIALOGCONFIG_0 {
-            pszMainIcon: TD_WARNING_ICON,
-        },
-        dwCommonButtons: TDCBF_CANCEL_BUTTON,
-        nDefaultButton: IDCANCEL,
-        pszMainInstruction: head.as_ptr(),
-        pszContent: body.as_ptr(),
-        pszVerificationText: consent.as_ptr(),
-        cButtons: 1,
-        pButtons: &button,
-        cxWidth: 276,
-        pfCallback: Some(confirm_tick),
-        ..Default::default()
-    };
-    let (mut choice, mut accept) = (0, 0);
-    if unsafe { TaskDialogIndirect(&cfg, &mut choice, null_mut(), &mut accept) } < 0 {
-        return Err(Fault::Permission);
-    }
-    Ok(choice == CONFIRM && accept == 1)
+// Keep all three buffers alive until the synchronous native dialog closes.
+// With no extra information Windows omits the expander altogether.
+struct Details {
+    text: Vec<u16>,
+    show: Vec<u16>,
+    hide: Vec<u16>,
 }
-fn info(title: &str, body: &str, warning: bool) {
+impl Details {
+    fn new(text: &str) -> Self {
+        Self {
+            text: wide(text),
+            show: wide(tr!(ShowDetails)),
+            hide: wide(tr!(HideDetails)),
+        }
+    }
+    fn config(&self) -> TASKDIALOGCONFIG {
+        if self.text.len() <= 1 {
+            return TASKDIALOGCONFIG::default();
+        }
+        TASKDIALOGCONFIG {
+            pszExpandedInformation: self.text.as_ptr(),
+            pszCollapsedControlText: self.show.as_ptr(),
+            pszExpandedControlText: self.hide.as_ptr(),
+            ..Default::default()
+        }
+    }
+}
+
+enum Prompt {
+    Review,
+    Confirm,
+}
+impl Prompt {
+    fn ask(self, title: &str, body: &str, action: &str, more: &str) -> Res<bool> {
+        let head = wide(title);
+        let body = wide(body);
+        let label = wide(action);
+        let consent = wide(tr!(Consent));
+        let button = TASKDIALOG_BUTTON {
+            nButtonID: CONFIRM,
+            pszButtonText: label.as_ptr(),
+        };
+        let title = wide(tr!(WizardTitle));
+        let details = Details::new(more);
+        let mut cfg = TASKDIALOGCONFIG {
+            cbSize: size_of::<TASKDIALOGCONFIG>() as u32,
+            pszWindowTitle: title.as_ptr(),
+            dwFlags: TDF_ALLOW_DIALOG_CANCELLATION | TDF_USE_COMMAND_LINKS,
+            dwCommonButtons: TDCBF_CANCEL_BUTTON,
+            nDefaultButton: IDCANCEL,
+            pszMainInstruction: head.as_ptr(),
+            pszContent: body.as_ptr(),
+            cButtons: 1,
+            pButtons: &button,
+            cxWidth: 276,
+            ..details.config()
+        };
+        match self {
+            Self::Review => cfg.pfCallback = Some(shield),
+            Self::Confirm => {
+                cfg.Anonymous1.pszMainIcon = TD_WARNING_ICON;
+                cfg.pszVerificationText = consent.as_ptr();
+                cfg.pfCallback = Some(confirm_tick);
+            }
+        }
+        let (mut choice, mut accept) = (0, 0);
+        if unsafe { TaskDialogIndirect(&cfg, &mut choice, null_mut(), &mut accept) } < 0 {
+            return Err(Fault::Permission);
+        }
+        Ok(choice == CONFIRM && (matches!(self, Self::Review) || accept == 1))
+    }
+}
+fn info(title: &str, body: &str, warning: bool, more: &str) {
+    let details = Details::new(more);
     let head = wide(title);
     let detail = wide(body);
     let title = wide(tr!(WizardTitle));
@@ -207,7 +247,7 @@ fn info(title: &str, body: &str, warning: bool) {
         pszMainInstruction: head.as_ptr(),
         pszContent: detail.as_ptr(),
         cxWidth: 270,
-        ..Default::default()
+        ..details.config()
     };
     unsafe {
         TaskDialogIndirect(&cfg, null_mut(), null_mut(), null_mut());
@@ -268,7 +308,10 @@ fn pick(list: &Inventory) -> Res<Option<&Choice>> {
     if rows.is_empty() {
         return Err(Fault::NoPair);
     }
-    let labels: Vec<_> = rows.iter().map(|c| wide(&c.label())).collect();
+    let raw: Vec<_> = rows.iter().map(Choice::label).collect();
+    let (names, more) = dialog_text::choices(&raw).ok_or(Fault::Conflict)?;
+    let details = Details::new(&more);
+    let labels: Vec<_> = names.iter().map(|name| wide(name)).collect();
     let buttons: Vec<_> = labels
         .iter()
         .enumerate()
@@ -290,8 +333,8 @@ fn pick(list: &Inventory) -> Res<Option<&Choice>> {
         pszContent: body.as_ptr(),
         cButtons: buttons.len() as u32,
         pButtons: buttons.as_ptr(),
-        cxWidth: 310,
-        ..Default::default()
+        cxWidth: 276,
+        ..details.config()
     };
     let mut button = 0;
     if unsafe { TaskDialogIndirect(&cfg, &mut button, null_mut(), null_mut()) } < 0 {
@@ -319,34 +362,9 @@ unsafe extern "system" fn shield(hwnd: HWND, msg: u32, _: WPARAM, _: LPARAM, _: 
     0
 }
 
-fn offer_install(details: &str, retry: bool) -> Res<bool> {
-    let body = wide(details);
-    let action = wide(tr!(Install));
-    let head = wide(if retry { tr!(Cancelled) } else { tr!(Checked) });
-    let button = TASKDIALOG_BUTTON {
-        nButtonID: CONFIRM,
-        pszButtonText: action.as_ptr(),
-    };
-    let title = wide(tr!(WizardTitle));
-    let cfg = TASKDIALOGCONFIG {
-        cbSize: size_of::<TASKDIALOGCONFIG>() as u32,
-        pszWindowTitle: title.as_ptr(),
-        dwFlags: TDF_ALLOW_DIALOG_CANCELLATION | TDF_USE_COMMAND_LINKS,
-        dwCommonButtons: TDCBF_CANCEL_BUTTON,
-        nDefaultButton: IDCANCEL,
-        pszMainInstruction: head.as_ptr(),
-        pszContent: body.as_ptr(),
-        cButtons: 1,
-        pButtons: &button,
-        cxWidth: 306,
-        pfCallback: Some(shield),
-        ..Default::default()
-    };
-    let mut button_id = 0;
-    if unsafe { TaskDialogIndirect(&cfg, &mut button_id, null_mut(), null_mut()) } < 0 {
-        return Err(Fault::Permission);
-    }
-    Ok(button_id == CONFIRM)
+fn offer_install(body: &str, details: &str, retry: bool) -> Res<bool> {
+    let title = if retry { tr!(Cancelled) } else { tr!(Checked) };
+    Prompt::Review.ask(title, body, tr!(Continue), details)
 }
 
 fn elevate(arg: &str) -> Res<bool> {
@@ -396,7 +414,12 @@ fn inspect() -> Res<Option<Outcome>> {
         unsafe { windows_sys::Win32::Storage::FileSystem::GetFileAttributesW(dir.as_ptr()) }
             != u32::MAX;
     if present || super::scm::tray_present()? {
-        if confirm(tr!(MaintenanceTitle), tr!(MaintenanceBody), tr!(Inspect))? {
+        if Prompt::Review.ask(
+            tr!(MaintenanceTitle),
+            tr!(MaintenanceBody),
+            tr!(Inspect),
+            "",
+        )? {
             elevate("")?;
         }
         return Ok(None);
@@ -428,18 +451,11 @@ fn inspect() -> Res<Option<Outcome>> {
         .check_staged_pair()
         .map_err(|_| Fault::Unsupported)?;
     let (instance, from, to) = profile.adapter();
-    let external = if shared {
-        &format!("{}\n", tr!(ExternalUsb))
-    } else {
-        ""
-    };
-    let details = format!(
-        "{external}{source}\n{instance}\n{from} → {to}\n\n{}",
-        tr!(BeforeUac)
-    );
+    let adapter = format!("{instance}\n{from} → {to}");
+    let (body, details) = dialog_text::review(&source, &adapter, shared);
     handoff::offer(
         Review::new(&data, selected)?,
-        |retry| offer_install(&details, retry),
+        |retry| offer_install(&body, &details, retry),
         elevate,
     )?;
     Ok(None)
@@ -477,8 +493,13 @@ fn request(arg: Option<&[u8]>) -> Res<Option<Outcome>> {
             if let Ok(ref bytes) = data {
                 let e = engine::enroll(bytes)?;
                 let (instance, from, to) = e.adapter();
-                let details = format!("{instance}\n{from} → {to}\n\n{}", tr!(ResumeBody));
-                if confirm(tr!(ResumeTitle), &details, tr!(ResumeAction))? {
+                let details = format!("{}\n\n{instance}\n{from} → {to}", tr!(ResumeDetails));
+                if Prompt::Confirm.ask(
+                    tr!(ResumeTitle),
+                    tr!(ResumeBody),
+                    tr!(ResumeAction),
+                    &details,
+                )? {
                     return execute(|| {
                         let current = resume_plan(&r)?;
                         if &current != bytes {
@@ -489,7 +510,7 @@ fn request(arg: Option<&[u8]>) -> Res<Option<Outcome>> {
                     .map(Some);
                 }
             } else {
-                info(tr!(SelectionMissing), tr!(Reconnect), true);
+                info(tr!(SelectionMissing), tr!(Reconnect), true, "");
             }
         }
         let (head, action) = if r.phase == Phase::Ready {
@@ -498,15 +519,16 @@ fn request(arg: Option<&[u8]>) -> Res<Option<Outcome>> {
             (tr!(Interrupted), tr!(RecoverAction))
         };
         if r.shared.is_some_and(|x| x.upgrade)
-            && !confirm(
+            && !Prompt::Confirm.ask(
                 tr!(RestoreUsbTitle),
                 tr!(RestoreUsbBody),
                 tr!(RestoreUsbAction),
+                "",
             )?
         {
             return Ok(None);
         }
-        if !confirm(head, tr!(RecoveryBody), action)? {
+        if !Prompt::Confirm.ask(head, tr!(RecoveryBody), action, tr!(RecoveryDetails))? {
             return Ok(None);
         }
         return execute(|| {
@@ -527,7 +549,7 @@ fn request(arg: Option<&[u8]>) -> Res<Option<Outcome>> {
         if let Some(key) = review {
             key.require_manual(&data)?;
         }
-        (data, None, alloc::string::String::from(tr!(ManualSource)))
+        (data, None, alloc::string::String::from(tr!(PlanSource)))
     } else {
         inventory = discover()?;
         let row = match review {
@@ -547,7 +569,12 @@ fn request(arg: Option<&[u8]>) -> Res<Option<Outcome>> {
     let body = engine::preview(&sys, &data)?;
     let usage = match sys.1 {
         Some(x) if x.upgrade => {
-            if !confirm(tr!(UpgradeTitle), tr!(UpgradeBody), tr!(UpgradeAction))? {
+            if !Prompt::Confirm.ask(
+                tr!(UpgradeTitle),
+                tr!(UpgradeBody),
+                tr!(UpgradeAction),
+                tr!(UpgradeDetails),
+            )? {
                 return Ok(None);
             }
             tr!(UpgradeSummary)
@@ -555,8 +582,8 @@ fn request(arg: Option<&[u8]>) -> Res<Option<Outcome>> {
         Some(_) => tr!(ReuseSummary),
         None => tr!(InstallSummary),
     };
-    let risk = format!("{usage}\n{source}\n{body}\n\n{}", tr!(InstallRisk));
-    if !confirm(tr!(ConfirmTitle), &risk, tr!(ConfirmAction))? {
+    let (risk, details) = dialog_text::install(&source, &body, usage);
+    if !Prompt::Confirm.ask(tr!(ConfirmTitle), &risk, tr!(ConfirmAction), &details)? {
         return Ok(None);
     }
     execute(|| {
@@ -570,6 +597,17 @@ fn request(arg: Option<&[u8]>) -> Res<Option<Outcome>> {
         engine::confirmed(&mut sys, &data, &current, fresh()?)
     })
     .map(Some)
+}
+fn diagnostics(err: Fault) -> &'static str {
+    match err {
+        Fault::ExternalUsbip => tr!(UsbipRequirements),
+        Fault::NoPair => tr!(AdapterRequirements),
+        Fault::Inventory => tr!(InventoryDetails),
+        Fault::Plan => tr!(PlanDetails),
+        Fault::Unsupported => tr!(WindowsRequirements),
+        Fault::Driver => tr!(DriverDetails),
+        _ => "",
+    }
 }
 fn describe(err: Fault) -> &'static str {
     match err {
@@ -596,17 +634,17 @@ fn describe(err: Fault) -> &'static str {
     }
 }
 pub fn run(arg: Option<&[u8]>) -> i32 {
-    let (title, body, code) = match crate::i18n::select(arg).and_then(request) {
+    let (title, body, code, more) = match crate::i18n::select(arg).and_then(request) {
         Ok(None) => return 0,
-        Ok(Some(Outcome::Installed | Outcome::Unchanged)) => (tr!(Started), tr!(TestAudio), 0),
+        Ok(Some(Outcome::Installed | Outcome::Unchanged)) => (tr!(Started), tr!(TestAudio), 0, ""),
         Ok(Some(Outcome::Removed | Outcome::Recovered | Outcome::Absent)) => {
-            (tr!(Removed), tr!(VerifyOriginal), 0)
+            (tr!(Removed), tr!(VerifyOriginal), 0, "")
         }
-        Ok(Some(Outcome::RolledBack(e))) => (tr!(RolledBack), describe(e), 3),
-        Ok(Some(Outcome::Pending(Fault::Reboot))) => (tr!(Reboot), describe(Fault::Reboot), 4),
-        Ok(Some(Outcome::Pending(e))) => (tr!(Paused), describe(e), 4),
-        Err(e) => (tr!(Failed), describe(e), 5),
+        Ok(Some(Outcome::RolledBack(e))) => (tr!(RolledBack), describe(e), 3, diagnostics(e)),
+        Ok(Some(Outcome::Pending(Fault::Reboot))) => (tr!(Reboot), describe(Fault::Reboot), 4, ""),
+        Ok(Some(Outcome::Pending(e))) => (tr!(Paused), describe(e), 4, diagnostics(e)),
+        Err(e) => (tr!(Failed), describe(e), 5, diagnostics(e)),
     };
-    info(title, body, code != 0);
+    info(title, body, code != 0, more);
     code
 }
