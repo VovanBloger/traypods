@@ -1,9 +1,9 @@
 [![TrayPods — переключайте наушники и колонки из трея Windows или с клавиатуры](media/cover.png)](https://vovanbloger.github.io/traypods/)
 
 <p align="center">
-  <strong><a href="https://github.com/VovanBloger/traypods/releases/download/v0.1.20/TrayPods.exe">Скачать TrayPods.exe</a></strong>
+  <strong><a href="https://github.com/VovanBloger/traypods/releases/download/v0.1.21/TrayPods.exe">Скачать TrayPods.exe</a></strong>
   &nbsp; · &nbsp; <a href="https://vovanbloger.github.io/traypods/">Попробовать в браузере</a>
-  &nbsp; · &nbsp; <a href="https://github.com/VovanBloger/traypods/releases/tag/v0.1.20">Выпуск 0.1.20</a>
+  &nbsp; · &nbsp; <a href="https://github.com/VovanBloger/traypods/releases/tag/v0.1.21">Выпуск 0.1.21</a>
 </p>
 
 **Бесплатно · [открытый исходный код](app/) · [MIT](LICENSE) · 414 КиБ · Windows x64**
@@ -12,11 +12,15 @@ TrayPods живёт в трее Windows. Выберите наушники ил�
 
 [![Карточки AirPods Pro, Станции Мини 2, FIFINE и Vault White в двух темах](media/devices.gif)](https://vovanbloger.github.io/traypods/#devices)
 
-## Что нового в 0.1.20
+## Что нового в 0.1.21
 
-TrayPods и экспериментальный мастер AirPods теперь доступны на русском и английском. При первом запуске язык выбирается по интерфейсу Windows. Для остальных языков используется английский. Выбор можно изменить в **Настройки → Язык / Language** без перезапуска и переключения звука. [Как добавить перевод](app/locales/README.md).
+В **Настройках** рядом с пунктом **Обновления** теперь видно, включена ли автопроверка. Снимите галочку «Проверять автоматически», чтобы искать новые версии только вручную. Кнопка «Проверить сейчас» остаётся доступной.
 
-**English** · [Download TrayPods for Windows x64](https://github.com/VovanBloger/traypods/releases/download/v0.1.20/TrayPods.exe). Open the tray menu and choose **Settings → Language / Язык → English**. The optional AirPods wizard follows your selection. Updating TrayPods does not install drivers.
+В экспериментальном мастере AirPods стало меньше текста на русском и английском. Перед изменением драйвера видны действие и предупреждение. Имена драйверов и точный адаптер можно сверить в «Подробнее». Обычное обновление TrayPods не меняет драйверы.
+
+**English** · [Download TrayPods for Windows x64](https://github.com/VovanBloger/traypods/releases/download/v0.1.21/TrayPods.exe). See the auto-check status in **Settings → Updates**. Clear **Check automatically** to check manually. The optional AirPods wizard now uses shorter prompts with expandable details.
+
+[Язык интерфейса / Language](UPDATES.md#язык-интерфейса-с-0120) · [Как добавить перевод](app/locales/README.md) · [Ограничения модуля AirPods](app/desktop/AIRPODS.md)
 
 ## Изменения в 0.1.19
 
@@ -60,7 +64,7 @@ TrayPods чаще проверяет обновления. Когда выйде
 
 ## Первый запуск
 
-1. Скачайте и откройте [TrayPods.exe](https://github.com/VovanBloger/traypods/releases/download/v0.1.20/TrayPods.exe).
+1. Скачайте и откройте [TrayPods.exe](https://github.com/VovanBloger/traypods/releases/download/v0.1.21/TrayPods.exe).
 2. При первом запуске проверьте предложенную папку или нажмите **Изменить…**. Галочка **Запускать вместе с Windows** изначально снята.
 3. Нажмите **Установить и запустить**, чтобы создать копию в выбранной папке. Кнопка **Запустить без установки** оставит программу там, где вы её открыли.
 4. Подключите аудиоустройство к Windows. У часов нажмите на фиолетовую волну TrayPods. Левый клик по устройству переключает звук, правый открывает его настройки.
@@ -107,10 +111,10 @@ TrayPods проверяет стабильные выпуски на GitHub. Е�
 
 ## Файл и обновление
 
-Версия **0.1.20** для **Windows x64** занимает **423 936 байт**. У EXE нет подписи Windows Authenticode. При первом запуске возможно предупреждение о неизвестном издателе. Обновления из трея проверяются отдельной подписью TrayPods. [Контрольная сумма SHA-256](https://github.com/VovanBloger/traypods/releases/download/v0.1.20/SHA256SUMS.txt)
+Версия **0.1.21** для **Windows x64** занимает **423 936 байт**. У EXE нет подписи Windows Authenticode. При первом запуске возможно предупреждение о неизвестном издателе. Обновления из трея проверяются отдельной подписью TrayPods. [Контрольная сумма SHA-256](https://github.com/VovanBloger/traypods/releases/download/v0.1.21/SHA256SUMS.txt)
 
 ```text
-bff191147d8d9410f47c187189beead60d89a0bf85380e51bcea446983c354fd
+a139e68b90be733d06322b05e3faa6a32efa3f3e146c9e0c5530f2274681edfd
 ```
 
 При обновлении из трея настройки, клавиши, `TrayPods.ini`, `Mini2.ini`, файлы `.traypods` и папка `Models` остаются в той же папке. [Как устроены проверка, установка и откат](UPDATES.md). Для удаления отключите автозагрузку, закройте приложение через трей и удалите EXE. Файлы настроек можно сохранить для следующей установки.
