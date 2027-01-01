@@ -56,9 +56,9 @@ impl Prepared {
         menu.style = Some(style);
         let style = menu.style.as_mut()?;
         unsafe {
-            style.collect(root, true, work_width)?;
+            style.collect(root, Some(&menu.native), work_width)?;
             for device in &menu.native.devices {
-                style.collect(device.options.0, false, work_width)?;
+                style.collect(device.options.0, None, work_width)?;
             }
             style.apply()?;
         }
@@ -242,14 +242,15 @@ fn px(dpi: u32, v: i32) -> i32 {
     (v * dpi as i32 + 48) / 96
 }
 
-fn root_symbol(cmd: u32, title: &str, branch: bool) -> u16 {
-    // Keep monochrome Windows command icons and product bitmaps
-    // separate so the user's device colors stay intact.
-    if branch {
-        return match title {
-            "Другие выходы" => 0xe712,
-            "Настройки" => 0xe713,
-            _ => 0,
+fn root_symbol(cmd: u32, sub: HMENU, tree: &MenuTree) -> u16 {
+    // Identify branches by live handles, never by user-facing text.
+    if !sub.is_null() {
+        return if sub == tree.preferences {
+            0xe713
+        } else if sub == tree.other_outputs {
+            0xe712
+        } else {
+            0
         };
     }
     match cmd {
@@ -367,7 +368,13 @@ impl Style {
         SelectObject(self.dc, old);
         (ok != 0).then_some(size.cx)
     }
-    unsafe fn collect(&mut self, menu: HMENU, root: bool, work_width: i32) -> Option<()> {
+    unsafe fn collect(
+        &mut self,
+        menu: HMENU,
+        tree: Option<&MenuTree>,
+        work_width: i32,
+    ) -> Option<()> {
+        let root = tree.is_some();
         let p = |v| px(self.dpi, v);
         let count = GetMenuItemCount(menu);
         if count <= 0 {
@@ -397,8 +404,8 @@ impl Style {
             let n = text.len() - 1;
             let title_len = text.iter().position(|&ch| ch == 9).unwrap_or(n);
             let branch = !info.hSubMenu.is_null();
-            let symbol = if root {
-                root_symbol(info.wID, &name, branch)
+            let symbol = if let Some(root) = tree {
+                root_symbol(info.wID, info.hSubMenu, root)
             } else if !branch && info.fType & MFT_SEPARATOR == 0 {
                 device_symbol(info.wID)
             } else {
@@ -453,7 +460,7 @@ impl Style {
         for i in 0..count {
             let sub = GetSubMenu(menu, i);
             if !sub.is_null() {
-                self.collect(sub, false, work_width)?;
+                self.collect(sub, None, work_width)?;
             }
         }
         Some(())

@@ -1,5 +1,7 @@
 //! Exercise only our own window, menus and synthetic devices.
 use super::*;
+#[path = "language_menu_tests.rs"]
+mod languages;
 #[cfg(feature = "airpods-controls")]
 #[path = "listening_menu_tests.rs"]
 mod listening_cases;
@@ -279,7 +281,7 @@ fn device_options_are_separate_from_global_settings_and_exit_is_text_only() {
         .collect();
     assert_eq!(
         general.len(),
-        11 + usize::from(cfg!(feature = "airpods-bridge"))
+        12 + usize::from(cfg!(feature = "airpods-bridge"))
     );
     #[cfg(feature = "airpods-bridge")]
     assert_eq!(general[7], "Мастер AirPods · Экспериментально…");
@@ -301,7 +303,8 @@ fn device_options_are_separate_from_global_settings_and_exit_is_text_only() {
             "",
             "Запускать вместе с Windows",
             "Папка приложения",
-            "Обновления"
+            "Обновления",
+            "Язык / Language"
         ]
     );
     unsafe {

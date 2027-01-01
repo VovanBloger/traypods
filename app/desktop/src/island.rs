@@ -130,7 +130,7 @@ pub fn draw(
     if let Some((a, b, _)) = path {
         c.text(
             if muted {
-                "Без звука"
+                tr!(Muted)
             } else {
                 &view.title
             },

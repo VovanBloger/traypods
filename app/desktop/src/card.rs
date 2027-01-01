@@ -568,7 +568,7 @@ impl Canvas {
                 );
                 if muted {
                     c.text(
-                        "Без звука",
+                        tr!(Muted),
                         w - 100,
                         title_y,
                         80,
@@ -605,7 +605,7 @@ impl Canvas {
                 );
                 if view.panel == Panel::Key {
                     c.text(
-                        "Delete — убрать     Esc — отмена",
+                        tr!(ShortcutHelp),
                         16,
                         76,
                         w - 32,
@@ -666,6 +666,9 @@ impl Canvas {
 #[cfg(test)]
 #[path = "design_tests.rs"]
 mod design_tests;
+#[cfg(test)]
+#[path = "language_card_tests.rs"]
+mod languages;
 #[cfg(test)]
 #[path = "preview.rs"]
 mod preview;

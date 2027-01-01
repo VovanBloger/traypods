@@ -12,10 +12,10 @@ impl StationColor {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::White => "Белый",
-            Self::Navy => "Тёмно-синий",
-            Self::Graphite => "Графитовый",
-            Self::Burgundy => "Бордовый",
+            Self::White => tr!(White),
+            Self::Navy => tr!(Navy),
+            Self::Graphite => tr!(Graphite),
+            Self::Burgundy => tr!(Burgundy),
         }
     }
     pub fn token(self) -> &'static str {
@@ -38,8 +38,8 @@ impl FifineColor {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Black => "Чёрный",
-            Self::White => "Белый",
+            Self::Black => tr!(Black),
+            Self::White => tr!(White),
         }
     }
 }

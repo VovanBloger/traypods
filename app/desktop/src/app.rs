@@ -37,7 +37,6 @@ const APP_LOCK: *const u16 = w!("Local\\TrayPods.PackLab.1");
 #[cfg(not(feature = "models-local"))]
 const APP_LOCK: *const u16 = w!("Local\\TrayPods.Audio.1");
 const MENU_NAME: *const u16 = w!("Local\\TrayPods.Audio.Menu.1");
-const SAVE_ERROR: &str = "Настройки не сохранены";
 const RECHECK: usize = 4;
 const UPDATE_TIMER: usize = 7;
 #[cfg(feature = "airpods-controls")]
@@ -117,6 +116,7 @@ impl App {
         } else {
             Settings::load()
         };
+        settings.language.apply();
         if !demo {
             settings.catalog = crate::catalog::startup()
         } else if let Some(theme) = sample_theme {
@@ -196,15 +196,15 @@ impl App {
                     Kind::Max => "AirPods Max",
                     Kind::Buds => "AirPods Pro",
                     Kind::Phones => "Vault White",
-                    Kind::Mini => "Станция Мини 2",
-                    Kind::Tower => "Станция Макс",
+                    Kind::Mini => tr!(StationMini),
+                    Kind::Tower => tr!(StationMax),
                     Kind::Speaker if matches!(appearance, Appearance::Fifine(_)) => {
                         "FIFINE Microphone"
                     }
-                    Kind::Speaker => "Динамики",
+                    Kind::Speaker => tr!(Speakers),
                 }
                 .into(),
-                line: "Демонстрация".into(),
+                line: tr!(Demo).into(),
                 power: match kind {
                     Kind::Buds => Some(Charge::Estimate(70, Some(80))),
                     Kind::Max => Some(Charge::Estimate(90, None)),
@@ -217,7 +217,7 @@ impl App {
         } else {
             app.ensure_watcher(now);
             if failed > 0 {
-                app.status("Клавиши уже заняты", "Выберите другие в настройках трея")
+                app.status(tr!(KeysBusy), tr!(ChooseOtherKeys))
             }
         }
         Some(app)
@@ -360,14 +360,14 @@ impl App {
         };
         let line = hint.unwrap_or(if selected {
             match d.kind {
-                Kind::Mini | Kind::Tower => "Подключена",
-                Kind::Speaker => "Выход выбран",
-                _ => "Подключены",
+                Kind::Mini | Kind::Tower => tr!(SpeakerConnected),
+                Kind::Speaker => tr!(OutputSelected),
+                _ => tr!(HeadphonesConnected),
             }
         } else if d.active {
-            "Доступно"
+            tr!(Available)
         } else {
-            "Обнаружены рядом"
+            tr!(Nearby)
         });
         let c = Card {
             panel: Panel::Device(d.kind),
@@ -413,7 +413,7 @@ impl App {
                 self.ui.hide();
             }
             if explicit {
-                self.status("Громкость недоступна", "Проверьте выбранный выход")
+                self.status(tr!(NoVolume), tr!(CheckOutput))
             }
             return;
         };
@@ -441,7 +441,7 @@ impl App {
             return;
         }
         let output = self.device(&self.current);
-        let name = output.map_or("Громкость", Device::short_name).into();
+        let name = output.map_or(tr!(Volume), Device::short_name).into();
         let kind = output.map_or(Kind::Speaker, |d| d.kind);
         let appearance = output.map(|d| self.appearance(d)).unwrap_or_default();
         self.card_id = self.current.clone();
@@ -617,7 +617,7 @@ impl App {
         }
         self.policy.remember(id, now);
         let Some(d) = self.device(id) else {
-            self.status("Выход недоступен", "Подключите устройство заново");
+            self.status(tr!(Unavailable), tr!(ReconnectDevice));
             return;
         };
         #[cfg(feature = "mini2")]
@@ -630,11 +630,11 @@ impl App {
             return;
         }
         if !d.bluetooth {
-            self.status("Выход недоступен", "Проверьте подключение устройства");
+            self.status(tr!(Unavailable), tr!(CheckDevice));
             return;
         }
         if self.job.as_ref().is_some_and(|job| !job.done()) {
-            self.status("Bluetooth занят", "Повторите через несколько секунд");
+            self.status(tr!(BluetoothBusy), tr!(TryInSeconds));
             return;
         }
         let target = d.id.clone();
@@ -645,7 +645,7 @@ impl App {
             audio::reconnect_output(&target, false)
         });
         if self.job.is_none() {
-            self.status("Подключение недоступно", "Не удалось запустить запрос");
+            self.status(tr!(CannotConnect), tr!(RequestFailed));
             return;
         }
         self.pending = Some(Request {
@@ -654,14 +654,14 @@ impl App {
             until: now + 9200,
         });
         self.ui.timer(RECHECK, 450);
-        self.device_card(id, Some("Подключение…"));
+        self.device_card(id, Some(tr!(Connecting)));
     }
     fn choose(&mut self, id: &str) {
         if !self.normal() {
             return;
         }
         if audio::current().as_deref() != Some(id) && !devices::select(id) {
-            self.status("Выход не переключился", "Проверьте подключение в Windows");
+            self.status(tr!(SwitchFailed), tr!(CheckConnection));
             return;
         }
         self.bind_volume(audio::current().unwrap_or_default());
@@ -691,7 +691,7 @@ impl App {
                     self.ui.hide()
                 }
             }
-            Progress::Timeout => self.status("Нет подключения", "Проверьте сопряжение в Windows"),
+            Progress::Timeout => self.status(tr!(Disconnected), tr!(CheckPairing)),
             Progress::Wait => {}
         }
     }
@@ -896,7 +896,7 @@ impl App {
                 if let Some(d) = self.settings.next(&self.list, &self.current) {
                     self.route(&d.id.clone(), true);
                 } else {
-                    self.status("Нет другого выхода", "Настройки → Переключение выходов")
+                    self.status(tr!(OnlyOutput), tr!(CyclePath))
                 }
             }
             OSD => self.show_volume(true),
@@ -918,7 +918,7 @@ impl App {
     }
     fn commit_settings(&mut self, next: Settings, failure: &str) -> bool {
         if !next.save() {
-            self.status(failure, "Нет доступа к папке программы");
+            self.status(failure, tr!(NoFolderAccess));
             return false;
         }
         self.ui.primary = next.primary;
@@ -934,10 +934,10 @@ impl App {
         next.rules[index].hot = hot;
         self.ui.register(&next, &self.list);
         if hot.is_some() && !self.ui.reserved(ui::BIND + index as i32) {
-            self.status("Сочетание уже занято", "Предыдущие клавиши сохранены")
-        } else if self.commit_settings(next, SAVE_ERROR) {
-            let text = hot.map_or_else(|| "Сочетание удалено".into(), Chord::label);
-            self.status("Клавиши сохранены", &text);
+            self.status(tr!(ShortcutBusy), tr!(ShortcutKept))
+        } else if self.commit_settings(next, tr!(SettingsNotSaved)) {
+            let text = hot.map_or_else(|| tr!(ShortcutCleared).into(), Chord::label);
+            self.status(tr!(ShortcutSaved), &text);
             return;
         }
         self.ui.register(&self.settings, &self.list);
@@ -945,11 +945,11 @@ impl App {
     fn editor(&mut self, id: &str) {
         self.edit = Some(id.into());
         let title = match id {
-            SWITCH => "Следующий выход",
-            OSD => "Громкость",
-            _ => self.device(id).map_or("Аудиовыход", Device::short_name),
+            SWITCH => tr!(NextOutput),
+            OSD => tr!(Volume),
+            _ => self.device(id).map_or(tr!(Output), Device::short_name),
         };
-        let mut c = Card::status(title, "Нажмите сочетание клавиш");
+        let mut c = Card::status(title, tr!(PressShortcut));
         c.panel = Panel::Key;
         self.ui.show(c);
         if self.ui.popup.content.is_none() {
@@ -972,14 +972,14 @@ impl App {
         } else {
             let Some(c) = Chord::from_keydown(vk) else {
                 if let Some(v) = self.ui.popup.content.as_mut() {
-                    v.line = "Ctrl или Alt + буква, цифра, F1–F24".into();
+                    v.line = tr!(ShortcutHint).into();
                     self.ui.paint(os::clock(), true)
                 }
                 return;
             };
             if self.settings.conflict(id, c) {
                 if let Some(v) = self.ui.popup.content.as_mut() {
-                    v.line = "Уже назначено другой команде".into();
+                    v.line = tr!(ShortcutTaken).into();
                     self.ui.paint(os::clock(), true)
                 }
                 return;
@@ -1028,8 +1028,8 @@ impl App {
             rule.finish = 0;
             color.label()
         };
-        if self.commit_settings(next, "Цвет не сохранён") {
-            self.device_card(id, Some(&format!("Цвет · {label}")));
+        if self.commit_settings(next, tr!(ColorNotSaved)) {
+            self.device_card(id, Some(&tr!(ColorPicked, label)));
         }
     }
     fn card_example(&mut self, primary: bool, style: CardStyle) {
@@ -1038,11 +1038,11 @@ impl App {
             let mut next = self.settings.clone();
             next.primary = primary;
             next.style = style;
-            if !self.commit_settings(next, "Карточка не сохранена") {
+            if !self.commit_settings(next, tr!(CardNotSaved)) {
                 return;
             }
         }
-        let mut c = Card::status("Аудиовыход", "Предпросмотр");
+        let mut c = Card::status(tr!(Output), tr!(Preview));
         c.panel = Panel::Device(Kind::Speaker);
         c.ok = true;
         if let Some(d) = self.device(&self.current) {
@@ -1070,7 +1070,7 @@ impl App {
             match choice.and_then(|dir| dir.map(location::Move::prepare).transpose()) {
                 Ok(Some(next)) => return Some(Restart::Move(next)),
                 Ok(None) => {}
-                Err(e) => self.status("Папка не изменена", e.message()),
+                Err(e) => self.status(tr!(FolderUnchanged), e.message()),
             }
             return None;
         }
@@ -1085,30 +1085,29 @@ impl App {
             Action::Wizard(result) => {
                 if let Err(err) = result {
                     self.status(
-                        "Мастер AirPods",
+                        tr!(AirPodsSetup),
                         match err {
-                            Failure::Network => "Не удалось скачать с GitHub",
-                            Failure::Authenticity => "Файл не прошёл проверку",
-                            Failure::Folder => "Проверьте папку приложения",
+                            Failure::Network => tr!(GithubDownload),
+                            Failure::Authenticity => tr!(VerificationFailed),
+                            Failure::Folder => tr!(CheckFolder),
                         },
                     );
                 }
             }
             Action::Switch(handoff) => return Some(Restart::Update(handoff)),
-            Action::UpToDate => self.status(
-                &format!("TrayPods {}", update::CURRENT),
-                "У вас последняя версия",
-            ),
+            Action::UpToDate => {
+                self.status(&format!("TrayPods {}", update::CURRENT), tr!(UpToDate))
+            }
             Action::Offer(version) => {
                 self.ui.mark_update();
                 self.ui.release_notice(&version.label());
             }
             Action::Error(failure) => self.status(
-                "Обновление не выполнено",
+                tr!(UpdateFailed),
                 match failure {
-                    Failure::Network => "GitHub недоступен. Повторите позже",
-                    Failure::Authenticity => "Файл не прошёл проверку",
-                    Failure::Folder => "Проверьте доступ к папке EXE",
+                    Failure::Network => tr!(GithubUnavailable),
+                    Failure::Authenticity => tr!(VerificationFailed),
+                    Failure::Folder => tr!(CheckExeFolder),
                 },
             ),
         }
@@ -1138,7 +1137,7 @@ impl App {
             self.mode_change = Some(job);
         } else {
             self.cancel_mode();
-            self.status("AirPods", "Режим не подтверждён");
+            self.status("AirPods", tr!(ModeUnknown));
         }
     }
     #[cfg(feature = "airpods-controls")]
@@ -1161,9 +1160,7 @@ impl App {
         let status = modes::CHOICES
             .iter()
             .find(|(m, _)| Some(*m) == result)
-            .map_or("Режим не подтверждён", |(_, label)| {
-                *label
-            });
+            .map_or(tr!(ModeUnknown), |(_, label)| crate::i18n::text(*label));
         self.status(&title, status);
     }
     fn menu(&mut self) -> bool {
@@ -1198,7 +1195,7 @@ impl App {
         // Apply the whole selection before dispatching e.g. "Next output".
         // Changing membership alone never rebinds keys or routes audio.
         if let Some(next) = cycle {
-            if !self.commit_settings(next, "Выходы не сохранены") {
+            if !self.commit_settings(next, tr!(OutputsNotSaved)) {
                 return cmd != ui::EXIT;
             }
         }
@@ -1208,7 +1205,7 @@ impl App {
         let pending = self
             .pending_target()
             .is_some_and(|t| t.eq_ignore_ascii_case(id));
-        self.device_card(id, pending.then_some("Подключение…"));
+        self.device_card(id, pending.then_some(tr!(Connecting)));
     }
     fn menu_action(&mut self, cmd: u32) -> bool {
         if !self.normal() {
@@ -1216,20 +1213,32 @@ impl App {
         }
         match cmd {
             ui::EXIT => return false,
+            ui::LANGUAGE..=ui::LANGUAGE_LAST => {
+                let selected = crate::i18n::Language::ALL[(cmd - ui::LANGUAGE) as usize];
+                if self.settings.language != selected {
+                    let mut next = self.settings.clone();
+                    next.language = selected;
+                    if self.commit_settings(next, tr!(SettingsNotSaved)) && selected.apply() {
+                        self.ui.refresh_tip();
+                    }
+                }
+                // No endpoint refresh, synthetic arrival or shortcut registration.
+                return true;
+            }
             ui::OPEN_FOLDER | ui::MOVE_FOLDER | ui::UPDATE_INSTALL | ui::UPDATE_CHECK
                 if self.picker.is_some() =>
             {
-                self.status("Окно уже открыто", "Завершите выбор папки")
+                self.status(tr!(WindowOpen), tr!(FinishFolder))
             }
             ui::OPEN_FOLDER | ui::MOVE_FOLDER => {
                 if self.updater.busy() || self.pending_target().is_some() {
-                    self.status("TrayPods занят", "Повторите чуть позже")
+                    self.status(tr!(AppBusy), tr!(TrySoon))
                 } else {
                     self.picker = location::select(cmd == ui::MOVE_FOLDER);
                     if self.picker.is_some() {
                         self.ui.timer(UPDATE_TIMER, 140);
                     } else {
-                        self.status("Папка приложения", location::Error::Picker.message());
+                        self.status(tr!(AppFolder), location::Error::Picker.message());
                     }
                 }
             }
@@ -1237,17 +1246,12 @@ impl App {
                 use crate::startup::State;
                 self.ui.startup = crate::startup::change(self.ui.startup);
                 match self.ui.startup {
-                    State::On => self.status("Автозагрузка включена", "При входе в Windows"),
-                    State::Off => {
-                        self.status("Автозагрузка выключена", "TrayPods останется в трее")
+                    State::On => self.status(tr!(StartupOn), tr!(AtSignIn)),
+                    State::Off => self.status(tr!(StartupOff), tr!(StaysInTray)),
+                    State::Conflict => self.status(tr!(LinkConflict), tr!(CheckStartupLink)),
+                    State::Unavailable => {
+                        self.status(tr!(StartupUnavailable), tr!(CheckStartupFolder))
                     }
-                    State::Conflict => {
-                        self.status("Ярлык уже занят", "Проверьте TrayPods.lnk в автозагрузке")
-                    }
-                    State::Unavailable => self.status(
-                        "Автозагрузка недоступна",
-                        "Проверьте доступ к папке автозагрузки",
-                    ),
                 }
             }
             #[cfg(feature = "airpods-bridge")]
@@ -1255,33 +1259,30 @@ impl App {
                 if self.picker.is_none() && self.pending_target().is_none() && self.updater.wizard()
                 {
                     self.ui.timer(UPDATE_TIMER, 140);
-                    self.status("AirPods", "Проверяю мастер…");
+                    self.status("AirPods", tr!(CheckingWizard));
                 } else {
-                    self.status("Мастер AirPods", "Повторите после текущей операции");
+                    self.status(tr!(AirPodsSetup), tr!(WaitForOperation));
                 }
             }
             ui::UPDATE_AUTO => {
                 let mut prefs = self.settings.clone();
                 prefs.auto_updates = !prefs.auto_updates;
-                self.commit_settings(prefs, SAVE_ERROR);
+                self.commit_settings(prefs, tr!(SettingsNotSaved));
             }
             ui::UPDATE_CHECK => {
                 if self.updater.check(true) {
                     self.ui.timer(UPDATE_TIMER, 140);
-                    self.status("Проверяю обновления…", "GitHub · TrayPods")
+                    self.status(tr!(CheckingUpdates), "GitHub · TrayPods")
                 } else {
-                    self.status("Проверка недоступна", "Повторите позже")
+                    self.status(tr!(CheckFailed), tr!(TryLater))
                 }
             }
             ui::UPDATE_INSTALL => {
                 if self.updater.download() {
                     self.ui.timer(UPDATE_TIMER, 140);
-                    self.status("Загружаю обновление…", "Настройки останутся на месте")
+                    self.status(tr!(Downloading), tr!(SettingsKept))
                 } else {
-                    self.status(
-                        "Не удалось начать обновление",
-                        "Проверьте обновления ещё раз",
-                    )
+                    self.status(tr!(UpdateStartFailed), tr!(RetryUpdate))
                 }
             }
             ui::CANCEL => self.cancel(),
@@ -1336,7 +1337,7 @@ impl App {
             ui::AUTO => {
                 let mut prefs = self.settings.clone();
                 prefs.automatic = !prefs.automatic;
-                if self.commit_settings(prefs, SAVE_ERROR) && !self.settings.automatic {
+                if self.commit_settings(prefs, tr!(SettingsNotSaved)) && !self.settings.automatic {
                     self.cancel_generic()
                 }
             }
@@ -1345,7 +1346,7 @@ impl App {
                 if island != self.settings.island {
                     let mut prefs = self.settings.clone();
                     prefs.island = island;
-                    if !self.commit_settings(prefs, SAVE_ERROR) {
+                    if !self.commit_settings(prefs, tr!(SettingsNotSaved)) {
                         return true;
                     }
                 }
@@ -1354,7 +1355,7 @@ impl App {
             ui::HUD => {
                 let mut prefs = self.settings.clone();
                 prefs.hud = !prefs.hud;
-                self.commit_settings(prefs, SAVE_ERROR);
+                self.commit_settings(prefs, tr!(SettingsNotSaved));
             }
             ui::RADIUS => {
                 let mut prefs = self.settings.clone();
@@ -1363,14 +1364,14 @@ impl App {
                     -48 => -65,
                     _ => -55,
                 };
-                if self.commit_settings(prefs, SAVE_ERROR) {
+                if self.commit_settings(prefs, tr!(SettingsNotSaved)) {
                     self.presence.forget();
                     self.status(
-                        "Поиск AirPods и Beats",
+                        tr!(AirPodsSearch),
                         match self.settings.threshold {
-                            -48 => "Только вблизи",
-                            -65 => "Увеличенное расстояние",
-                            _ => "Обычное расстояние",
+                            -48 => tr!(CloseOnly),
+                            -65 => tr!(ExtendedRange),
+                            _ => tr!(NormalRange),
                         },
                     )
                 }
@@ -1380,14 +1381,11 @@ impl App {
                 self.next_scan = 0;
                 self.ensure_watcher(os::clock());
                 if self.ble.is_some() {
-                    self.status("Поиск AirPods", "Запрос отправлен в Windows")
+                    self.status(tr!(SearchTitle), tr!(RequestSent))
                 } else if !self.list.iter().any(|d| d.apple.is_some()) {
-                    self.status(
-                        "Добавьте наушники",
-                        "Сначала выполните сопряжение в Windows",
-                    )
+                    self.status(tr!(AddHeadphones), tr!(PairFirst))
                 } else {
-                    self.status("Поиск недоступен", "Проверьте Bluetooth в Windows")
+                    self.status(tr!(SearchUnavailable), tr!(CheckBluetooth))
                 }
             }
             n if n >= ui::FIRST => {
@@ -1406,7 +1404,7 @@ impl App {
                                 } else {
                                     r.auto = !r.auto
                                 }
-                                self.commit_settings(prefs, SAVE_ERROR);
+                                self.commit_settings(prefs, tr!(SettingsNotSaved));
                             }
                         }
                         #[cfg(feature = "airpods-controls")]
@@ -1426,6 +1424,11 @@ impl App {
     fn receive(&mut self, msg: &MSG) -> bool {
         let (wp, lp, code) = (msg.wParam, msg.lParam, msg.message);
         if code == ui::REFRESH_THEME && (msg.hwnd == self.ui.host || msg.hwnd == self.ui.screen) {
+            if self.settings.language == crate::i18n::Language::WINDOWS
+                && self.settings.language.apply()
+            {
+                self.ui.refresh_tip();
+            }
             self.ui.refresh_theme(theme::windows_light);
             return true;
         }
@@ -1693,6 +1696,7 @@ pub fn execute(args: &[String]) -> i32 {
     if let Some(exe) = location::first::needed(args) {
         drop(stop);
         drop(show);
+        crate::i18n::Language::WINDOWS.apply();
         return location::first::run(exe, _lock);
     }
     #[cfg(not(feature = "models-local"))]
@@ -1726,9 +1730,9 @@ pub fn execute(args: &[String]) -> i32 {
         };
     let mut ticket = update_ticket(args);
     if matches!(args,[s] if s=="--rollback") {
-        app.status("Обновление отменено", "Возвращена предыдущая версия");
+        app.status(tr!(UpdateCancelled), tr!(PreviousVersion));
     } else if matches!(args,[s] if s == "--move-failed") {
-        app.status("Перенос отменён", "TrayPods запущен из прежней папки");
+        app.status(tr!(MoveCancelled), tr!(PreviousFolder));
     }
     let mut msg = MSG::default();
     loop {
@@ -1764,11 +1768,11 @@ pub fn execute(args: &[String]) -> i32 {
                     app.status(
                         &format!("TrayPods {}", update::CURRENT),
                         if matches!(args,[s,..] if s=="--installed") {
-                            "Значок TrayPods рядом с часами"
+                            tr!(TrayHint)
                         } else if matches!(args,[s,..] if s=="--relocated") {
-                            "Запущен из новой папки"
+                            tr!(NewFolder)
                         } else {
-                            "Обновление установлено"
+                            tr!(UpdateInstalled)
                         },
                     );
                 }

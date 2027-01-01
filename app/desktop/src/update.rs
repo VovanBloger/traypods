@@ -135,7 +135,8 @@ impl Updater {
         if self.job.is_some() {
             return false;
         }
-        self.job = Task::spawn(|| Response::Wizard(wizard::open()));
+        let language = crate::i18n::wizard_argument();
+        self.job = Task::spawn(move || Response::Wizard(wizard::open(&language)));
         self.job.is_some()
     }
     pub fn check(&mut self, manual: bool) -> bool {
@@ -370,12 +371,12 @@ mod tests {
         let release = Release::read(&data).expect("publisher signature");
         assert_eq!(release.version.label(), CURRENT);
         assert!(!release.newer());
-        assert_eq!(restore(&data, "0.1.18"), Some(release));
+        assert_eq!(restore(&data, "0.1.19"), Some(release));
         assert_eq!(restore(&data, CURRENT), None);
         let mut altered = data.clone();
         altered[25] ^= 1;
-        assert_eq!(restore(&altered, "0.1.18"), None);
-        assert_eq!(restore(&data[..data.len() - 1], "0.1.18"), None);
+        assert_eq!(restore(&altered, "0.1.19"), None);
+        assert_eq!(restore(&data[..data.len() - 1], "0.1.19"), None);
         let mut bytes = std::fs::read(path.join("TrayPods.exe")).unwrap();
         assert!(release.matches(&bytes));
         bytes[100] ^= 1;

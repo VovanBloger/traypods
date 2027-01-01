@@ -61,12 +61,12 @@ impl App {
             self.attach_mini(false);
         }
         let Some(m) = self.mini.as_mut() else {
-            self.status("Станция Мини 2", "Закройте прежний клиент Станции");
+            self.status(tr!(StationMini), tr!(CloseLegacy));
             return;
         };
         m.control.speaker(now);
         if m.connecting() {
-            self.device_card(id, Some("Подключение…"));
+            self.device_card(id, Some(tr!(Connecting)));
         }
         self.poll_mini(now);
     }
@@ -103,7 +103,25 @@ impl App {
             {
                 self.ui.hide();
             }
-            self.ui.mini_warning(problem.message());
+            use crate::blue::Problem;
+            let message = if crate::i18n::active() != 0 {
+                match problem {
+                    Problem::Pair => tr!(MiniPair),
+                    Problem::Identity => tr!(MiniIdentity),
+                    Problem::Busy => tr!(MiniBusy),
+                    Problem::Blocked => tr!(MiniBlocked),
+                    Problem::Power => tr!(MiniPower),
+                    Problem::Network => {
+                        tr!(MiniNetwork)
+                    }
+                    Problem::Timeout => tr!(MiniTimeout),
+                    Problem::Failed => tr!(MiniFailed),
+                    Problem::Phones => tr!(PhonesReceiver),
+                }
+            } else {
+                problem.message()
+            };
+            self.ui.mini_warning(message);
             return;
         }
         if !core::mem::take(&mut m.control.routed) {
@@ -132,10 +150,7 @@ impl App {
         }
         // The previous behaviour must survive a read-only settings file.
         if !crate::profile::save(&self.settings, &next) {
-            self.status(
-                "Настройки не сохранены",
-                "Проверьте Mini2.ini и перезапустите TrayPods",
-            );
+            self.status(tr!(SettingsNotSaved), tr!(CheckMiniSettings));
             return;
         }
         self.settings = next;

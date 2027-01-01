@@ -108,10 +108,10 @@ impl Plan {
         if let Some(files) = &mut self.files {
             files.commit();
         } else if !remember_portable(source) {
-            notice("TrayPods запущен. Сохранить настройки рядом с EXE не удалось. При следующем запуске выбор папки может появиться снова.");
+            notice(tr!(PortableError));
         }
         if startup_failed {
-            notice("TrayPods запущен. Не удалось добавить его в автозагрузку. Проверьте ярлык TrayPods и повторите попытку в настройках.");
+            notice(tr!(StartupError));
         }
         true
     }
@@ -144,7 +144,7 @@ pub(crate) fn run(exe: String, lock: Handle) -> i32 {
         Ok(Some(plan)) => plan,
         Ok(None) => return 0,
         Err(()) => {
-            notice("Не удалось открыть окно установки TrayPods.");
+            notice(tr!(SetupFailed));
             return 7;
         }
     };
@@ -153,6 +153,6 @@ pub(crate) fn run(exe: String, lock: Handle) -> i32 {
         return 0;
     }
     drop(plan);
-    notice("Не удалось запустить TrayPods. Откройте исходный файл и попробуйте ещё раз.");
+    notice(tr!(LaunchFailed));
     11
 }

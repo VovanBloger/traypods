@@ -20,10 +20,10 @@ mod bridge;
 mod stream;
 mod wpods;
 
-pub(crate) const CHOICES: [(Mode, &str); 3] = [
-    (Mode::Off, "Выкл."),
-    (Mode::Transparent, "Прозрачность"),
-    (Mode::Cancel, "Шумоподавление"),
+pub(crate) const CHOICES: [(Mode, crate::i18n::Key); 3] = [
+    (Mode::Off, crate::i18n::Key::Off),
+    (Mode::Transparent, crate::i18n::Key::Transparency),
+    (Mode::Cancel, crate::i18n::Key::NoiseCancel),
 ];
 
 /// Adaptive is a real reading on some models. We never set it or display

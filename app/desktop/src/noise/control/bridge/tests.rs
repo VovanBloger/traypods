@@ -39,7 +39,7 @@ fn model_gate_and_three_choice_codes_match_the_engine_exhaustively() {
     assert_eq!(count, 8);
     let wire = [Wire::Off, Wire::Transparent, Wire::Cancel];
     for ((choice, label), mode) in super::super::CHOICES.into_iter().zip(wire) {
-        assert_eq!(mode.menu_label(), label);
+        assert_eq!(mode.menu_label(), crate::i18n::text(label));
         assert_eq!(Wire::decode(choice as u8), Some(mode));
         assert_eq!(Reading::decode(mode.wire()), Some(Reading::Known(choice)));
     }

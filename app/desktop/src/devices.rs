@@ -90,11 +90,13 @@ impl Device {
         } else if let Some((name, _)) = self.apple.and_then(beats) {
             name
         } else if self.kind == Kind::Mini {
-            "Станция Мини 2"
+            tr!(StationMini)
         } else if self.kind == Kind::Tower {
-            "Станция Макс"
+            tr!(StationMax)
         } else if self.fifine() && self.name.split_ascii_whitespace().count() == 2 {
             "FIFINE Microphone"
+        } else if self.name.is_empty() {
+            tr!(Output)
         } else {
             &self.name
         }
@@ -142,9 +144,6 @@ fn parse_device(
     }
     if name.is_empty() {
         name = display.clone()
-    }
-    if name.is_empty() {
-        name = "Аудиовыход".into()
     }
     let bluetooth = audio::stereo(node);
     let mut apple = apple_pid(node);

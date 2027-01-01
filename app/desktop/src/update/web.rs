@@ -263,7 +263,8 @@ pub(crate) fn send_bytes(source: impl FnOnce() -> Option<Vec<u8>>) -> bool {
 #[cfg(feature = "airpods-bridge")]
 pub(super) fn wizard(limit: usize) -> Option<Vec<u8>> {
     let asset = "TrayPods-AirPods.exe";
-    fetch(format!("{REPO}/download/v0.1.18/{asset}"), asset, limit)
+    let version = super::wizard::VERSION;
+    fetch(format!("{REPO}/download/v{version}/{asset}"), asset, limit)
 }
 
 pub(super) fn download(release: Release) -> Option<Vec<u8>> {

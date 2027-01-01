@@ -70,7 +70,10 @@ pub const OPEN_FOLDER: u32 = 65;
 pub const MOVE_FOLDER: u32 = 66;
 #[cfg(feature = "airpods-bridge")]
 pub const AIRPODS_SETUP: u32 = 67;
+pub const LANGUAGE: u32 = 68;
+pub const LANGUAGE_LAST: u32 = LANGUAGE + crate::i18n::Language::ALL.len() as u32 - 1;
 pub const FIRST: u32 = 100;
+const _: () = assert!(LANGUAGE_LAST < FIRST);
 pub const COLOR: u32 = 5;
 #[cfg(feature = "airpods-controls")]
 use crate::noise::control as modes;
@@ -159,6 +162,8 @@ fn preview_cache_is_bounded_and_refreshes_when_the_file_arrives() {
 struct MenuTree {
     root: Menu,
     colors: &'static Palette,
+    preferences: HMENU,
+    other_outputs: HMENU,
     cycle: HMENU, // Borrowed from the settings submenu while root is alive.
     devices: Vec<DeviceMenu>,
     _images: MenuImages,
@@ -178,7 +183,7 @@ struct DeviceMenu {
 impl MenuTree {
     fn options_for(&self, source: HMENU, pos: usize) -> Option<HMENU> {
         // Only query a handle belonging to an actual output list. A position
-        // in "Другие выходы" is relative to that list, not to the root.
+        // in the other outputs branch is relative to that list, not to the root.
         if source.is_null() || !self.devices.iter().any(|d| d.source == source) {
             return None;
         }
@@ -424,12 +429,19 @@ impl Ui {
         put(
             &mut data.szTip,
             if self.marked {
-                "TrayPods · Доступно обновление"
+                tr!(UpdateTip)
             } else {
-                "TrayPods · Аудиовыходы"
+                tr!(OutputsTip)
             },
         );
         data
+    }
+    pub fn refresh_tip(&mut self) {
+        if self.shell_ok && !cfg!(test) {
+            let mut data = self.data();
+            data.uFlags = NIF_TIP | NIF_SHOWTIP;
+            self.shell_ok = unsafe { Shell_NotifyIconW(NIM_MODIFY, &data) != 0 };
+        }
     }
     pub fn mark_update(&mut self) {
         if self.marked {
@@ -461,12 +473,12 @@ impl Ui {
     }
     #[cfg(feature = "mini2")]
     pub fn mini_warning(&self, body: &str) {
-        self.notification("Станция Мини 2", body, NIIF_WARNING)
+        self.notification(tr!(StationMini), body, NIIF_WARNING)
     }
     pub fn release_notice(&self, version: &str) {
         self.notification(
-            &format!("Доступен TrayPods {version}"),
-            "Откройте меню в трее и нажмите «Обновить».",
+            &tr!(NewVersion, version),
+            tr!(ClickUpdate),
             NIIF_INFO | NIIF_NOSOUND,
         )
     }
@@ -997,14 +1009,14 @@ impl Ui {
                     if self.reserved(BIND + i as i32) {
                         ""
                     } else {
-                        " · занято"
+                        tr!(BusySuffix)
                     }
                 )
             } else {
                 title.into()
             }
         };
-        cycle.add(EDIT_CYCLE, &item(SWITCH, "Назначить клавиши…"), false, true);
+        cycle.add(EDIT_CYCLE, &item(SWITCH, tr!(SetShortcut)), false, true);
         if ds.iter().any(|d| s.rule(&d.id).is_some()) {
             cycle.line();
         }
@@ -1036,12 +1048,12 @@ impl Ui {
             };
             let waiting = pending.is_some_and(|id| id.eq_ignore_ascii_case(&d.id));
             if waiting {
-                suffix.push_str("  ·  Подключение…");
+                suffix.push_str(tr!(ConnectingSuffix));
             } else if !d.active {
                 suffix.push_str(if d.bluetooth {
-                    "  ·  Подключить"
+                    tr!(ConnectSuffix)
                 } else {
-                    "  ·  Недоступно"
+                    tr!(UnavailableSuffix)
                 })
             }
             menu.add(
@@ -1057,21 +1069,16 @@ impl Ui {
                 if d.active {
                     cycle.add(key + 2, &title, r.in_cycle, true);
                 } else {
-                    cycle.add(
-                        key + 2,
-                        &format!("{title}  ·  Не подключено"),
-                        r.in_cycle,
-                        true,
-                    );
+                    cycle.add(key + 2, &tr!(NotConnected, title), r.in_cycle, true);
                 }
                 icon(&cycle, key + 2, d, appearance);
                 let opts = Menu::new();
                 if opts.0.is_null() {
                     return None;
                 }
-                opts.add(key + 4, "Показать карточку", false, true);
-                opts.add(key + 1, &item(&d.id, "Назначить клавиши…"), false, true);
-                opts.add(key + 3, "Выбирать при подключении", r.auto, true);
+                opts.add(key + 4, tr!(ShowCard), false, true);
+                opts.add(key + 1, &item(&d.id, tr!(SetShortcut)), false, true);
+                opts.add(key + 3, tr!(UseWhenConnected), r.auto, true);
                 #[cfg(feature = "airpods-controls")]
                 let listening = modes::Target::offered(d);
                 #[cfg(all(test, feature = "airpods-controls"))]
@@ -1085,7 +1092,7 @@ impl Ui {
                     opts.line();
                     for (i, (mode, label)) in modes::CHOICES.iter().copied().enumerate() {
                         let action = key + NOISE + i as u32;
-                        opts.add(action, label, false, false);
+                        opts.add(action, crate::i18n::text(label), false, false);
                         if let Some(glyph) = Canvas::listening_glyph(dpi, colors.ink, mode) {
                             opts.bitmap(action, glyph.0);
                             listening_images.push(glyph);
@@ -1095,12 +1102,7 @@ impl Ui {
                 #[cfg(feature = "airpods-bridge")]
                 if listening.is_none() && modes::Target::new(d).is_some() {
                     opts.line();
-                    opts.add(
-                        AIRPODS_SETUP,
-                        "Режимы шума · Экспериментально…",
-                        false,
-                        true,
-                    );
+                    opts.add(AIRPODS_SETUP, tr!(ExperimentalNoise), false, true);
                 }
                 if let Some(look) = s.look(d).filter(|look| look.model.finishes.len() > 1) {
                     opts.line();
@@ -1122,13 +1124,8 @@ impl Ui {
                 } else if let Appearance::Station(chosen) = appearance {
                     #[cfg(feature = "mini2")]
                     if crate::mini::paired_device(d) {
-                        opts.add(
-                            MINI_START,
-                            "Выбирать при входе и после сна",
-                            s.mini_start,
-                            true,
-                        );
-                        opts.add(MINI_BUFFER, "Уменьшать задержку звука", s.mini_buffer, true);
+                        opts.add(MINI_START, tr!(UseAtLogin), s.mini_start, true);
+                        opts.add(MINI_BUFFER, tr!(ReduceLatency), s.mini_buffer, true);
                     }
                     opts.line();
                     for (i, color) in StationColor::ALL.into_iter().enumerate() {
@@ -1147,17 +1144,18 @@ impl Ui {
                 });
             }
         }
-        m.sub(&mut others, "Другие выходы");
+        let other_outputs = others.0;
+        m.sub(&mut others, tr!(OtherOutputs));
         if !others.0.is_null() {
             devices.retain(|d| d.source == m.0);
         }
         if pending.is_some() {
-            m.add(CANCEL, "Отменить подключение", false, true)
+            m.add(CANCEL, tr!(CancelConnection), false, true)
         }
         m.line();
         m.add(
             CYCLE,
-            &item(SWITCH, "Следующий выход"),
+            &item(SWITCH, tr!(NextOutput)),
             false,
             s.next(ds, current).is_some(),
         );
@@ -1171,7 +1169,7 @@ impl Ui {
                 true,
             );
         }
-        card.sub(&mut themes, &format!("Тема  ·  {}", s.style.theme.label()));
+        card.sub(&mut themes, &tr!(ThemeSetting, s.style.theme.label()));
         let mut sizes = Menu::new();
         for (i, size) in CardSize::ALL.into_iter().enumerate() {
             sizes.add(
@@ -1181,7 +1179,7 @@ impl Ui {
                 true,
             );
         }
-        card.sub(&mut sizes, &format!("Размер  ·  {}", s.style.size.label()));
+        card.sub(&mut sizes, &tr!(SizeSetting, s.style.size.label()));
         let mut positions = Menu::new();
         for (i, position) in Position::ALL.into_iter().enumerate() {
             positions.add(
@@ -1193,46 +1191,46 @@ impl Ui {
         }
         card.sub(
             &mut positions,
-            &format!("Положение  ·  {}", s.style.position.label()),
+            &tr!(PositionSetting, s.style.position.label()),
         );
         let mut monitors = Menu::new();
-        monitors.add(PRIMARY, "Основной экран", s.primary, true);
-        monitors.add(CURSOR, "Экран с курсором", !s.primary, true);
+        monitors.add(PRIMARY, tr!(PrimaryDisplay), s.primary, true);
+        monitors.add(CURSOR, tr!(PointerDisplay), !s.primary, true);
         card.sub(
             &mut monitors,
             if s.primary {
-                "Экран  ·  Основной"
+                tr!(DisplayMain)
             } else {
-                "Экран  ·  С курсором"
+                tr!(DisplayPointer)
             },
         );
         card.line();
-        card.add(REPLAY, "Повторить анимацию", false, !ds.is_empty());
-        card.add(CARD_PREVIEW, "Показать пример", false, true);
+        card.add(REPLAY, tr!(Replay), false, !ds.is_empty());
+        card.add(CARD_PREVIEW, tr!(ShowPreview), false, true);
         let mut volume = Menu::new();
-        volume.add(SHOW, "Открыть регулятор", false, !current.is_empty());
-        volume.add(EDIT_VOLUME, &item(OSD, "Назначить клавиши…"), false, true);
-        volume.add(HUD, "Показывать при изменении", s.hud, true);
+        volume.add(SHOW, tr!(OpenVolume), false, !current.is_empty());
+        volume.add(EDIT_VOLUME, &item(OSD, tr!(SetShortcut)), false, true);
+        volume.add(HUD, tr!(ShowOnChange), s.hud, true);
         volume.line();
-        volume.add(HUD_BOTTOM, "Снизу", !s.island, true);
-        volume.add(HUD_ISLAND, "Сверху · Dynamic Island", s.island, true);
+        volume.add(HUD_BOTTOM, tr!(Bottom), !s.island, true);
+        volume.add(HUD_ISLAND, tr!(Island), s.island, true);
         let checklist = cycle.0;
-        prefs.sub(&mut cycle, "Переключение выходов");
+        prefs.sub(&mut cycle, tr!(CycleSettings));
         if checklist.is_null() || !cycle.0.is_null() {
             return None;
         }
-        prefs.sub(&mut volume, "Громкость");
+        prefs.sub(&mut volume, tr!(Volume));
         prefs.line();
-        prefs.sub(&mut card, "Карточка");
-        prefs.add(AUTO, "Автовыбор устройств", s.automatic, true);
+        prefs.sub(&mut card, tr!(Card));
+        prefs.add(AUTO, tr!(AutoSelect), s.automatic, true);
         prefs.add(
             RADIUS,
-            &format!(
-                "Поиск AirPods и Beats  ·  {}",
+            &tr!(
+                RangeSetting,
                 match s.threshold {
-                    -48 => "Вблизи",
-                    -65 => "Дальше",
-                    _ => "Обычный",
+                    -48 => tr!(Near),
+                    -65 => tr!(Far),
+                    _ => tr!(Normal),
                 }
             ),
             false,
@@ -1241,82 +1239,78 @@ impl Ui {
         prefs.add(
             RESTART,
             if watch {
-                "Обновить поиск AirPods и Beats"
+                tr!(RefreshDiscovery)
             } else {
-                "Запустить поиск AirPods и Beats"
+                tr!(StartDiscovery)
             },
             false,
             true,
         );
         #[cfg(feature = "airpods-bridge")]
-        prefs.add(
-            AIRPODS_SETUP,
-            "Мастер AirPods · Экспериментально…",
-            false,
-            true,
-        );
+        prefs.add(AIRPODS_SETUP, tr!(SetupExperimental), false, true);
         let mut updates = Menu::new();
-        updates.add(
-            UPDATE_VERSION,
-            &format!("Установлена версия {CURRENT}"),
-            false,
-            false,
-        );
+        updates.add(UPDATE_VERSION, &tr!(Installed, CURRENT), false, false);
         let checking = matches!(self.release, View::Checking);
         let downloading = matches!(self.release, View::Downloading);
         updates.add(
             UPDATE_CHECK,
             if checking {
-                "Проверяю…"
+                tr!(Checking)
             } else {
-                "Проверить сейчас"
+                tr!(CheckNow)
             },
             false,
             !checking && !downloading,
         );
-        updates.add(UPDATE_AUTO, "Проверять автоматически", s.auto_updates, true);
+        updates.add(UPDATE_AUTO, tr!(AutoCheck), s.auto_updates, true);
         prefs.line();
         prefs.add(
             STARTUP,
-            "Запускать вместе с Windows",
+            tr!(StartWindows),
             self.startup == crate::startup::State::On,
             true,
         );
         let mut folder = Menu::new();
-        folder.add(OPEN_FOLDER, "Открыть в Проводнике", false, true);
-        folder.add(
-            MOVE_FOLDER,
-            "Перенести в другую папку…",
-            false,
-            !downloading,
-        );
-        prefs.sub(&mut folder, "Папка приложения");
+        folder.add(OPEN_FOLDER, tr!(OpenFolder), false, true);
+        folder.add(MOVE_FOLDER, tr!(MoveFolder), false, !downloading);
+        prefs.sub(&mut folder, tr!(AppFolder));
         if !folder.0.is_null() {
             return None;
         }
-        prefs.sub(&mut updates, "Обновления");
+        prefs.sub(&mut updates, tr!(Updates));
         if !updates.0.is_null() {
             return None;
         }
-        if let View::Available(version) = self.release {
-            m.add(
-                UPDATE_INSTALL,
-                &format!("Обновить до {}", version.label()),
-                false,
+        let mut languages = Menu::new();
+        for (i, language) in crate::i18n::Language::ALL.into_iter().enumerate() {
+            languages.add(
+                LANGUAGE + i as u32,
+                language.label(),
+                language == s.language,
                 true,
             );
-        } else if downloading {
-            m.add(UPDATE_INSTALL, "Загружаю обновление…", false, false);
         }
-        m.sub(&mut prefs, "Настройки");
+        prefs.sub(&mut languages, tr!(Language));
+        if !languages.0.is_null() {
+            return None;
+        }
+        if let View::Available(version) = self.release {
+            m.add(UPDATE_INSTALL, &tr!(UpdateTo, version.label()), false, true);
+        } else if downloading {
+            m.add(UPDATE_INSTALL, tr!(Downloading), false, false);
+        }
+        let preferences = prefs.0;
+        m.sub(&mut prefs, tr!(Settings));
         if !prefs.0.is_null() {
             return None;
         }
         m.line();
-        m.add(EXIT, "Закрыть приложение", false, true);
+        m.add(EXIT, tr!(Exit), false, true);
         Some(MenuTree {
             root: m,
             colors,
+            preferences,
+            other_outputs,
             cycle: checklist,
             devices,
             _images: glyphs,
@@ -1349,7 +1343,12 @@ impl Ui {
             let submenu = (0..GetMenuItemCount(root.0)).find(|&i| title(root.0, i) == "Настройки");
             let prefs = GetSubMenu(root.0, submenu.unwrap());
             let shift = i32::from(cfg!(feature = "airpods-bridge"));
-            assert_eq!(GetMenuItemCount(prefs), 11 + shift);
+            assert_eq!(GetMenuItemCount(prefs), 12 + shift);
+            assert_eq!(title(prefs, 11 + shift), tr!(Language));
+            assert_eq!(
+                GetMenuItemCount(GetSubMenu(prefs, 11 + shift)),
+                crate::i18n::Language::ALL.len() as i32
+            );
             assert_eq!(title(prefs, 8 + shift), "Запускать вместе с Windows");
             assert_eq!(title(prefs, 9 + shift), "Папка приложения");
             let folder = GetSubMenu(prefs, 9 + shift);

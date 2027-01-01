@@ -1,7 +1,10 @@
 // Resource generation runs on the build host, never at user logon.
 #![allow(dead_code)]
 include!("../checks/resources.rs");
+#[path = "../locales/compile.rs"]
+mod localized;
 fn main() {
+    localized::generate(localized::Target::Desktop);
     #[cfg(feature = "mini2")]
     controller_fixture("../");
     println!("cargo:rerun-if-changed=assets/TrayPods.manifest");

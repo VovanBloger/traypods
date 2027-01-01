@@ -19,7 +19,7 @@ dependencies = [
 
 [[package]]
 name = "traypods-aap-setup"
-version = "0.1.0"
+version = "0.1.20"
 dependencies = [
  "traypods-aap-service",
  "windows-sys",

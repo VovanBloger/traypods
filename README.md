@@ -1,18 +1,24 @@
 [![TrayPods — переключайте наушники и колонки из трея Windows или с клавиатуры](media/cover.png)](https://vovanbloger.github.io/traypods/)
 
 <p align="center">
-  <strong><a href="https://github.com/VovanBloger/traypods/releases/download/v0.1.19/TrayPods.exe">Скачать TrayPods.exe</a></strong>
+  <strong><a href="https://github.com/VovanBloger/traypods/releases/download/v0.1.20/TrayPods.exe">Скачать TrayPods.exe</a></strong>
   &nbsp; · &nbsp; <a href="https://vovanbloger.github.io/traypods/">Попробовать в браузере</a>
-  &nbsp; · &nbsp; <a href="https://github.com/VovanBloger/traypods/releases/tag/v0.1.19">Выпуск 0.1.19</a>
+  &nbsp; · &nbsp; <a href="https://github.com/VovanBloger/traypods/releases/tag/v0.1.20">Выпуск 0.1.20</a>
 </p>
 
-**Бесплатно · [открытый исходный код](app/) · [MIT](LICENSE) · 405,5 КиБ · Windows x64**
+**Бесплатно · [открытый исходный код](app/) · [MIT](LICENSE) · 414 КиБ · Windows x64**
 
 TrayPods живёт в трее Windows. Выберите наушники или колонки одним кликом, назначьте сочетания клавиш и посмотрите заряд поддерживаемых устройств прямо на карточке подключения.
 
 [![Карточки AirPods Pro, Станции Мини 2, FIFINE и Vault White в двух темах](media/devices.gif)](https://vovanbloger.github.io/traypods/#devices)
 
-## Что нового в 0.1.19
+## Что нового в 0.1.20
+
+TrayPods и экспериментальный мастер AirPods теперь доступны на русском и английском. При первом запуске язык выбирается по интерфейсу Windows. Для остальных языков используется английский. Выбор можно изменить в **Настройки → Язык / Language** без перезапуска и переключения звука. [Как добавить перевод](app/locales/README.md).
+
+**English** · [Download TrayPods for Windows x64](https://github.com/VovanBloger/traypods/releases/download/v0.1.20/TrayPods.exe). Open the tray menu and choose **Settings → Language / Язык → English**. The optional AirPods wizard follows your selection. Updating TrayPods does not install drivers.
+
+## Изменения в 0.1.19
 
 TrayPods чаще проверяет обновления. Когда выйдет новая версия, на значке в трее появится точка. Нажмите **«Обновить до …»** в меню, когда будете готовы. Если перезапустить программу, она вспомнит найденный выпуск и повторно проверит его подпись.
 
@@ -54,7 +60,7 @@ TrayPods чаще проверяет обновления. Когда выйде
 
 ## Первый запуск
 
-1. Скачайте и откройте [TrayPods.exe](https://github.com/VovanBloger/traypods/releases/download/v0.1.19/TrayPods.exe).
+1. Скачайте и откройте [TrayPods.exe](https://github.com/VovanBloger/traypods/releases/download/v0.1.20/TrayPods.exe).
 2. При первом запуске проверьте предложенную папку или нажмите **Изменить…**. Галочка **Запускать вместе с Windows** изначально снята.
 3. Нажмите **Установить и запустить**, чтобы создать копию в выбранной папке. Кнопка **Запустить без установки** оставит программу там, где вы её открыли.
 4. Подключите аудиоустройство к Windows. У часов нажмите на фиолетовую волну TrayPods. Левый клик по устройству переключает звук, правый открывает его настройки.
@@ -101,10 +107,10 @@ TrayPods проверяет стабильные выпуски на GitHub. Е�
 
 ## Файл и обновление
 
-Версия **0.1.19** для **Windows x64** занимает **415 232 байт**. У EXE нет подписи Windows Authenticode. При первом запуске возможно предупреждение о неизвестном издателе. Обновления из трея проверяются отдельной подписью TrayPods. [Контрольная сумма SHA-256](https://github.com/VovanBloger/traypods/releases/download/v0.1.19/SHA256SUMS.txt)
+Версия **0.1.20** для **Windows x64** занимает **423 936 байт**. У EXE нет подписи Windows Authenticode. При первом запуске возможно предупреждение о неизвестном издателе. Обновления из трея проверяются отдельной подписью TrayPods. [Контрольная сумма SHA-256](https://github.com/VovanBloger/traypods/releases/download/v0.1.20/SHA256SUMS.txt)
 
 ```text
-3719e60952a3731f77c8311caedce7ecded99f883a2bcf7ba813a99475a6dfab
+bff191147d8d9410f47c187189beead60d89a0bf85380e51bcea446983c354fd
 ```
 
 При обновлении из трея настройки, клавиши, `TrayPods.ini`, `Mini2.ini`, файлы `.traypods` и папка `Models` остаются в той же папке. [Как устроены проверка, установка и откат](UPDATES.md). Для удаления отключите автозагрузку, закройте приложение через трей и удалите EXE. Файлы настроек можно сохранить для следующей установки.

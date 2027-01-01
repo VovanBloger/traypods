@@ -3,6 +3,8 @@
 use super::*;
 #[path = "library/connection_tests.rs"]
 mod connection_tests;
+#[path = "language_app_tests.rs"]
+mod languages;
 #[cfg(feature = "airpods-controls")]
 #[path = "listening_app_tests.rs"]
 mod listening_cases;
@@ -682,7 +684,10 @@ fn tray_save_restart() {
         // A failed change must not replace the error with the previous radius,
         // or cancel an unrelated connection while automatic selection is off.
         assert!(app.menu_action(ui::RADIUS));
-        assert_eq!(app.ui.popup.content.as_ref().unwrap().title, SAVE_ERROR);
+        assert_eq!(
+            app.ui.popup.content.as_ref().unwrap().title,
+            tr!(SettingsNotSaved)
+        );
         assert_eq!(app.settings, original);
         assert!(!app.settings.automatic);
         app.pending = Some(Request {

@@ -1,6 +1,6 @@
 [package]
 name = "traypods-aap-setup"
-version = "0.1.0"
+version = "0.1.20"
 edition = "2021"
 license = "MIT"
 publish = false
@@ -31,7 +31,7 @@ windows-setup = [
 [dependencies]
 traypods-aap-service = { path = "../aap-service", default-features = false }
 windows-sys = { version = "=0.61.2", features = [
-    "Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Security_Cryptography",
+    "Win32_Globalization", "Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Security_Cryptography",
     "Win32_Security_Cryptography_Catalog", "Win32_Security_WinTrust",
     "Win32_Storage_FileSystem", "Win32_Storage_Compression",
     "Win32_System_IO", "Win32_System_Console", "Win32_System_Memory",

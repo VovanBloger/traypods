@@ -17,6 +17,9 @@ compile_error!("Windows x64 only");
 
 #[macro_use]
 extern crate alloc;
+#[macro_use]
+#[cfg_attr(all(feature = "bench", not(test)), allow(dead_code))]
+mod i18n;
 #[cfg(feature = "bench")]
 mod bench;
 mod digest;

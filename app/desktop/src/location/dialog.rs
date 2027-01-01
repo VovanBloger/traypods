@@ -8,13 +8,10 @@ use crate::{
 };
 use alloc::string::String;
 use core::ptr::{null, null_mut};
-use windows_sys::{
-    core::w,
-    Win32::{
-        Foundation::*,
-        System::Com::CoTaskMemFree,
-        UI::{Shell::*, WindowsAndMessaging::*},
-    },
+use windows_sys::Win32::{
+    Foundation::*,
+    System::Com::CoTaskMemFree,
+    UI::{Shell::*, WindowsAndMessaging::*},
 };
 
 // Select the running file, including when the user renamed the download.
@@ -50,8 +47,8 @@ fn picker() -> Option<Object> {
             | FOS_NOCHANGEDIR
             | FOS_DONTADDTORECENT;
         if invoke!(dialog,9,u32=>options) < 0
-            || invoke!(dialog,17,*const u16=>w!("Выберите папку для TrayPods")) < 0
-            || invoke!(dialog,18,*const u16=>w!("Выбрать папку")) < 0
+            || invoke!(dialog,17,*const u16=>wide(tr!(PickerTitle)).as_ptr()) < 0
+            || invoke!(dialog,18,*const u16=>wide(tr!(Pick)).as_ptr()) < 0
         {
             return None;
         }
@@ -123,7 +120,7 @@ pub(super) fn response(change: bool) -> Option<alloc::vec::Vec<u8>> {
                     MessageBoxW(
                         null_mut(),
                         wide(e.message()).as_ptr(),
-                        w!("TrayPods · Папка не изменена"),
+                        wide(tr!(MoveError)).as_ptr(),
                         MB_RETRYCANCEL | MB_ICONINFORMATION | MB_SETFOREGROUND,
                     )
                 } != IDRETRY
@@ -156,17 +153,12 @@ fn choose() -> Selection {
     };
     let exe = os::executable().ok_or(Error::Source)?;
     let from = exe.rsplit_once('\\').ok_or(Error::Source)?.0;
-    let prompt = wide(&format!(
-        "Перенести TrayPods в эту папку?\n\n{dir}\n\n\
-         Приложение перезапустится с вашими настройками и моделями. Если автозагрузка включена, ярлык будет обновлён.\n\n\
-         Выбирайте личную папку. Настройки могут содержать данные устройств.\n\n\
-         Резервная копия останется здесь\n{from}"
-    ));
+    let prompt = wide(&tr!(MoveQuestion, dir, from));
     let answer = unsafe {
         MessageBoxW(
             null_mut(),
             prompt.as_ptr(),
-            w!("TrayPods · Перенос приложения"),
+            wide(tr!(MoveTitle)).as_ptr(),
             MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_SETFOREGROUND,
         )
     };

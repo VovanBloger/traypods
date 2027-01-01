@@ -32,9 +32,9 @@ impl CardSize {
     pub const ALL: [Self; 3] = [Self::Small, Self::Medium, Self::Large];
     pub fn label(self) -> &'static str {
         match self {
-            Self::Small => "Маленький",
-            Self::Medium => "Средний",
-            Self::Large => "Большой",
+            Self::Small => tr!(Small),
+            Self::Medium => tr!(Medium),
+            Self::Large => tr!(Large),
         }
     }
     pub fn token(self) -> &'static str {
@@ -82,13 +82,13 @@ impl Position {
     ];
     pub fn label(self) -> &'static str {
         match self {
-            Self::Center => "По центру",
-            Self::Top => "Сверху по центру",
-            Self::Bottom => "Снизу по центру",
-            Self::TopLeft => "Слева вверху",
-            Self::TopRight => "Справа вверху",
-            Self::BottomLeft => "Слева внизу",
-            Self::BottomRight => "Справа внизу",
+            Self::Center => tr!(Center),
+            Self::Top => tr!(TopCenter),
+            Self::Bottom => tr!(BottomCenter),
+            Self::TopLeft => tr!(TopLeft),
+            Self::TopRight => tr!(TopRight),
+            Self::BottomLeft => tr!(BottomLeft),
+            Self::BottomRight => tr!(BottomRight),
         }
     }
     pub fn token(self) -> &'static str {

@@ -30,9 +30,9 @@ impl Mode {
     }
     pub fn label(self) -> &'static str {
         match self {
-            Self::Off => "Обычный режим",
-            Self::Cancel => "Шумоподавление",
-            Self::Transparent => "Прозрачность",
+            Self::Off => tr!(Standard),
+            Self::Cancel => tr!(NoiseCancel),
+            Self::Transparent => tr!(Transparency),
         }
     }
 }

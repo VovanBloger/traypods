@@ -286,9 +286,9 @@ fn paint_face(
         // A pending or available endpoint must never look like a selected one.
         if let Some(first) = &one {
             let battery = if let Some(pc) = case {
-                format!("Наушники {first}   Футляр ≈{pc}%")
+                tr!(ChargePair, first, pc)
             } else {
-                format!("Заряд {first}")
+                tr!(Charge, first)
             };
             caption(c, &battery, 268, small, colors.secondary);
             caption(c, &view.line, 294, font, colors.accent)
@@ -298,10 +298,10 @@ fn paint_face(
     } else if view.connect || controls {
         let muted = controls && view.level.is_some_and(|(_, m)| m);
         let line = match (&one, case) {
-            (Some(first), Some(second)) => format!("Наушники {first}   Футляр ≈{second}%"),
-            (Some(first), _) if muted => format!("{first}   ·   Без звука"),
-            (Some(first), _) => format!("Заряд {first}"),
-            _ if muted => "Без звука".into(),
+            (Some(first), Some(second)) => tr!(ChargePair, first, second),
+            (Some(first), _) if muted => tr!(ChargeMuted, first),
+            (Some(first), _) => tr!(Charge, first),
+            _ if muted => tr!(Muted).into(),
             _ => view.line.clone(),
         };
         caption(
@@ -313,7 +313,7 @@ fn paint_face(
         );
         if view.connect {
             c.text(
-                "Подключить",
+                tr!(Connect),
                 52,
                 274,
                 226,
@@ -338,8 +338,8 @@ fn paint_face(
         }
     } else if let (Some(value), Some(pc)) = (&one, case) {
         for (cx, amount, power, label) in [
-            (116, value.clone(), power, "Наушники"),
-            (214, format!("≈{pc}%"), Some(pc), "Футляр"),
+            (116, value.clone(), power, tr!(Earbuds)),
+            (214, format!("≈{pc}%"), Some(pc), tr!(Case)),
         ] {
             badge(c, cx, 261, power, dark);
             c.text(&amount, cx - 44, 274, 88, 21, font, false, fg, DT_CENTER);

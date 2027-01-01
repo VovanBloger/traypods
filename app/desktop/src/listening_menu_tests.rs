@@ -190,7 +190,7 @@ fn listening_menu_gallery() {
                 .map(title)
                 .collect::<Vec<_>>();
             for (_, caption) in CHOICES {
-                assert!(titles.iter().any(|t| t == caption));
+                assert!(titles.iter().any(|t| t == crate::i18n::text(caption)));
             }
             menu.with_owner(ui.host, || unsafe {
                 state(opts, None);

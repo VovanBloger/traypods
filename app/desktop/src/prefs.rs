@@ -41,7 +41,7 @@ impl Chord {
             }
         }
         match self.vk {
-            32 => s.push_str("Пробел"),
+            32 => s.push_str(tr!(Space)),
             112..=135 => s.push_str(&format!("F{}", self.vk - 111)),
             v => s.push(v as u8 as char),
         }
@@ -84,6 +84,7 @@ impl Rule {
 }
 #[derive(PartialEq, Eq, Debug, Clone)]
 pub struct Settings {
+    pub language: crate::i18n::Language,
     pub rules: Vec<Rule>,
     pub catalog: &'static [crate::model_file::Model],
     #[cfg(feature = "device-catalog")]
@@ -105,6 +106,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            language: Default::default(),
             catalog: &[],
             #[cfg(feature = "device-catalog")]
             downloaded: Vec::new(),
@@ -183,6 +185,11 @@ impl Settings {
                         result.reserved = slots.map(|v| v == Some("1"));
                     }
                     // Older readers ignore the trailing OSD choice.
+                    // Keep the old positional fields and the full capacity of 512 bindings.
+                    result.language = f
+                        .clone()
+                        .find_map(crate::i18n::Language::parse)
+                        .unwrap_or_default();
                     let display = f.next();
                     result.island = display == Some("island");
                     result.auto_updates =
@@ -252,7 +259,7 @@ impl Settings {
     pub(crate) fn encode(&self) -> String {
         let slots = self.reserved;
         let mut out = format!(
-            "v1 {} {} {} {} {} {} {} {} {}{}{}\n",
+            "v1 {} {} {} {} {} {} {} {} {}{}{}{}\n",
             self.hud as u8,
             self.automatic as u8,
             self.threshold,
@@ -267,7 +274,8 @@ impl Settings {
                 ""
             } else {
                 " manual-updates"
-            }
+            },
+            self.language.flag()
         );
         for r in &self.rules {
             let k = r.hot.unwrap_or(Chord { mods: 0, vk: 0 });
@@ -341,6 +349,41 @@ mod tests {
     use super::*;
     use crate::devices::Kind;
     const USB: &str = "{0.0.0.00000000}.{aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa}";
+    #[test]
+    fn language_flag_keeps_legacy_format_and_all_512_rules() {
+        use crate::i18n::Language;
+        let mut old = Settings::default();
+        for id in 0..510u32 {
+            old.rules.push(Rule::command(
+                &format!("{{0.0.0.00000000}}.{{aaaaaaaa-bbbb-cccc-dddd-{id:012}}}"),
+                None,
+            ));
+        }
+        assert_eq!(old.rules.len(), 512);
+        for island in [true, false] {
+            for updates in [true, false] {
+                old.island = island;
+                old.auto_updates = updates;
+                let before = old.encode();
+                assert!(!before.contains("lang="));
+                assert_eq!(Settings::parse(&before), old);
+                for lang in Language::ALL {
+                    let mut current = old.clone();
+                    current.language = lang;
+                    let encoded = current.encode();
+                    assert_eq!(Settings::parse(&encoded), current);
+                    assert_eq!(encoded.lines().count(), 513);
+                    if !lang.flag().is_empty() {
+                        assert_eq!(encoded.replace(lang.flag(), ""), before);
+                        assert_eq!(
+                            Settings::parse(&encoded.replace(lang.flag(), " lang=xyz")),
+                            old
+                        );
+                    }
+                }
+            }
+        }
+    }
     fn new(id: &str, aux: bool, active: bool) -> Device {
         Device {
             id: id.into(),

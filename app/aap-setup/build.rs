@@ -4,6 +4,8 @@
 include!("../checks/resources.rs");
 #[path = "src/digest.rs"]
 mod digest;
+#[path = "../locales/compile.rs"]
+mod localized;
 use digest::sha;
 use windows_sys::Win32::Storage::Compression::*;
 
@@ -31,6 +33,7 @@ fn compress(data: &[u8]) -> Vec<u8> {
     output
 }
 fn main() {
+    localized::generate(localized::Target::AirPods);
     let bench = env::var_os("CARGO_FEATURE_BENCH").is_some();
     let native = env::var_os("CARGO_FEATURE_WINDOWS_SETUP").is_some();
     let bundle = env::var_os("CARGO_FEATURE_BUNDLE").is_some();
@@ -121,9 +124,12 @@ fn main() {
     map.entry(16)
         .or_default()
         .insert(1, version_for("TrayPods AirPods", description));
-    map.entry(24)
-        .or_default()
-        .insert(1, include_bytes!("Setup.manifest").to_vec());
+    map.entry(24).or_default().insert(
+        1,
+        include_str!("Setup.manifest")
+            .replace("0.0.0.0", concat!(env!("CARGO_PKG_VERSION"), ".0"))
+            .into_bytes(),
+    );
     let notices = concat!(
         include_str!("../LICENSE"),
         "\n",

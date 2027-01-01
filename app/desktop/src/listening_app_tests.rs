@@ -58,7 +58,7 @@ fn confirmed_mode_only_never_becomes_device_selection_or_volume() {
             assert_eq!(
                 status.line,
                 if confirm {
-                    *name
+                    crate::i18n::text(*name)
                 } else {
                     "Режим не подтверждён"
                 }

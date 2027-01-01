@@ -14,7 +14,7 @@ use core::{
     sync::atomic::{AtomicU32, Ordering},
 };
 use windows_sys::{
-    core::{w, PCWSTR},
+    core::w,
     Win32::{
         Foundation::*,
         Security::Cryptography::{BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG},
@@ -26,7 +26,6 @@ use windows_sys::{
     },
 };
 
-const TITLE: PCWSTR = w!("TrayPods  ·  AirPods   /   Лаборатория");
 const CONFIRM: i32 = 101;
 const DONE: u32 = 99;
 static STAGE: AtomicU32 = AtomicU32::new(0);
@@ -48,27 +47,27 @@ pub fn stage(step: Step, undo: bool, shared: Option<crate::receipt::Shared>) {
         Ordering::Release,
     );
 }
-fn message(n: u32) -> PCWSTR {
+fn message(n: u32) -> &'static str {
     match n {
-        15 => w!("Обновляю общий USBip до 0.9.8.1"),
-        16 => w!("Возвращаю исходный USBip 0.9.7.4"),
-        17 => w!("Проверяю установленный контроллер USBip"),
-        18 => w!("Сохраняю общий USBip без изменений"),
-        1 => w!("Проверяю файлы и подписи usbip-win2"),
-        2 => w!("Добавляю подписанный пакет фильтра USB"),
-        3 => w!("Добавляю драйвер виртуального контроллера"),
-        4 => w!("Жду готовности виртуального контроллера"),
-        5 => w!("Регистрирую службу TrayPods"),
-        6 => w!("Сохраняю локальный профиль"),
-        7 => w!("Проверяю запуск службы и виртуального Bluetooth"),
-        8 => w!("Завершаю очистку файлов"),
-        9 => w!("Проверяю освобождение фильтра USB"),
-        10 => w!("Проверяю освобождение пакета контроллера"),
-        11 => w!("Отключаю виртуальный контроллер"),
-        12 => w!("Удаляю службу TrayPods"),
-        13 => w!("Проверяю журнал и удаляю локальный профиль"),
-        14 => w!("Жду возврата исходного драйвера Bluetooth"),
-        _ => w!("Проверяю готовность стенда"),
+        15 => tr!(UpgradeProgress),
+        16 => tr!(RestoreProgress),
+        17 => tr!(CheckController),
+        18 => tr!(KeepUsb),
+        1 => tr!(CheckFiles),
+        2 => tr!(AddFilter),
+        3 => tr!(AddController),
+        4 => tr!(WaitController),
+        5 => tr!(AddService),
+        6 => tr!(SaveProfile),
+        7 => tr!(CheckService),
+        8 => tr!(CleanFiles),
+        9 => tr!(ReleaseFilter),
+        10 => tr!(ReleaseController),
+        11 => tr!(DisableController),
+        12 => tr!(RemoveService),
+        13 => tr!(ClearProfile),
+        14 => tr!(WaitBluetooth),
+        _ => tr!(CheckPc),
     }
 }
 unsafe extern "system" fn tick(hwnd: HWND, msg: u32, _: WPARAM, _: LPARAM, state: isize) -> i32 {
@@ -91,7 +90,7 @@ unsafe extern "system" fn tick(hwnd: HWND, msg: u32, _: WPARAM, _: LPARAM, state
                     hwnd,
                     TDM_SET_ELEMENT_TEXT as u32,
                     TDE_CONTENT as usize,
-                    message(now) as isize,
+                    wide(message(now)).as_ptr() as isize,
                 );
             }
         },
@@ -102,14 +101,17 @@ unsafe extern "system" fn tick(hwnd: HWND, msg: u32, _: WPARAM, _: LPARAM, state
 }
 unsafe extern "system" fn progress(_: *mut c_void) -> u32 {
     let mut last = 0u32;
+    let head = wide(tr!(Wait));
+    let status = wide(message(0));
+    let title = wide(tr!(WizardTitle));
     let cfg = TASKDIALOGCONFIG {
         cbSize: size_of::<TASKDIALOGCONFIG>() as u32,
         dwFlags: TDF_CALLBACK_TIMER | TDF_SHOW_MARQUEE_PROGRESS_BAR,
         dwCommonButtons: TDCBF_OK_BUTTON,
-        pszWindowTitle: TITLE,
+        pszWindowTitle: title.as_ptr(),
         cxWidth: 260,
-        pszMainInstruction: w!("Дождись завершения операции"),
-        pszContent: message(0),
+        pszMainInstruction: head.as_ptr(),
+        pszContent: status.as_ptr(),
         pfCallback: Some(tick),
         lpCallbackData: core::ptr::addr_of_mut!(last) as isize,
         ..Default::default()
@@ -156,13 +158,15 @@ fn confirm(title: &str, detail: &str, action: &str) -> Res<bool> {
     let head = wide(title);
     let body = wide(detail);
     let label = wide(action);
+    let consent = wide(tr!(Consent));
     let button = TASKDIALOG_BUTTON {
         nButtonID: CONFIRM,
         pszButtonText: label.as_ptr(),
     };
+    let title = wide(tr!(WizardTitle));
     let cfg = TASKDIALOGCONFIG {
         cbSize: size_of::<TASKDIALOGCONFIG>() as u32,
-        pszWindowTitle: TITLE,
+        pszWindowTitle: title.as_ptr(),
         dwFlags: TDF_ALLOW_DIALOG_CANCELLATION | TDF_USE_COMMAND_LINKS,
         Anonymous1: TASKDIALOGCONFIG_0 {
             pszMainIcon: TD_WARNING_ICON,
@@ -171,7 +175,7 @@ fn confirm(title: &str, detail: &str, action: &str) -> Res<bool> {
         nDefaultButton: IDCANCEL,
         pszMainInstruction: head.as_ptr(),
         pszContent: body.as_ptr(),
-        pszVerificationText: w!("Я сохранил работу и готов к отключению USB и Bluetooth."),
+        pszVerificationText: consent.as_ptr(),
         cButtons: 1,
         pButtons: &button,
         cxWidth: 276,
@@ -187,9 +191,10 @@ fn confirm(title: &str, detail: &str, action: &str) -> Res<bool> {
 fn info(title: &str, body: &str, warning: bool) {
     let head = wide(title);
     let detail = wide(body);
+    let title = wide(tr!(WizardTitle));
     let cfg = TASKDIALOGCONFIG {
         cbSize: size_of::<TASKDIALOGCONFIG>() as u32,
-        pszWindowTitle: TITLE,
+        pszWindowTitle: title.as_ptr(),
         dwFlags: TDF_ALLOW_DIALOG_CANCELLATION,
         dwCommonButtons: TDCBF_CLOSE_BUTTON,
         Anonymous1: TASKDIALOGCONFIG_0 {
@@ -272,15 +277,20 @@ fn pick(list: &Inventory) -> Res<Option<&Choice>> {
             pszButtonText: s.as_ptr(),
         })
         .collect();
-    let cfg=TASKDIALOGCONFIG{
-        cbSize:size_of::<TASKDIALOGCONFIG>() as u32,
-        pszWindowTitle:TITLE,
-        dwFlags:TDF_ALLOW_DIALOG_CANCELLATION|TDF_USE_COMMAND_LINKS,
-        dwCommonButtons:TDCBF_CANCEL_BUTTON,
-        nDefaultButton:IDCANCEL,
-        pszMainInstruction:w!("Выбери AirPods и их адаптер"),
-        pszContent:w!("Показаны стереоустройства Windows. Сверь последние четыре знака адреса наушников и USB-адаптер. Выбор запускает только проверку."),
-        cButtons:buttons.len() as u32,pButtons:buttons.as_ptr(),cxWidth:310,
+    let title = wide(tr!(WizardTitle));
+    let head = wide(tr!(PickTitle));
+    let body = wide(tr!(PickBody));
+    let cfg = TASKDIALOGCONFIG {
+        cbSize: size_of::<TASKDIALOGCONFIG>() as u32,
+        pszWindowTitle: title.as_ptr(),
+        dwFlags: TDF_ALLOW_DIALOG_CANCELLATION | TDF_USE_COMMAND_LINKS,
+        dwCommonButtons: TDCBF_CANCEL_BUTTON,
+        nDefaultButton: IDCANCEL,
+        pszMainInstruction: head.as_ptr(),
+        pszContent: body.as_ptr(),
+        cButtons: buttons.len() as u32,
+        pButtons: buttons.as_ptr(),
+        cxWidth: 310,
         ..Default::default()
     };
     let mut button = 0;
@@ -311,21 +321,20 @@ unsafe extern "system" fn shield(hwnd: HWND, msg: u32, _: WPARAM, _: LPARAM, _: 
 
 fn offer_install(details: &str, retry: bool) -> Res<bool> {
     let body = wide(details);
+    let action = wide(tr!(Install));
+    let head = wide(if retry { tr!(Cancelled) } else { tr!(Checked) });
     let button = TASKDIALOG_BUTTON {
         nButtonID: CONFIRM,
-        pszButtonText: w!("Установить"),
+        pszButtonText: action.as_ptr(),
     };
+    let title = wide(tr!(WizardTitle));
     let cfg = TASKDIALOGCONFIG {
         cbSize: size_of::<TASKDIALOGCONFIG>() as u32,
-        pszWindowTitle: TITLE,
+        pszWindowTitle: title.as_ptr(),
         dwFlags: TDF_ALLOW_DIALOG_CANCELLATION | TDF_USE_COMMAND_LINKS,
         dwCommonButtons: TDCBF_CANCEL_BUTTON,
         nDefaultButton: IDCANCEL,
-        pszMainInstruction: if retry {
-            w!("Запрос отменён. Выбор сохранён.")
-        } else {
-            w!("Адаптер проверен")
-        },
+        pszMainInstruction: head.as_ptr(),
         pszContent: body.as_ptr(),
         cButtons: 1,
         pButtons: &button,
@@ -342,12 +351,12 @@ fn offer_install(details: &str, retry: bool) -> Res<bool> {
 
 fn elevate(arg: &str) -> Res<bool> {
     use windows_sys::Win32::{System::Com::*, UI::Shell::*};
-    // Only this running local EXE and a bounded ASCII review digest.
+    // Only this local EXE, a compiled locale code and the optional review digest.
     // Do not inherit an arbitrary working directory or dispatch an external tool.
     let exe = executable()?;
     let directory = wide(&exe[..=exe.rfind('\\').ok_or(Fault::Files)?]);
     let image = wide(&exe);
-    let params = wide(arg);
+    let params = wide(&crate::i18n::for_elevation(arg)?);
     let mut shell = SHELLEXECUTEINFOW {
         cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
         fMask: SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI,
@@ -387,7 +396,7 @@ fn inspect() -> Res<Option<Outcome>> {
         unsafe { windows_sys::Win32::Storage::FileSystem::GetFileAttributesW(dir.as_ptr()) }
             != u32::MAX;
     if present || super::scm::tray_present()? {
-        if confirm("Открыть мастер обслуживания AirPods?", "Мастер проверит журнал установки и предложит доступные действия. Для проверки нужны права администратора.", "Проверить установку")? {
+        if confirm(tr!(MaintenanceTitle), tr!(MaintenanceBody), tr!(Inspect))? {
             elevate("")?;
         }
         return Ok(None);
@@ -398,11 +407,7 @@ fn inspect() -> Res<Option<Outcome>> {
     }
     let inventory;
     let (data, selected, source) = if let Some(file) = plan()? {
-        (
-            file,
-            None,
-            alloc::string::String::from("Профиль TrayPods-Aap.plan"),
-        )
+        (file, None, alloc::string::String::from(tr!(PlanSource)))
     } else {
         inventory = discover()?;
         let Some(row) = pick(&inventory)? else {
@@ -424,11 +429,14 @@ fn inspect() -> Res<Option<Outcome>> {
         .map_err(|_| Fault::Unsupported)?;
     let (instance, from, to) = profile.adapter();
     let external = if shared {
-        "Уже установлен USBip. Мастер проверит его версию. Обновление требует отдельного согласия."
+        &format!("{}\n", tr!(ExternalUsb))
     } else {
         ""
     };
-    let details=format!("{external}\n{source}\n{instance}\n{from} → {to}\n\nWindows запросит права администратора. Затем мастер ещё раз проверит выбор и попросит подтвердить смену драйвера. Bluetooth может временно отключиться.");
+    let details = format!(
+        "{external}{source}\n{instance}\n{from} → {to}\n\n{}",
+        tr!(BeforeUac)
+    );
     handoff::offer(
         Review::new(&data, selected)?,
         |retry| offer_install(&details, retry),
@@ -469,12 +477,8 @@ fn request(arg: Option<&[u8]>) -> Res<Option<Outcome>> {
             if let Ok(ref bytes) = data {
                 let e = engine::enroll(bytes)?;
                 let (instance, from, to) = e.adapter();
-                let details=format!("{instance}\n{from} → {to}\n\nМастер проверит установленный USBip 0.9.8.1 и исходные файлы. Служба переключит этот адаптер на WinUSB. Bluetooth временно отключится. Отмена откроет отдельное предложение отката.");
-                if confirm(
-                    "Продолжить установку после перезагрузки?",
-                    &details,
-                    "Проверить USBip и установить службу",
-                )? {
+                let details = format!("{instance}\n{from} → {to}\n\n{}", tr!(ResumeBody));
+                if confirm(tr!(ResumeTitle), &details, tr!(ResumeAction))? {
                     return execute(|| {
                         let current = resume_plan(&r)?;
                         if &current != bytes {
@@ -485,23 +489,25 @@ fn request(arg: Option<&[u8]>) -> Res<Option<Outcome>> {
                     .map(Some);
                 }
             } else {
-                info("Выбранные AirPods или адаптер недоступны","Для продолжения подключи те же наушники и открой мастер снова. Дальше можно только вернуть исходные драйверы.",true);
+                info(tr!(SelectionMissing), tr!(Reconnect), true);
             }
         }
         let (head, action) = if r.phase == Phase::Ready {
-            (
-                "Удалить модуль AirPods с этого стенда?",
-                "Вернуть исходный драйвер и удалить модуль",
-            )
+            (tr!(RemoveTitle), tr!(RemoveAction))
         } else {
-            (
-                "Предыдущая операция прервалась",
-                "Продолжить возврат исходных настроек",
-            )
+            (tr!(Interrupted), tr!(RecoverAction))
         };
-        if r.shared.is_some_and(|x|x.upgrade) && !confirm("Вернуть USBip 0.9.7.4 вместе с откатом модуля?", "Убедись, что другие программы сейчас не используют USBip. При возврате прежних драйверов возможна пауза в работе USB.", "Продолжить возврат")?{return Ok(None)}
-        if !confirm(head,"Bluetooth может временно отключиться. Подключи проводную клавиатуру и мышь. Если драйвер занят или возврат не закончен, служба и нужные файлы останутся на диске.",action)?{
-            return Ok(None)
+        if r.shared.is_some_and(|x| x.upgrade)
+            && !confirm(
+                tr!(RestoreUsbTitle),
+                tr!(RestoreUsbBody),
+                tr!(RestoreUsbAction),
+            )?
+        {
+            return Ok(None);
+        }
+        if !confirm(head, tr!(RecoveryBody), action)? {
+            return Ok(None);
         }
         return execute(|| {
             if sys.read()? != Some(r) {
@@ -521,11 +527,7 @@ fn request(arg: Option<&[u8]>) -> Res<Option<Outcome>> {
         if let Some(key) = review {
             key.require_manual(&data)?;
         }
-        (
-            data,
-            None,
-            alloc::string::String::from("Локальный профиль TrayPods-Aap.plan"),
-        )
+        (data, None, alloc::string::String::from(tr!(ManualSource)))
     } else {
         inventory = discover()?;
         let row = match review {
@@ -545,18 +547,16 @@ fn request(arg: Option<&[u8]>) -> Res<Option<Outcome>> {
     let body = engine::preview(&sys, &data)?;
     let usage = match sys.1 {
         Some(x) if x.upgrade => {
-            if !confirm("Для управления AirPods нужно обновить USBip с 0.9.7.4 до 0.9.8.1", "Останови другие программы USBip и отключи виртуальные устройства. Будут обновлены драйвер контроллера и фильтр. USB-устройства могут временно отключиться. Прежние пакеты сохранятся для отката при сбое или удалении модуля. Возможна перезагрузка.", "Разрешить обновление при установке")?{return Ok(None)}
-            "Обновить общий USBip до 0.9.8.1"
+            if !confirm(tr!(UpgradeTitle), tr!(UpgradeBody), tr!(UpgradeAction))? {
+                return Ok(None);
+            }
+            tr!(UpgradeSummary)
         }
-        Some(_) => "Использовать установленный USBip 0.9.8.1. Его драйверы останутся на месте.",
-        None => "Установить USBip 0.9.8.1 и создать виртуальный USB-контроллер",
+        Some(_) => tr!(ReuseSummary),
+        None => tr!(InstallSummary),
     };
-    let risk=format!("{usage}\n{source}\n{body}\n\nСлужба с автозапуском переведёт адаптер на WinUSB. При смене класса могут сброситься настройки драйвера. Это коснётся всех устройств этого Bluetooth-адаптера. Фильтр usbip-win2 может затронуть и другие концентраторы USB 3.0.\n\nСохрани работу и проверь резервную копию. Подключи проводную клавиатуру и мышь.");
-    if !confirm(
-        "Проверка адаптера пройдена. Установить модуль AirPods?",
-        &risk,
-        "Установить на выбранный адаптер",
-    )? {
+    let risk = format!("{usage}\n{source}\n{body}\n\n{}", tr!(InstallRisk));
+    if !confirm(tr!(ConfirmTitle), &risk, tr!(ConfirmAction))? {
         return Ok(None);
     }
     execute(|| {
@@ -572,52 +572,40 @@ fn request(arg: Option<&[u8]>) -> Res<Option<Outcome>> {
     .map(Some)
 }
 fn describe(err: Fault) -> &'static str {
-    match err{
-        Fault::Elevation=>"Windows не удалось открыть мастер с правами администратора. Установка не началась. Проверь доступность локального EXE и разрешение на запуск.",
-        Fault::ExistingInstall=>"Служба TrayPodsAap уже зарегистрирована. Для проверки журнала, восстановления или удаления запусти этот же мастер от имени администратора.",
-        Fault::ExternalUsbip=>"Не удалось подтвердить совместимость установленного USBip. Допускается целая пара драйверов 0.9.8.1 или обновление проверенной 0.9.7.4. Не удаляй их вручную. Если восстанавливаешь прерванную установку TrayPods, запусти этот же мастер от имени администратора.",
-        Fault::NoPair=>"Подходящей пары нет. Подключи AirPods для стереозвука на стенде. Нужен отдельный USB-адаптер на корневом концентраторе. Если Windows скрывает данные, выбор недоступен.",
-        Fault::Inventory=>"Не удалось однозначно определить пары или версию системного WinUSB. Проверь список устройств на стенде. При совпадении идентификаторов выбор заблокирован.",
-        Fault::Permission=>"Требуются права администратора стенда и профиль этого пользователя. Модуль экспериментальный.",
-        Fault::Plan=>"Не удалось проверить локальный профиль. Если рядом есть TrayPods-Aap.plan, проверь его по PROVISIONING.md. При ошибке автоматическая замена запрещена.",
-        Fault::Trust=>"Проверка файлов или подписей драйверов не пройдена. Не отключай защиту Windows.",
-        Fault::Unsupported=>"Требуется Windows x64 от сборки 18362. Проверь адаптер и исходный драйвер. Указанный в профиле вариант WinUSB должен пройти проверку подписи и версии. Это может быть системный winusb.inf или подготовленный пакет производителя.",
-        Fault::Conflict=>"Выбор не совпал или компонент занят. Проверь наушники, адаптер, профиль и учётную запись Windows.",
-        Fault::Journal=>"Не удалось подтвердить журнал этой версии. Сохрани файлы и используй исходный установщик.",
-        Fault::Files=>"Проверь доступ к файлам модуля и свободное место.",
-        Fault::Driver=>"Windows не подтвердила пакет драйвера. Проверь журнал setupapi.dev.log на стенде.",
-        Fault::Device=>"Windows не подтвердила запуск виртуального USB-контроллера и его фильтра.",
-        Fault::Service=>"Не удалось проверить или подготовить службу TrayPodsAap.",
-        Fault::Start=>"Служба не подтвердила работу виртуального Bluetooth.",
-        Fault::Busy=>"Компонент занят. Отключи виртуальные USB-устройства от USBip и повтори попытку.",
-        Fault::UnknownOwner=>"Не удалось подтвердить принадлежность компонента этой установке. Проверь снимок стенда и журнал установки. Удалять его наугад опасно.",
-        Fault::ReturnPending=>"Возврат ещё не завершён. Сохрани журнал. Проверь состояние устройства и повтори восстановление после перезагрузки стенда.",
-        Fault::Reboot=>"Перезагрузи ПК и снова открой этот мастер. Если Windows завершила установку USBip, ты сможешь продолжить. При незавершённом откате мастер предложит восстановление.",
+    match err {
+        Fault::Elevation => tr!(ErrorElevation),
+        Fault::ExistingInstall => tr!(ErrorExistingInstall),
+        Fault::ExternalUsbip => tr!(ErrorExternalUsbip),
+        Fault::NoPair => tr!(ErrorNoPair),
+        Fault::Inventory => tr!(ErrorInventory),
+        Fault::Permission => tr!(ErrorPermission),
+        Fault::Plan => tr!(ErrorPlan),
+        Fault::Trust => tr!(ErrorTrust),
+        Fault::Unsupported => tr!(ErrorUnsupported),
+        Fault::Conflict => tr!(ErrorConflict),
+        Fault::Journal => tr!(ErrorJournal),
+        Fault::Files => tr!(ErrorFiles),
+        Fault::Driver => tr!(ErrorDriver),
+        Fault::Device => tr!(ErrorDevice),
+        Fault::Service => tr!(ErrorService),
+        Fault::Start => tr!(ErrorStart),
+        Fault::Busy => tr!(ErrorBusy),
+        Fault::UnknownOwner => tr!(ErrorUnknownOwner),
+        Fault::ReturnPending => tr!(ErrorReturnPending),
+        Fault::Reboot => tr!(ErrorReboot),
     }
 }
 pub fn run(arg: Option<&[u8]>) -> i32 {
-    let (title, body, code) = match request(arg) {
+    let (title, body, code) = match crate::i18n::select(arg).and_then(request) {
         Ok(None) => return 0,
-        Ok(Some(Outcome::Installed | Outcome::Unchanged)) => (
-            "Виртуальный Bluetooth запущен",
-            "Проверь звук и режимы AirPods на стенде. Для удаления сохрани эту версию установщика.",
-            0,
-        ),
-        Ok(Some(Outcome::Removed | Outcome::Recovered | Outcome::Absent)) => (
-            "Модуль удалён",
-            "Операции с компонентами этой установки завершены. Проверь исходный адаптер на стенде.",
-            0,
-        ),
-        Ok(Some(Outcome::RolledBack(e))) => (
-            "Установку не удалось завершить. Изменения отменены",
-            describe(e),
-            3,
-        ),
-        Ok(Some(Outcome::Pending(Fault::Reboot))) => {
-            ("Windows требуется перезагрузка", describe(Fault::Reboot), 4)
+        Ok(Some(Outcome::Installed | Outcome::Unchanged)) => (tr!(Started), tr!(TestAudio), 0),
+        Ok(Some(Outcome::Removed | Outcome::Recovered | Outcome::Absent)) => {
+            (tr!(Removed), tr!(VerifyOriginal), 0)
         }
-        Ok(Some(Outcome::Pending(e))) => ("Возврат приостановлен", describe(e), 4),
-        Err(e) => ("Операцию выполнить не удалось", describe(e), 5),
+        Ok(Some(Outcome::RolledBack(e))) => (tr!(RolledBack), describe(e), 3),
+        Ok(Some(Outcome::Pending(Fault::Reboot))) => (tr!(Reboot), describe(Fault::Reboot), 4),
+        Ok(Some(Outcome::Pending(e))) => (tr!(Paused), describe(e), 4),
+        Err(e) => (tr!(Failed), describe(e), 5),
     };
     info(title, body, code != 0);
     code

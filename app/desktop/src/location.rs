@@ -34,14 +34,14 @@ pub(crate) enum Error {
 impl Error {
     pub(crate) fn message(&self) -> &'static str {
         match self {
-            Self::Picker => "Не удалось открыть выбор папки",
-            Self::Same => "TrayPods уже в этой папке",
-            Self::Path => "Выберите локальную папку с коротким путём",
-            Self::Access => "Нужна папка с доступом на запись",
-            Self::Source => "Проверьте доступ к EXE и настройкам",
-            Self::Occupied => "Папка занята. Выберите пустую",
-            Self::Models => "Не удалось скопировать модели",
-            Self::Startup => "Проверьте ярлык в автозагрузке",
+            Self::Picker => tr!(PickerFailed),
+            Self::Same => tr!(SameFolder),
+            Self::Path => tr!(ShortPath),
+            Self::Access => tr!(Writable),
+            Self::Source => tr!(CheckAppAccess),
+            Self::Occupied => tr!(NotEmpty),
+            Self::Models => tr!(ModelsFailed),
+            Self::Startup => tr!(StartupLink),
         }
     }
 }

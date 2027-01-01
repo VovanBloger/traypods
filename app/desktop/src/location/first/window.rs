@@ -111,7 +111,7 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, w: usize, l: isize) -> isiz
             if !page.busy.replace(true) {
                 if let Err(e) = page.command(hwnd, id) {
                     let text = if e == Error::Startup {
-                        "Не удалось включить автозагрузку. Проверьте ярлык TrayPods или снимите галочку и продолжите."
+                        tr!(AutoStartFailed)
                     } else {
                         e.message()
                     };
@@ -214,27 +214,22 @@ impl Page<'_> {
         );
         let label = SS_LEFTNOWORDWRAP | SS_NOPREFIX | SS_CENTERIMAGE;
         let action = WS_TABSTOP | BS_OWNERDRAW as u32;
-        let path = self.default.as_deref().unwrap_or("Выберите папку");
+        let path = self.default.as_deref().unwrap_or(tr!(ChooseFolder));
         for (id, class, text, flags) in [
             (LOGO, w!("STATIC"), "", SS_OWNERDRAW),
-            (HEADING, w!("STATIC"), "Настройка TrayPods", label),
-            (
-                HELP,
-                w!("STATIC"),
-                "После запуска ищите значок рядом с часами.",
-                label,
-            ),
-            (LABEL, w!("STATIC"), "Папка приложения", label),
+            (HEADING, w!("STATIC"), tr!(SetupTitle), label),
+            (HELP, w!("STATIC"), tr!(SetupHint), label),
+            (LABEL, w!("STATIC"), tr!(AppFolder), label),
             (PATH, w!("STATIC"), path, SS_OWNERDRAW | SS_NOPREFIX),
-            (BROWSE, w!("BUTTON"), "Изменить…", action),
+            (BROWSE, w!("BUTTON"), tr!(Change), action),
             (
                 LOGIN,
                 w!("BUTTON"),
-                "Запускать вместе с Windows",
+                tr!(StartWindows),
                 WS_TABSTOP | BS_AUTOCHECKBOX as u32,
             ),
-            (PORTABLE, w!("BUTTON"), "Запустить без установки", action),
-            (IDOK, w!("BUTTON"), "Установить и запустить", action),
+            (PORTABLE, w!("BUTTON"), tr!(Portable), action),
+            (IDOK, w!("BUTTON"), tr!(Install), action),
         ] {
             if CreateWindowExW(
                 0,

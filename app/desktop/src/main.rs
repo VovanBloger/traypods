@@ -3,6 +3,8 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 #[macro_use]
 extern crate alloc;
+#[macro_use]
+mod i18n;
 mod app;
 mod art;
 #[cfg_attr(feature = "mini2", path = "../../src/audio.rs")]

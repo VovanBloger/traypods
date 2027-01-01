@@ -8,8 +8,9 @@ use super::{
 use core::ptr::null_mut;
 use windows_sys::Win32::Storage::FileSystem::{ReadFile, FILE_SHARE_READ};
 
-const SIZE: usize = 377344;
-const PIN: &str = "a2acc0325828462e54a9a700e076f5a49bdb585fb0b387389619b42c7d9fb9b3";
+pub(super) const VERSION: &str = "0.1.20";
+const SIZE: usize = 386560;
+const PIN: &str = "39c73ab0b40d2a8edc4fbe2e806da1a4be6cc6b3406fb916933286b2afe9420e";
 fn valid(data: &[u8]) -> bool {
     data.len() == SIZE && hash(data).is_some_and(|digest| Some(digest) == unhex(PIN))
 }
@@ -52,14 +53,14 @@ fn checked(
     drop(locked);
     Ok(())
 }
-pub(super) fn open() -> Result<(), Failure> {
+pub(super) fn open(language: &str) -> Result<(), Failure> {
     let exe = destination().ok_or(Failure::Folder)?;
     let (folder, _) = exe.rsplit_once('\\').ok_or(Failure::Folder)?;
-    let path = format!(r"{folder}\TrayPods-AirPods-0.1.18.exe");
+    let path = format!(r"{folder}\TrayPods-AirPods-{VERSION}.exe");
     checked(
         &path,
         || web::wizard(SIZE),
-        |file| launch(file, "").is_some(),
+        |file| launch(file, language).is_some(),
     )
 }
 #[cfg(test)]

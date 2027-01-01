@@ -19,9 +19,9 @@ impl Theme {
     pub const ALL: [Self; 3] = [Self::Light, Self::Dark, Self::Windows];
     pub fn label(self) -> &'static str {
         match self {
-            Self::Light => "Светлая",
-            Self::Dark => "Тёмная",
-            Self::Windows => "Как в Windows",
+            Self::Light => tr!(Light),
+            Self::Dark => tr!(Dark),
+            Self::Windows => tr!(System),
         }
     }
     pub fn token(self) -> &'static str {

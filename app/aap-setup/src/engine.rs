@@ -179,10 +179,8 @@ pub fn preview(io: &impl Machine, plan: &[u8]) -> Res<alloc::string::String> {
     let e = enroll(plan)?;
     io.preflight(&e)?;
     let (instance, original, bridge) = e.adapter();
-    Ok(format!(
-        "{instance}\n{original} → {bridge}   ·   пар AirPods: {}",
-        e.pairs()
-    ))
+    let pairs = tr!(PairCount, e.pairs());
+    Ok(format!("{instance}\n{original} → {bridge}   ·   {pairs}"))
 }
 
 #[cfg(any(test, feature = "windows-setup"))]

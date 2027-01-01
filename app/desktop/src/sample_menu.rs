@@ -4,26 +4,18 @@ use super::*;
 impl Ui {
     pub(crate) fn choose_sample(&self) -> Option<(Kind, Appearance, Theme)> {
         use Appearance::{Fifine, Neutral, SpaceGray, Station, Vault};
+        crate::i18n::Language::WINDOWS.apply();
+        let tower = format!("{}  ·  {}", tr!(StationMax), tr!(White));
+        let black = format!("FIFINE  ·  {}", tr!(Black));
+        let white = format!("FIFINE  ·  {}", tr!(White));
         let examples = [
             (Kind::Max, SpaceGray, "AirPods Max"),
             (Kind::Phones, Vault, "Vault White"),
-            (Kind::Mini, Station(StationColor::White), "Станция Мини 2"),
-            (Kind::Tower, Station(StationColor::Navy), "Станция Макс"),
-            (
-                Kind::Tower,
-                Station(StationColor::White),
-                "Станция Макс  ·  белая",
-            ),
-            (
-                Kind::Speaker,
-                Fifine(FifineColor::Black),
-                "FIFINE  ·  чёрный",
-            ),
-            (
-                Kind::Speaker,
-                Fifine(FifineColor::White),
-                "FIFINE  ·  белый",
-            ),
+            (Kind::Mini, Station(StationColor::White), tr!(StationMini)),
+            (Kind::Tower, Station(StationColor::Navy), tr!(StationMax)),
+            (Kind::Tower, Station(StationColor::White), tower.as_str()),
+            (Kind::Speaker, Fifine(FifineColor::Black), black.as_str()),
+            (Kind::Speaker, Fifine(FifineColor::White), white.as_str()),
             (Kind::Buds, Neutral, "AirPods Pro"),
         ];
         let (area, dpi) = monitor(false);
@@ -38,15 +30,20 @@ impl Ui {
             let mut tree = MenuTree {
                 root: Menu::new(),
                 colors,
+                other_outputs: null_mut(),
+                preferences: null_mut(),
                 cycle: null_mut(),
                 devices: Vec::new(),
                 _images: Vec::new(),
+                #[cfg(feature = "airpods-controls")]
+                _listening_images: Vec::new(),
+                #[cfg(all(test, feature = "airpods-controls"))]
+                mode_fixture: None,
             };
             if tree.root.0.is_null() {
                 return None;
             }
-            tree.root
-                .add(1, "Демо  ·  звук не переключается", false, false);
+            tree.root.add(1, tr!(DemoNoAudio), false, false);
             tree.root.line();
             for (i, &(kind, a, label)) in examples.iter().enumerate() {
                 let id = FIRST + i as u32 * ACTIONS;
@@ -59,15 +56,11 @@ impl Ui {
             tree.root.line();
             tree.root.add(
                 CARD_THEME,
-                if dark {
-                    "Светлая тема"
-                } else {
-                    "Тёмная тема"
-                },
+                &tr!(ThemeSetting, if dark { tr!(Light) } else { tr!(Dark) }),
                 false,
                 true,
             );
-            tree.root.add(EXIT, "Закрыть демо", false, true);
+            tree.root.add(EXIT, tr!(Exit), false, true);
             let popup = if tray_menu::high_contrast() {
                 tray_menu::Prepared::plain(tree)
             } else {
