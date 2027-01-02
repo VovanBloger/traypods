@@ -31,7 +31,7 @@ for (const name of [
   'index.html', 'demo.js', 'models.js', 'gallery.js', 'render-worker.js', 'sections.css',
   'flow.avif', 'flow.svg', 'shadow.webp', 'traypods.svg', 'fonts', 'media',
   'PROMPT.md', 'LICENSE', 'THIRD-PARTY-NOTICES.txt', 'app/examples', 'models',
-  'catalog/index.html', 'catalog/ui.css', 'catalog/app.js', 'catalog/worker.js',
+  'catalog/index.html', 'catalog/ui.css', 'catalog/app.js', 'catalog/worker.js', 'catalog/live.js',
 ]) {
   cpSync(join(root, name), join(site, name), {
     recursive: true,
@@ -80,10 +80,11 @@ function version(file, paths) {
   }
   write(file, text);
 }
+version('catalog/live.js', ['./snapshot.json']);
 version('gallery.js', ['./model.wasm', './render-worker.js']);
 version('demo.js', ['./gallery.js']);
-version('models.js', ['./gallery.js', './models/index.json']);
-version('catalog/app.js', ['./models.dat', '../model.wasm', './worker.js']);
+version('models.js', ['./gallery.js', './models/index.json', './catalog/live.js']);
+version('catalog/app.js', ['./models.dat', '../model.wasm', './worker.js', './live.js']);
 version('catalog/index.html', ['./app.js', './ui.css']);
 version('index.html', ['./sections.css', './gallery.js', './models.js', './demo.js',
   ...new Set([...html.matchAll(/src="(\.\/media\/catalog\/[\w-]+\.webp)/g)].map((match) => match[1])),

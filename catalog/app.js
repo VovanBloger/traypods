@@ -118,12 +118,13 @@ async function start() {
     dataSource(),
     asset('engine', '../model.wasm?v=028').then((raw) => WebAssembly.compile(raw)),
   ]);
-  for (const item of items) {
+  function indexItem(item) {
     const names = item.names.map((name) =>
       item.id.startsWith('apple-') && !name.startsWith('Apple ') ? 'Apple ' + name : name
     );
     item.query = [...names, item.id, categories[item.category]].map(normalize).join(' ');
   }
+  items.forEach(indexItem);
   const inline = $('runner');
   const workerUrl = inline
     ? URL.createObjectURL(new Blob([atob(inline.textContent)], { type: 'text/javascript' }))
@@ -195,12 +196,13 @@ async function start() {
     // Geometry stays in the worker while the camera or finish changes.
     // A subarray points at the whole catalogue. Transfer only the bytes
     // of the selected model, then reuse the pixel buffer on the way back.
-    const data = workerKey === row.id ? undefined : row.data?.slice();
+    const key = row.live ? 'live:' + row.id : row.id;
+    const data = workerKey === key ? undefined : row.data?.slice();
     const transfer = data ? [data.buffer] : [];
     if (pixels) transfer.push(pixels.buffer);
-    worker.postMessage({ key: row.id, base: row.base, data, paint: row.paint, background: bg(), edge, yaw, tilt, ms, pixels }, transfer);
+    worker.postMessage({ key, base: row.base, data, paint: row.paint, background: bg(), edge, yaw, tilt, ms, pixels }, transfer);
     pixels = null;
-    workerKey = row.id;
+    workerKey = key;
   }
   worker.onmessage = ({ data }) => {
     const job = drawing;
@@ -648,15 +650,19 @@ async function start() {
     worker.terminate();
   });
 
-  const total = items.reduce((sum, r) => sum + r.colors.length, 0);
-  $('amount').textContent =
-    label(items.length, 'модель', 'модели', 'моделей') +
-    '  ·  ' +
-    label(total, 'расцветка', 'расцветки', 'расцветок');
-  for (const [i, [name, groups]] of filters.entries()) {
+  function updateTotals() {
+    const total = items.reduce((sum, r) => sum + r.colors.length, 0);
+    $('amount').textContent =
+      label(items.length, 'модель', 'модели', 'моделей') +
+      '  ·  ' +
+      label(total, 'расцветка', 'расцветки', 'расцветок');
+    for (const [i, button] of Array.from($('tabs').children).entries()) {
+      button.querySelector('span').textContent = items.filter((r) => filters[i][1].includes(r.category)).length;
+    }
+  }
+  for (const [i, [name]] of filters.entries()) {
     const b = document.createElement('button'),
       n = document.createElement('span');
-    n.textContent = items.filter((r) => groups.includes(r.category)).length;
     b.append(name, n);
     b.onclick = () => {
       filter = i;
@@ -711,7 +717,9 @@ async function start() {
     'jbl-authentics-200',
   ];
   const priority = (r) => (featured.includes(r.id) ? featured.indexOf(r.id) : 1000);
-  items.sort((a, b) => priority(a) - priority(b) || a.names[0].localeCompare(b.names[0], 'ru'));
+  const order = (a, b) => priority(a) - priority(b) || a.names[0].localeCompare(b.names[0], 'ru');
+  items.sort(order);
+  updateTotals();
   for (const r of items) r.home = r.paint;
   $('tiles').append(...items.map(makeTile));
   const deepLink = () => {
@@ -734,6 +742,61 @@ async function start() {
   if (query) $('find').value = query.slice(0, 80);
   refresh();
   deepLink();
+  // Render the local snapshot first. A late response must not erase a search,
+  // a local binding or a colour selection made while GitHub was responding.
+  if (!inline && typeof Worker !== 'undefined') {
+    const requested = location.hash;
+    const missing = !byID.has(requested.slice(1).split('~')[0]);
+    const sync = new Worker('./live.js?v=030');
+    sync.onmessage = ({ data }) => {
+      sync.terminate();
+      if (!data?.rows.length) return;
+      let selected;
+      for (const row of data.rows) {
+        const old = byID.get(row.id);
+        const previous = tiles.get(row.id);
+        if (old && !old.fileSource && old.source) {
+          row.source = old.source;
+          row.fileSource = false;
+        }
+        if (old) {
+          pending.delete(previous);
+          observer.unobserve(previous);
+          items[items.indexOf(old)] = row;
+          if (old === current) selected = row;
+        }
+        indexItem(row);
+        row.live = true;
+        row.home = row.paint;
+        if (old && old.paint < row.colors.length) row.paint = old.paint;
+        const at = old ? -1 : items.findIndex((entry) => order(entry, row) > 0);
+        if (!old) {
+          if (at < 0) items.push(row);
+          else items.splice(at, 0, row);
+        }
+        byID.set(row.id, row);
+        const tile = makeTile(row);
+        if (old) previous.replaceWith(tile);
+        else $('tiles').insertBefore(tile, at < 0 ? null : tiles.get(items[at + 1].id));
+      }
+      if (selected) {
+        const binding = $('binding').value;
+        const editing = $('help').open;
+        choose(selected);
+        if (binding) {
+          $('binding').value = binding;
+          prepareFile();
+        }
+        $('help').open = editing;
+        if (restore) restore = tiles.get(selected.id);
+      }
+      updateTotals();
+      refresh();
+      if (missing && requested && requested === location.hash && $('find').value === (query || '')) deepLink();
+    };
+    sync.onerror = () => sync.terminate();
+    sync.postMessage({ module });
+  }
   window.addEventListener('hashchange', deepLink);
 }
 start().catch(fatal);

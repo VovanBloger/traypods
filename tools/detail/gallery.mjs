@@ -87,12 +87,14 @@ for (const { id, category, bind, names, bytes, sha256 } of index.devices) {
 
 // A detailed v2 model takes precedence over its editable workshop template.
 // The template remains available on the home page (e.g. Sony WH-1000XM5).
+const workshop = new Map();
 for (const file of readdirSync(join(root, 'models')).sort()) {
   if (!file.endsWith('.traypods')) continue;
   const id = file.slice(0, -'.traypods'.length);
   assert.match(id, valid);
-  if (ids.has(id)) continue;
   const b = regular(join(root, 'models', file), 4096);
+  workshop.set(id, createHash('sha1').update('blob ' + b.length + '\0').update(b).digest('hex'));
+  if (ids.has(id)) continue;
   const model = inspect(b, id, false);
   rows.push({ id, ...model, bind: 'manual', format: 'text', bytes: b.length, paint: 0,
     source: gh + 'main/models/' + file, fileSource: true });
@@ -108,6 +110,14 @@ assert(rows.length <= 512 && head.length <= 300000 && packet.length <= 5_000_000
   'Gallery exceeds browser limits');
 mkdirSync(web, { recursive: true });
 writeFileSync(join(web, 'models.dat'), packet);
+// A small comparison table also lets the landing page update totals without
+// downloading the complete geometry packet.
+const snapshot = rows.map(({ id, colors, base, format, paint }, i) => ({
+  id, colors: colors.length, paint, template: workshop.get(id),
+  ...(base != null ? { base: true } : { sha256: digest(buffers[i]) }),
+  ...(format === 'text' && { text: true }),
+}));
+writeFileSync(join(web, 'snapshot.json'), JSON.stringify(snapshot) + '\n');
 console.log(rows.length, 'models', total, 'bytes, catalogue', packet.length, 'bytes', digest(packet));
 if (offline) {
   const b64 = (path) => readFileSync(join(root, path)).toString('base64');

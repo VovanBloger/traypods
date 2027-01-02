@@ -256,6 +256,8 @@ import { loadRenderer } from "./gallery.js?v=028";
     draw(Number(turn.value));
   });
   let indexLoaded = false;
+  let liveTemplates = [];
+  const templates = new Map();
   let fromCatalog = "";
   async function showCatalog() {
     if (indexLoaded) return;
@@ -264,46 +266,100 @@ import { loadRenderer } from "./gallery.js?v=028";
       const r = await fetch("./models/index.json");
       if (!r.ok) return;
       const index = await r.json();
-      const known = $("#known");
-      for (const item of index) {
-        if (!/^[a-z0-9]+(?:-[a-z0-9]+)*\.traypods$/.test(item.file)) continue;
-        const button = document.createElement("button");
-        button.textContent = item.name;
-        button.type = "button";
-        button.setAttribute("aria-pressed","false");
-        button.addEventListener("click", async () => {
-          if (code.value.trim() && code.value.trim() !== fromCatalog &&
-              !window.confirm("Открыть модель из каталога вместо текущего кода? Если хотите сохранить правки, сначала скачайте файл.")) return;
-          const revision = ++sceneToken;
-          const existing = code.value;
-          try {
-            const response = await fetch("./models/" + item.file + (item.version ? "?v=" + encodeURIComponent(item.version) : ""));
-            if (!response.ok) throw Error();
-            const raw = await response.text();
-            if (revision !== sceneToken || existing !== code.value) return;
-            clearTimeout(delayed);
-            local.value = hadLocal = "";
-            fromCatalog = tidy(raw);
-            code.value = fromCatalog;
-            $("#pasted").hidden = true;
-            showForm("check");
-            checkCode();
-            if (!valid) return;
-            showForm("save");
-            for (const entry of known.children) entry.setAttribute("aria-pressed", String(entry === button));
-            $("#sample-tag").textContent = "Из каталога";
-            if (item.file === "defender-aurora-s30.traypods") {
-              $("#local-note").textContent = "Для подключения через кабель укажите точное имя выхода из меню TrayPods. Этот рисунок будет обозначать всё, что подключено к разъёму.";
-            }
-          } catch {
-            $("#maker-error").textContent = "Не удалось открыть модель. Попробуйте загрузить файл ещё раз.";
-          }
-        });
-        known.append(button);
-      }
-      $("#catalog").hidden = !known.children.length;
+      addTemplates(index);
+      addTemplates(liveTemplates);
     } catch { /* The offline prompt and local files still work. */ }
   }
+  function addTemplates(index) {
+    const known = $("#known");
+    for (const item of index) {
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*\.traypods$/.test(item.file)) continue;
+      const existing = templates.get(item.file);
+      if (existing) {
+        if (item.text) {
+          existing.item = item;
+          existing.button.textContent = item.name;
+        }
+        continue;
+      }
+      const button = document.createElement("button");
+      const state = { item, button };
+      templates.set(item.file, state);
+      button.textContent = item.name;
+      button.type = "button";
+      button.setAttribute("aria-pressed","false");
+      button.addEventListener("click", async () => {
+        if (code.value.trim() && code.value.trim() !== fromCatalog &&
+            !window.confirm("Открыть модель из каталога вместо текущего кода? Если хотите сохранить правки, сначала скачайте файл.")) return;
+        const revision = ++sceneToken;
+        const existing = code.value;
+        try {
+          let raw = state.item.text;
+          if (!raw) {
+            const response = await fetch("./models/" + item.file + (item.version ? "?v=" + encodeURIComponent(item.version) : ""));
+            if (!response.ok) throw Error();
+            raw = await response.text();
+          }
+          if (revision !== sceneToken || existing !== code.value) return;
+          clearTimeout(delayed);
+          local.value = hadLocal = "";
+          fromCatalog = tidy(raw);
+          code.value = fromCatalog;
+          $("#pasted").hidden = true;
+          showForm("check");
+          checkCode();
+          if (!valid) return;
+          showForm("save");
+          for (const entry of known.children) entry.setAttribute("aria-pressed", String(entry === button));
+          $("#sample-tag").textContent = "Из каталога";
+          if (item.file === "defender-aurora-s30.traypods") {
+            $("#local-note").textContent = "Для подключения через кабель укажите точное имя выхода из меню TrayPods. Этот рисунок будет обозначать всё, что подключено к разъёму.";
+          }
+        } catch {
+          $("#maker-error").textContent = "Не удалось открыть модель. Попробуйте загрузить файл ещё раз.";
+        }
+      });
+      known.append(button);
+    }
+    $("#catalog").hidden = !known.children.length;
+  }
+  async function syncCatalogue() {
+    try {
+      const module = await loadRenderer();
+      const images = new Map(all('.lineup img').map((img) => [img.parentElement.hash.slice(1), img]));
+      const worker = new Worker('./catalog/live.js?v=030');
+      worker.onerror = () => worker.terminate();
+      worker.onmessage = ({ data }) => {
+        worker.terminate();
+        if (!data) return;
+        liveTemplates = data.templates;
+        if (indexLoaded) addTemplates(liveTemplates);
+        if (!data.rows.length) return;
+        const count = (n, forms) => {
+          const plural = new Intl.PluralRules('ru').select(n);
+          return n + ' ' + forms[plural === 'one' ? 0 : plural === 'few' ? 1 : 2];
+        };
+        $('#catalog-count').textContent = count(data.models, ['модель','модели','моделей']) +
+          ' и ' + count(data.colors, ['расцветка','расцветки','расцветок']);
+        for (const row of data.rows) {
+          if (!row.preview || !images.has(row.id)) continue;
+          const canvas = document.createElement('canvas');
+          canvas.width = canvas.height = 360;
+          canvas.getContext('2d').putImageData(new ImageData(row.preview, 360, 360), 0, 0);
+          images.get(row.id).src = canvas.toDataURL('image/webp', 0.94);
+        }
+      };
+      worker.postMessage({ module, previews: [...images.keys()] });
+    } catch { /* The snapshot needs no live connection. */ }
+  }
+  if ('IntersectionObserver' in window) {
+    const nearby = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      nearby.disconnect();
+      syncCatalogue();
+    }, { rootMargin: '280px' });
+    nearby.observe($('.collection'));
+  } else syncCatalogue();
   function loadExample(key) {
     if (!sampleCache.has(key)) {
       sampleCache.set(key, fetch("./app/examples/" + key + ".traypods?v=021").then(r => {
