@@ -115,6 +115,89 @@ pub extern "C" fn device_frame(
         4 => (Kind::Tower, Appearance::Station(StationColor::Navy)),
         _ => return std::ptr::null(),
     };
+    render_device(
+        kind,
+        look,
+        background,
+        edge,
+        (yaw_mrad, 0),
+        mesh::WebView::Gallery(time_ms),
+    )
+}
+
+// Catalogue IDs follow mesh::pack::Family. Keep device_frame's five legacy
+// slots independent of this order. A static view (ms = -1) starts at the
+// product's menu pose. Both camera offsets are signed milliradians.
+#[no_mangle]
+pub extern "C" fn base_frame(
+    id: u32,
+    color: u32,
+    background: u32,
+    edge: usize,
+    yaw: i32,
+    tilt: i32,
+    ms: i32,
+) -> *const u32 {
+    use kind::Kind::*;
+    use models::{Appearance::*, BeatsStyle::*, FifineColor, StationColor::*};
+    if background > 0xffffff
+        || !(96..=500).contains(&edge)
+        || !(-6284..=6284).contains(&yaw)
+        || !(-1100..=1100).contains(&tilt)
+        || !(-1..=6000).contains(&ms)
+    {
+        return std::ptr::null();
+    }
+    let (kind, look) = match (id, color) {
+        (0, 0) => (Max, SpaceGray),
+        (0, 1) => (Max, Silver),
+        (0, 2) => (Max, SkyBlue),
+        (0, 3) => (Max, Pink),
+        (0, 4) => (Max, Green),
+        (0, 5) => (Max, Midnight),
+        (0, 6) => (Max, Blue),
+        (0, 7) => (Max, Purple),
+        (1, 0) => (Buds, Neutral),
+        (2, 0) => (Buds, LongStem),
+        (3, 0) => (Buds, OpenFit),
+        (4, 0) => (Phones, Beats(Headband)),
+        (5, 0) => (Buds, Beats(Wire)),
+        (6, 0) => (Buds, Beats(Hook)),
+        (7, 0) => (Buds, Beats(Sport)),
+        (8, 0) => (Buds, Beats(InEar)),
+        (9, 0) => (Buds, Beats(Wing)),
+        (10, 0) => (Mini, Station(White)),
+        (10, 1) => (Mini, Station(Navy)),
+        (10, 2) => (Mini, Station(Graphite)),
+        (10, 3) => (Mini, Station(Burgundy)),
+        (11, 0) => (Tower, Station(Navy)),
+        (11, 1) => (Tower, Station(White)),
+        (11, 2) => (Tower, Station(Graphite)),
+        (11, 3) => (Tower, Station(Burgundy)),
+        (12, 0) => (Phones, Vault),
+        (13, 0) => (Speaker, Fifine(FifineColor::Black)),
+        (13, 1) => (Speaker, Fifine(FifineColor::White)),
+        (14, 0) => (Speaker, Neutral),
+        _ => return std::ptr::null(),
+    };
+    render_device(
+        kind,
+        look,
+        background,
+        edge,
+        (yaw, tilt),
+        mesh::WebView::Catalogue(ms),
+    )
+}
+
+fn render_device(
+    kind: kind::Kind,
+    look: models::Appearance,
+    background: u32,
+    edge: usize,
+    (yaw, tilt): (i32, i32),
+    view: mesh::WebView,
+) -> *const u32 {
     STUDIO.with_borrow_mut(|s| {
         s.device.clear();
         s.device.resize(edge * edge, 0xff000000 | background);
@@ -123,8 +206,8 @@ pub extern "C" fn device_frame(
             edge,
             kind,
             look,
-            time_ms as f32 / 1000.,
-            yaw_mrad as f32 / 1000.,
+            view,
+            (yaw as f32 / 1000., tilt as f32 / 1000.),
         );
         rgba(&mut s.device)
     })

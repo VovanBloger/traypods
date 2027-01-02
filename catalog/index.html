@@ -6,14 +6,14 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>Каталог устройств · TrayPods</title>
-  <meta name="description" content="Поверните наушники, колонки и микрофоны на 360°, сравните расцветки и посмотрите анимацию в TrayPods для Windows.">
+  <meta name="description" content="Посмотрите 3D-модели AirPods, Beats, колонок, гарнитур и микрофонов для TrayPods. Сравните расцветки и поверните устройство на 360°.">
   <meta name="theme-color" content="#f6f6fa">
   <link rel="canonical" href="https://vovanbloger.github.io/traypods/catalog/">
   <link rel="icon" href="../traypods.svg" type="image/svg+xml">
   <link rel="preload" href="../fonts/onest-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="../fonts/onest-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./ui.css?v=016">
-  <script defer src="./app.js?v=017"></script>
+  <script defer src="./app.js?v=028"></script>
 </head>
 <body>
   <header class="bar">
@@ -76,6 +76,7 @@
             <svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
             <span id="download-label">Скачать .traypods</span><span id="size"></span>
           </a>
+          <a class="primary" id="base-info" hidden></a>
           <button id="link" class="circle" title="Скопировать ссылку на модель" aria-label="Скопировать ссылку на модель">
             <svg viewBox="0 0 24 24"><path d="M9 14a5 5 0 0 0 7 .3l3.3-3.2a5 5 0 0 0-7-7L10.5 6M15 10a5 5 0 0 0-7-.3L4.7 13a5 5 0 0 0 7 7l1.8-1.9"/></svg>
           </button>

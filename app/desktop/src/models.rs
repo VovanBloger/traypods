@@ -10,6 +10,7 @@ pub enum StationColor {
 impl StationColor {
     pub const ALL: [Self; 4] = [Self::White, Self::Navy, Self::Graphite, Self::Burgundy];
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn label(self) -> &'static str {
         match self {
             Self::White => tr!(White),
@@ -36,6 +37,7 @@ pub enum FifineColor {
 impl FifineColor {
     pub const ALL: [Self; 2] = [Self::Black, Self::White];
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn label(self) -> &'static str {
         match self {
             Self::Black => tr!(Black),

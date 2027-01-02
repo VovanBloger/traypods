@@ -8,8 +8,8 @@ self.onmessage = ({ data: job }) => {
     return;
   }
   try {
-    const { data, key, paint, ms, background, edge, yaw, tilt } = job;
-    if (active !== key) {
+    const { data, key, base, paint, ms, background, edge, yaw, tilt } = job;
+    if (base == null && active !== key) {
       if (!data || data.length > 65536) throw Error('model length');
       const ptr = renderer.input();
       new Uint8Array(renderer.memory.buffer, ptr, data.length).set(data);
@@ -18,8 +18,11 @@ self.onmessage = ({ data: job }) => {
       active = key;
     }
     const start = performance.now();
-    const address =
-      ms == null ? renderer.model_frame(paint, background, edge, yaw, tilt) : renderer.frame(paint, ms, background);
+    const address = base != null
+      ? renderer.base_frame(base, paint, background, edge, yaw, tilt, ms ?? -1)
+      : ms == null
+        ? renderer.model_frame(paint, background, edge, yaw, tilt)
+        : renderer.frame(paint, ms, background);
     if (!address) throw Error('invalid frame');
     const length = edge * edge * 4;
     const pixels = job.pixels?.length === length ? job.pixels : new Uint8ClampedArray(length);

@@ -1,4 +1,4 @@
-import { createGallery } from "./gallery.js?v=027";
+import { createGallery } from "./gallery.js?v=028";
 (() => {
   const $ = selector => document.querySelector(selector);
   const all = selector => [...document.querySelectorAll(selector)];
@@ -18,6 +18,11 @@ import { createGallery } from "./gallery.js?v=027";
   const zoom = $(".zoom");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const connection = navigator.connection;
+  function showAirPodsHelp() {
+    if (location.hash === "#airpods-help") $("#airpods-help").open = true;
+  }
+  window.addEventListener("hashchange", showAirPodsHelp);
+  showAirPodsHelp();
   // Older browsers don't group details by name.
   if (!("name" in document.createElement("details"))) {
     const questions = all(".faq details");

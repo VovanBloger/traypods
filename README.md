@@ -6,7 +6,7 @@
   &nbsp; · &nbsp; <a href="https://github.com/VovanBloger/traypods/releases/tag/v0.1.21">Выпуск 0.1.21</a>
 </p>
 
-**Бесплатно · [открытый исходный код](app/) · [MIT](LICENSE) · 414 КиБ · Windows x64**
+**Бесплатно · [открытый исходный код](app/) · [MIT](LICENSE) · 414 Кб · Windows x64**
 
 TrayPods живёт в трее Windows. Выберите наушники или колонки одним кликом, назначьте сочетания клавиш и посмотрите заряд поддерживаемых устройств прямо на карточке подключения.
 
@@ -42,17 +42,16 @@ TrayPods чаще проверяет обновления. Когда выйде
 
 ## Каталог устройств
 
-[**Откройте каталог**](https://vovanbloger.github.io/traypods/catalog/). В нём 84 модели наушников и гарнитур, 64 колонки и 26 микрофонов. Всего 505 расцветок. Поверните устройство мышью или пальцем и поделитесь ссылкой на любимый цвет.
+[**Откройте каталог**](https://vovanbloger.github.io/traypods/catalog/). В нём 95 моделей наушников и гарнитур, 68 колонок и 27 микрофонов. Всего 190 моделей и 535 расцветок. Поверните устройство мышью или пальцем и поделитесь ссылкой на любимый цвет.
 
 [![Подборка устройств из каталога TrayPods](https://raw.githubusercontent.com/VovanBloger/traypods/281ec529460f9a214978c5e213ad548ba7985dc8/devices/v2/preview/cover.png)](https://vovanbloger.github.io/traypods/catalog/)
 
-Попробуйте [Яндекс Станцию BORK](https://vovanbloger.github.io/traypods/catalog/#yandex-station-bork), [Nothing Ear (a)](https://vovanbloger.github.io/traypods/catalog/#nothing-ear-a), [HUAWEI FreeBuds 6](https://vovanbloger.github.io/traypods/catalog/#huawei-freebuds-6) и [Xiaomi Buds 5](https://vovanbloger.github.io/traypods/catalog/#xiaomi-buds-5).
+Посмотрите [AirPods](https://vovanbloger.github.io/traypods/catalog/?q=AirPods), [Beats](https://vovanbloger.github.io/traypods/catalog/?q=Beats) и [пример переключения режимов AirPods](https://vovanbloger.github.io/traypods/#airpods). Попробуйте [Яндекс Станцию BORK](https://vovanbloger.github.io/traypods/catalog/#yandex-station-bork), [Nothing Ear (a)](https://vovanbloger.github.io/traypods/catalog/#nothing-ear-a), [HUAWEI FreeBuds 6](https://vovanbloger.github.io/traypods/catalog/#huawei-freebuds-6) и [Xiaomi Buds 5](https://vovanbloger.github.io/traypods/catalog/#xiaomi-buds-5).
 
 - **140 моделей** программа подбирает по точному имени активного аудиовыхода. Сюда входят 14 микрофонов с выходом для наушников. Чтобы сменить цвет, нажмите правой кнопкой на устройство в трее.
-- **22 модели** можно привязать вручную. Сюда входят аналоговые устройства и две модели HomePod. В каталоге откройте «Привязать к аудиовыходу» и укажите имя из меню TrayPods. Для звука через HomePod нужен AirPlay. TrayPods оформляет готовый аудиовыход Windows и не добавляет передатчик AirPlay.
+- **23 модели** можно привязать вручную, включая редактируемый пример [Defender Aurora S30](https://vovanbloger.github.io/traypods/catalog/#defender-aurora-s30). Сюда входят аналоговые устройства и две модели HomePod. В каталоге откройте «Привязать к аудиовыходу» и укажите имя из меню TrayPods. Для звука через HomePod нужен AirPlay. TrayPods оформляет готовый аудиовыход Windows и не добавляет передатчик AirPlay.
 - **12 микрофонов** доступны для просмотра. TrayPods работает с аудиовыходами и не запрашивает доступ к записи звука.
-
-Знакомые AirPods, Beats, Vault White, FIFINE и Станции сохранили прежнюю анимацию. В дополнение к каталогу для них и других типов устройств есть [15 базовых наборов](app/MODEL_PACKS.md). Значки меню и регулятора громкости рисуются по той же модели.
+- **[15 базовых моделей](app/MODEL_PACKS.md)** включают AirPods, Beats, Vault White, FIFINE и Станции. У нескольких поколений может быть общая форма. Ищите любое из названий. Программа загружает нужную модель сама.
 
 При первом подключении TrayPods скачивает с GitHub файлы для активных выходов. Имя аудиовыхода сверяется на ПК. GitHub видит IP-адрес и код запрошенной модели. Программа проверяет размер и SHA-256 и кладёт данные в папку `Models` рядом с EXE. При повторном подключении интернет не нужен. Пока модель загружается, переключать звук можно как обычно.
 

@@ -1015,6 +1015,12 @@ pub fn render_cached(
     }
 }
 
+#[cfg(target_arch = "wasm32")]
+pub(super) enum WebView {
+    Gallery(u32),
+    Catalogue(i32),
+}
+
 // The gallery draws at the requested pixel density. Its worker keeps only
 // scratch buffers across frames, so a new device starts with a fresh camera.
 #[cfg(target_arch = "wasm32")]
@@ -1025,15 +1031,65 @@ impl Buffers {
         edge: usize,
         kind: Kind,
         appearance: Appearance,
-        t: f32,
-        yaw: f32,
+        view: WebView,
+        (yaw, pitch): (f32, f32),
     ) {
-        let (turn, tilt, scale) = camera(kind, appearance, t);
+        let mut playback = Playback::default();
+        // Only the catalogue settles on the model's stored menu pose.
+        // Keep the gallery's original motion and the case's opening sequence.
+        const SETTLE: i32 = 650;
+        let end = if kind == Kind::Max { 6000 } else { 5400 };
+        let (t, progress) = match view {
+            WebView::Gallery(ms) => (ms as f32 / 1000., 0.),
+            WebView::Catalogue(ms) if ms < 0 || ms >= end => (5.4, 1.),
+            WebView::Catalogue(ms) => (
+                ms as f32 / 1000.,
+                unit((ms - (end - SETTLE)) as f32 / SETTLE as f32),
+            ),
+        };
+        let moving = camera(kind, appearance, t);
+        let (turn, tilt, scale) = if progress == 0. {
+            moving
+        } else {
+            let rest = playback.menu_pose(kind, appearance).unwrap_or(moving);
+            if progress == 1. {
+                rest
+            } else {
+                let blend = smooth(progress);
+                // Max would rotate past the target and then reverse. Ease out
+                // from the start of the final arc at its normal angular speed.
+                let (heading, remaining) = if kind == Kind::Max {
+                    (
+                        max::yaw((end - SETTLE) as f32 / 1000.),
+                        (1. - progress).powi(7),
+                    )
+                } else {
+                    (moving.0, 1. - blend)
+                };
+                let delta = (heading - rest.0 + 3. * PI) % TAU - PI;
+                (
+                    rest.0 + delta * remaining,
+                    moving.1 + (rest.1 - moving.1) * blend,
+                    moving.2 + (rest.2 - moving.2) * blend,
+                )
+            }
+        };
+        let ss = if progress == 1. { 2 } else { 1 };
+        // Pitch can expose a longer diagonal than the normal animation.
+        // Ease the camera back as the user tilts the product, preserving the
+        // original scale at rest and during a level horizontal drag.
+        let inset = match (kind, appearance) {
+            (_, Appearance::Vault) => 0.23,
+            (Kind::Mini | Kind::Tower | Kind::Phones | Kind::Speaker, _) => 0.08,
+            _ => 0.025,
+        };
+        let scale = scale * (1. - inset * smooth(pitch.abs() / 0.45));
         // Keep both sin and cos inside the renderer's single-turn domain.
         let turn = (turn + yaw) % TAU;
-        let mut scene = Scene::with_buffers(edge, turn, tilt, scale, core::mem::take(self));
-        scene.product(kind, appearance, t, &mut Playback::default());
-        scene.composite(canvas, edge, 0, 0, edge, 1);
+        let mut scene =
+            Scene::with_buffers(edge * ss, turn, tilt + pitch, scale, core::mem::take(self));
+        scene.product(kind, appearance, t, &mut playback);
+        scene.composite(canvas, edge, 0, 0, edge, ss);
         *self = scene.into_buffers();
     }
 }

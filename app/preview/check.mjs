@@ -69,7 +69,9 @@ for(const [arg,bad] of [
   }
 }
 function device(id,ms,edge,yaw=0,paper=bg){
-  const p=e.device_frame(id,ms,paper,edge,yaw);
+  return checkedFrame(e.device_frame(id,ms,paper,edge,yaw),edge,paper,id);
+}
+function checkedFrame(p,edge,paper,id,coverage=0.05){
   assert(p && !(p%4));
   const pixels=Buffer.from(new Uint8Array(e.memory.buffer,p,edge*edge*4));
   let ink=0;
@@ -80,7 +82,7 @@ function device(id,ms,edge,yaw=0,paper=bg){
     assert(x>0 && x<edge-1 && y>0 && y<edge-1,"Clipped gallery device "+id);
     ink++;
   }
-  assert(ink>edge*edge/20);
+  assert(ink>edge*edge*coverage,"Empty or undersized device "+id);
   return pixels;
 }
 const devices=["max","pro","vault","mini","tower"];
@@ -111,6 +113,55 @@ assert.equal(e.memory.buffer.byteLength,capacity);
 assert.deepEqual(original,vault(5400));
 assert.deepEqual(template,rgba(0,5400));
 console.log("Checked",devices.length,"gallery devices, rotations, bounds and buffer reuse.");
+
+// The catalogue's 15 families share the gallery renderer. Switching between
+// them must not invalidate the previously parsed .traypods model.
+const colors=[8,1,1,1,1,1,1,1,1,1,4,4,1,2,1];
+for(const [arg,bad] of [
+  [0,[-1,colors.length]], [1,[-1,8]], [2,[-1,0x1000000]], [3,[95,501,-1]],
+  [4,[-6285,6285]], [5,[-1101,1101]], [6,[-2,6001]]
+]){
+  for(const value of bad){
+    const args=[0,0,bg,172,0,0,-1];
+    args[arg]=value;
+    assert.equal(e.base_frame(...args),0,"Invalid catalogue arguments "+args);
+  }
+}
+function base(id,color=0,yaw=0,tilt=0,ms=-1,edge=172){
+  // The thin Beats wire covers just over 4% of the opening frame.
+  const coverage=id===5 ? 0.035 : 0.05;
+  return checkedFrame(e.base_frame(id,color,bg,edge,yaw,tilt,ms),edge,bg,"base "+id,coverage);
+}
+const catalogue=[];
+for(const [id,count] of colors.entries()){
+  assert.equal(e.base_frame(id,count,bg,172,0,0,-1),0,"Invalid color "+id);
+  const first=base(id);
+  const end=id===0 ? 6000 : 5400;
+  // Playback normally hands over to the static view between animation frames.
+  // Allow a small pixel delta for the static view's extra antialiasing.
+  const last=base(id,0,0,0,end-16);
+  let delta=0;
+  for(let i=0;i<first.length;i++) delta+=Math.abs(last[i]-first[i]);
+  assert(delta/first.length<2.75,"Catalogue camera jump "+id);
+  for(let i=0;i<count;i++){
+    const view=i ? base(id,i) : first;
+    assert.deepEqual(base(id,i,0,0,end),view,"Final pose "+id+" color "+i);
+    for(const other of catalogue) assert.notDeepEqual(view,other,"Duplicate base "+id+" color "+i);
+    catalogue.push(view);
+  }
+  assert.notDeepEqual(first,base(id,0,800),id+" yaw");
+  assert.notDeepEqual(first,base(id,0,0,-450),id+" tilt");
+  assert.notDeepEqual(base(id,0,0,0,0),base(id,0,0,0,2300),id+" animation");
+  base(id,0,-6284,-1100,-1,96);
+  base(id,0,6284,1100,-1,96);
+}
+base(1,0,0,0,-1,500);
+base(0,0,0,0,6000);
+for(const [legacy,id] of [0,1,12,10,11].entries()){
+  assert.deepEqual(base(id,0,0,0,1500,216),views[legacy],"Animated base "+id);
+}
+assert.deepEqual(template,rgba(0,5400));
+console.log("Checked",colors.length,"catalogue families and",catalogue.length,"finishes.");
 if(frames){
   console.log("Compared 20 native / browser images. Different bytes:",different,"Max channel delta:",peak);
   assert(peak<3 && different<2000);

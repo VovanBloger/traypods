@@ -19,6 +19,7 @@ const module = await WebAssembly.compile(readFileSync(join(root, 'model.wasm')))
 assert.deepEqual(WebAssembly.Module.imports(module), []);
 const core = (await WebAssembly.instantiate(module)).exports;
 assert.equal(typeof core.model_frame, 'function');
+assert.equal(typeof core.base_frame, 'function');
 const buffers = [];
 let total = 0;
 const rows = index.devices.map(({ id, category, bind, names, bytes, sha256 }) => {
@@ -85,6 +86,9 @@ if (offline) {
       () =>
         '<div hidden id="package">' +
         packet.toString('base64') +
+        '</div>' +
+        '<div hidden id="example">' +
+        b64('models/defender-aurora-s30.traypods') +
         '</div>' +
         '<div hidden id="engine">' +
         b64('model.wasm') +

@@ -27,6 +27,12 @@ const normalize = (s) =>
   s
     .toLowerCase()
     .replaceAll('ё', 'е')
+    .replace(/(?:эйр|аир|эир|айр)\s*подс/g, 'airpods')
+    .replace(/эпп?л/g, 'apple')
+    .replace(/airpods\s*про/g, 'airpodspro')
+    .replace(/airpods\s*макс/g, 'airpodsmax')
+    .replace(/4\s+[сc]\s+anc/g, '4anc')
+    .replace(/[‑–]/g, '-')
     .replace(/[\s\-_.()+]/g, '');
 const clamp = (v, low, high) => Math.max(low, Math.min(v, high));
 const angle = (v) => (((v % 6283) + 9424) % 6283) - 3141;
@@ -54,6 +60,69 @@ async function asset(id, path) {
   if (!response.ok) throw Error(path + ' ' + response.status);
   return new Uint8Array(await response.arrayBuffer());
 }
+// Each entry is one native mesh, even when several Bluetooth product IDs
+// use it. IDs and finish order match base_frame in app/desktop/src/studio.rs.
+function baseModels() {
+  const white = ['Белый', 'f1f2f5'];
+  const black = ['Чёрный', '282830'];
+  const navy = ['Тёмно-синий', '343f69'];
+  const graphite = ['Графитовый', '42434a'];
+  const burgundy = ['Бордовый', '773149'];
+  const max = [
+    ['Серый космос', '54545c'], ['Серебристый', 'd7d9da'], ['Голубой', '9ebacf'],
+    ['Розовый', 'efa39b'], ['Зелёный', 'b6c9b6'], ['Тёмная ночь', '30394a'],
+    ['Синий', '8499b3'], ['Фиолетовый', 'b4a8c6'],
+  ];
+  const station = 'Нажмите правой кнопкой на колонку в трее, чтобы выбрать цвет.';
+  function family(base, id, category, names, colors, tip, section = 'start') {
+    return { base, id, category, names, colors, tip, section, paint: 0, camera: [0, 0, 0] };
+  }
+  return [
+    family(0, 'apple-airpods-max', 'headphones', ['Apple AirPods Max', 'AirPods Max USB-C', 'AirPods Max 2'],
+      max, 'Одна модель для AirPods Max, Max USB-C и Max 2. Цвет зависит от версии и данных наушников.', 'airpods'),
+    family(1, 'apple-airpods-pro', 'earbuds', ['Apple AirPods Pro', 'AirPods Pro 2', 'AirPods Pro 2 USB-C', 'AirPods Pro 3'],
+      [white], 'Общая анимация для AirPods Pro, Pro 2, Pro 2 USB-C и Pro 3. Для смены режима нужен совместимый канал управления.', 'airpods'),
+    family(2, 'apple-airpods', 'earbuds', ['Apple AirPods 1 и 2', 'AirPods', 'AirPods 2'],
+      [white], 'Классические AirPods первого и второго поколений с длинной ножкой. TrayPods выбирает модель при подключении.'),
+    family(3, 'apple-airpods-3', 'earbuds', ['Apple AirPods 3, 4 и 5', 'AirPods 4', 'AirPods 4 ANC', 'AirPods 5', 'AirPods 5 WCC'],
+      [white], 'Общая анимация для AirPods 3, 4, 4 ANC, 5 и 5 WCC. Из этой группы переключение режимов есть только у AirPods 4 с ANC.', 'airpods'),
+    family(4, 'beats-solo-3', 'headphones', ['Beats Solo и Studio', 'Beats Solo 3', 'Beats Studio 3', 'Beats Solo Pro'],
+      [white], 'Общая модель для Beats Solo 3, Studio 3 и Solo Pro. TrayPods также использует эту форму для других накладных наушников.'),
+    family(5, 'beats-flex', 'earbuds', ['Beats Flex и BeatsX', 'BeatsX'],
+      [black], 'Beats Flex и BeatsX используют одну анимацию с шейным кабелем.'),
+    family(6, 'powerbeats-pro', 'earbuds', ['Powerbeats Pro', 'Powerbeats Pro 2'],
+      [black], 'Общая модель для Powerbeats Pro и Powerbeats Pro 2 с заушным креплением.'),
+    family(7, 'powerbeats-3', 'earbuds', ['Powerbeats 3'],
+      [black], 'TrayPods распознаёт Powerbeats 3 и показывает наушники с заушным креплением и кабелем.'),
+    family(8, 'beats-studio-buds', 'earbuds', ['Beats Studio Buds', 'Beats Studio Buds +', 'Beats Studio Buds Plus'],
+      [black], 'Общая анимация для Beats Studio Buds и Studio Buds +.'),
+    family(9, 'beats-fit-pro', 'earbuds', ['Beats Fit Pro и Powerbeats Fit', 'Powerbeats Fit'],
+      [black], 'Beats Fit Pro и Powerbeats Fit используют общую модель с гибкими фиксаторами.'),
+    family(10, 'yandex-station-mini-2', 'smart', ['Яндекс Станция Мини 2', 'Станция Мини new', 'Yandex Station Mini 2'],
+      [white, navy, graphite, burgundy], station),
+    family(11, 'yandex-station-max', 'smart', ['Яндекс Станция Макс', 'Yandex Station Max'],
+      [navy, white, graphite, burgundy], station),
+    family(12, 'ardor-vault-white', 'gaming', ['ARDOR GAMING Vault White', 'Ardor Vault White'],
+      [white], 'Гарнитура с выносным микрофоном. В мастерской можно сравнить оригинал с шаблоном и сделать свои наушники.', 'models'),
+    family(13, 'fifine', 'microphone', ['FIFINE Microphone', 'FIFINE USB Microphone'],
+      [black, white], 'Карточка для выхода на наушники у USB-микрофона. Выбрать цвет можно правым кликом по выходу в трее.'),
+    family(14, 'monitor', 'desktop', ['Студийный монитор', 'Акустическая колонка'],
+      [black], 'Универсальная колонка для аудиовыходов без собственной модели в TrayPods.'),
+  ];
+}
+
+// This editable text model is also available in the home page workshop.
+async function workshopModel() {
+  const id = 'defender-aurora-s30';
+  const data = await asset('example', '../models/' + id + '.traypods');
+  if (data.length > 65536 || !new TextDecoder().decode(data).startsWith('traypods 1')) throw Error(id);
+  return {
+    id, data, category: 'desktop', names: ['Defender Aurora S30'], bind: 'manual',
+    colors: [['Чёрный', '292a2f']], paint: 0, camera: [-320, 105, 840],
+    source: 'https://github.com/VovanBloger/traypods/blob/main/models/' + id + '.traypods',
+  };
+}
+
 async function dataSource() {
   const bin = await asset('package', './models.dat?v=017');
   if (bin.length > 5_000_000) throw Error('Invalid catalogue length');
@@ -97,21 +166,29 @@ async function dataSource() {
     if (end < 7 || end > 4102 || end >= item.bytes) throw Error('Invalid metadata');
     item.headerEnd = end;
     start += item.bytes;
-    item.query = normalize([...item.names, item.id, categories[item.category]].join(' '));
   }
   if (start !== payload.length) throw Error('Incomplete catalogue');
   return rows;
 }
 
 async function start() {
-  const [items, module] = await Promise.all([
+  const [items, example, module] = await Promise.all([
     dataSource(),
-    asset('engine', '../model.wasm?v=014').then((raw) => WebAssembly.compile(raw)),
+    workshopModel().catch((err) => { console.warn(err); return null; }),
+    asset('engine', '../model.wasm?v=028').then((raw) => WebAssembly.compile(raw)),
   ]);
+  items.push(...baseModels());
+  if (example) items.push(example);
+  for (const item of items) {
+    const names = item.names.map((name) =>
+      item.id.startsWith('apple-') && !name.startsWith('Apple ') ? 'Apple ' + name : name
+    );
+    item.query = [...names, item.id, categories[item.category]].map(normalize).join(' ');
+  }
   const inline = $('runner');
   const workerUrl = inline
     ? URL.createObjectURL(new Blob([atob(inline.textContent)], { type: 'text/javascript' }))
-    : './worker.js?v=016';
+    : './worker.js?v=028';
   const worker = new Worker(workerUrl);
   worker.onerror = fatal;
   worker.postMessage({ module });
@@ -179,10 +256,10 @@ async function start() {
     // Geometry stays in the worker while the camera or finish changes.
     // A subarray points at the whole catalogue. Transfer only the bytes
     // of the selected model, then reuse the pixel buffer on the way back.
-    const data = workerKey === row.id ? undefined : row.data.slice();
+    const data = workerKey === row.id ? undefined : row.data?.slice();
     const transfer = data ? [data.buffer] : [];
     if (pixels) transfer.push(pixels.buffer);
-    worker.postMessage({ key: row.id, data, paint: row.paint, background: bg(), edge, yaw, tilt, ms, pixels }, transfer);
+    worker.postMessage({ key: row.id, base: row.base, data, paint: row.paint, background: bg(), edge, yaw, tilt, ms, pixels }, transfer);
     pixels = null;
     workerKey = row.id;
   }
@@ -263,7 +340,7 @@ async function start() {
     if (!current || !previewing()) return;
     const [yaw, tilt, travel] = current.camera;
     const from = pose.slice();
-    const duration = orbit ? 4500 : 5400;
+    const duration = orbit ? 4500 : current.base === 0 ? 6000 : 5400;
     if ((reduced.matches && !explicit) || document.hidden) {
       pose = [yaw, tilt];
       preview();
@@ -279,6 +356,7 @@ async function start() {
         return a * a * (3 - 2 * a);
       };
       if (orbit) pose = [angle(Math.round(from[0] - 6283 * ease(t))), from[1]];
+      else if (current.base != null) pose = [0, 0]; // The native camera drives this intro.
       else {
         const sweep = ease((time - 120) * 0.000365) - ease((time - 2860) * 0.000395);
         pose = [Math.round(yaw + travel * sweep), Math.round(tilt + 38 * Math.sin(t * Math.PI))];
@@ -343,19 +421,24 @@ async function start() {
     $('size').textContent = '';
     down.removeAttribute('href');
     down.setAttribute('aria-disabled', 'true');
+    if (row.base != null) return;
     const manual = name.length !== 0;
     let file = row.data;
     if (manual) {
-      // Inject only a restricted "local" line into the UTF-8 header. Keep all
-      // surface bytes intact. No user input is added to a URL or a file name.
-      const line = new TextEncoder().encode('local ' + name + '\n');
-      const size = row.headerEnd - 6 + line.length;
+      // Text templates accept a new line at EOF. Binary models also need
+      // their header length updated. Never rewrite the surface bytes.
+      const binary = row.headerEnd != null;
+      const end = row.headerEnd ?? row.data.length;
+      const line = new TextEncoder().encode((binary ? '' : '\n') + 'local ' + name + '\n');
+      const size = end - 6 + line.length;
       const buffer = new Uint8Array(row.data.length + line.length);
-      buffer.set(row.data.subarray(0, row.headerEnd));
-      buffer.set(line, row.headerEnd);
-      buffer.set(row.data.subarray(row.headerEnd), 6 + size);
-      buffer[4] = size & 255;
-      buffer[5] = size >> 8;
+      buffer.set(row.data.subarray(0, end));
+      buffer.set(line, end);
+      if (binary) {
+        buffer.set(row.data.subarray(end), end + line.length);
+        buffer[4] = size & 255;
+        buffer[5] = size >> 8;
+      }
       validator ??= new WebAssembly.Instance(module).exports;
       if (buffer.length <= 65536) {
         const p = validator.input();
@@ -363,7 +446,7 @@ async function start() {
       }
       if (
         /[\u0000-\u001f\u007f]/.test(name) ||
-        size > 4096 ||
+        (binary && size > 4096) ||
         buffer.length > 65536 ||
         validator.parse(buffer.length)
       ) {
@@ -379,7 +462,7 @@ async function start() {
     down.href = url;
     down.removeAttribute('aria-disabled');
     $('download-label').textContent = manual ? 'Скачать для своего ПК' : 'Скачать .traypods';
-    $('size').textContent = (file.length / 1024).toFixed(1).replace('.', ',') + ' КБ';
+    $('size').textContent = (file.length / 1024).toFixed(1).replace('.', ',') + ' Кб';
   }
   function shareURL() {
     return '#' + current.id + (current.paint === current.home ? '' : '~' + current.paint);
@@ -434,8 +517,18 @@ async function start() {
     const tile = tiles.get(row.id);
     tile.setAttribute('aria-pressed', 'true');
     $('title').textContent = row.names[0].replace(/(\d)-го /g, '$1‑го ');
-    $('kind').textContent = categories[row.category];
-    $('src').href = row.source;
+    const base = row.base != null;
+    $('kind').textContent = categories[row.category] + (base ? ' · Базовая модель' : '');
+    $('base-info').hidden = !base;
+    $('download').hidden = $('help').hidden = base;
+    if (base) {
+      $('base-info').textContent = {
+        airpods: 'Режимы AirPods', models: 'Взять за основу', start: 'Как запустить TrayPods',
+      }[row.section] + ' ↗';
+      $('base-info').href = new URL('../#' + row.section, inline ? site : location.href);
+    } else {
+      $('src').href = row.source;
+    }
     $('hero').setAttribute('aria-label', row.names[0]);
     $('hero').style.opacity = 0;
     $('copied').hidden = true;
@@ -451,7 +544,7 @@ async function start() {
     };
     $('tip').textContent = row.id.startsWith('apple-homepod-')
       ? 'Для звука нужен AirPlay. TrayPods может показать карточку, если аудиовыход уже есть в Windows.'
-      : notes[row.bind];
+      : row.tip ?? notes[row.bind];
     $('install').hidden = row.bind === 'illustration';
     $('help-label').textContent =
       { manual: 'Привязать к аудиовыходу', illustration: 'Подробнее о модели' }[row.bind] ||
@@ -524,7 +617,7 @@ async function start() {
     for (const [id, tile] of tiles) tile.hidden = !matches.includes(byID.get(id));
     $('empty').hidden = matches.length !== 0;
     $('status').hidden = !query || !matches.length;
-    $('status').textContent = 'Найдено ' + label(matches.length, 'устройство', 'устройства', 'устройств');
+    $('status').textContent = label(matches.length, 'модель', 'модели', 'моделей') + ' по вашему запросу';
     $('detail').hidden = !matches.length;
     if (!matches.length) {
       stop();
@@ -615,7 +708,7 @@ async function start() {
 
   const total = items.reduce((sum, r) => sum + r.colors.length, 0);
   $('amount').textContent =
-    label(items.length, 'устройство', 'устройства', 'устройств') +
+    label(items.length, 'модель', 'модели', 'моделей') +
     '  ·  ' +
     label(total, 'расцветка', 'расцветки', 'расцветок');
   for (const [i, [name, groups]] of filters.entries()) {
@@ -631,12 +724,22 @@ async function start() {
   }
   const featured = [
     'sony-wh-1000xm5',
+    'apple-airpods-max',
+    'apple-airpods-pro',
     'yandex-station-bork',
     'nothing-ear-a',
     'hyperx-quadcast-s',
+    'apple-airpods-3',
     'apple-homepod-mini',
+    'ardor-vault-white',
+    'beats-fit-pro',
+    'apple-airpods',
+    'yandex-station-mini-2',
     'amazon-echo-dot-max',
     'jbl-authentics-300',
+    'yandex-station-max',
+    'fifine',
+    'powerbeats-pro',
     'google-nest-audio',
     'huawei-freebuds-6',
     'nothing-headphone-1',
@@ -644,6 +747,8 @@ async function start() {
     'xiaomi-buds-5',
     'marshall-major-v',
     'edifier-mr4',
+    'beats-solo-3',
+    'defender-aurora-s30',
     'samsung-galaxy-buds-live',
     'yandex-station-midi',
     'razer-blackshark-v2-pro',
@@ -671,8 +776,9 @@ async function start() {
     const [id, paint] = location.hash.slice(1).split('~');
     const match = byID.get(id);
     if (!match) return;
-    if (paint && /^\d+$/.test(paint) && Number(paint) < match.colors.length) {
-      match.paint = Number(paint);
+    const selected = paint && /^\d+$/.test(paint) && Number(paint) < match.colors.length ? Number(paint) : match.home;
+    if (selected !== match.paint) {
+      match.paint = selected;
       repaint(tiles.get(match.id));
     }
     if (tiles.get(id).hidden) {
@@ -682,6 +788,8 @@ async function start() {
     }
     choose(match, true);
   };
+  const query = new URLSearchParams(location.search).get('q');
+  if (query) $('find').value = query.slice(0, 80);
   refresh();
   deepLink();
   window.addEventListener('hashchange', deepLink);

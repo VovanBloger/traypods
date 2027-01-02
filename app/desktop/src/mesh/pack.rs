@@ -129,8 +129,11 @@ impl Playback {
         Some(f)
     }
     #[cfg(target_arch = "wasm32")]
-    pub(super) fn menu_pose(&mut self, _: Kind, _: Appearance) -> Option<(f32, f32, f32)> {
-        None
+    pub(super) fn menu_pose(&mut self, kind: Kind, a: Appearance) -> Option<(f32, f32, f32)> {
+        let f = Family::find(kind, a)?;
+        Data(super::bake::fixture(f))
+            .header(f)
+            .map(|(_, _, pose)| pose)
     }
 
     #[cfg(not(target_arch = "wasm32"))]
