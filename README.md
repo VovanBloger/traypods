@@ -8,7 +8,9 @@
 
 | Набор | Что внутри |
 | --- | --- |
-| [Детальные модели](devices/v2/README.md) | 174 файла `.traypods`, 505 расцветок. Для версии 0.1.14 и новее. |
+| [Детальные модели](devices/v2/README.md) | 175 файлов `.traypods`, 507 расцветок. Для версии 0.1.14 и новее. |
 | [Основные семейства](v1) | 15 сжатых пакетов `.tpmesh`. AirPods, Beats, Vault, Станции, FIFINE и универсальные формы. Вручную устанавливать не требуется. |
+
+[HUAWEI FreeBuds SE 3](https://vovanbloger.github.io/traypods/catalog/#huawei-freebuds-se-3) доступны в бежевом и чёрном цветах. В TrayPods 0.1.21 [установите модель вручную](devices/v2/README.md#установка).
 
 [Стандарт устройств](devices/v2/STANDARD.md) · [Мастер](https://vovanbloger.github.io/traypods/#models) · [Исходники](https://github.com/VovanBloger/traypods/tree/main) · [Лицензия MIT](LICENSE)

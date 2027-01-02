@@ -4,15 +4,15 @@
 
 **[Повернуть модели и выбрать цвет в браузере](https://vovanbloger.github.io/traypods/catalog/)** · [Скачать приложение](https://github.com/VovanBloger/traypods/releases/latest) · [Формат данных](STANDARD.md) · [Индекс](index.json) · [Схема](schema.json)
 
-84 модели наушников и гарнитур, 64 модели акустики и 26 микрофонов. Все 505 расцветок используют общую для каждого устройства геометрию. Суммарный размер 174 файлов составляет 2 990 485 байт. Программа загружает только нужные ей модели. Картинки на этой странице служат для просмотра на GitHub.
+85 моделей наушников и гарнитур, 64 модели акустики и 26 микрофонов. Всего 175 файлов и 507 расцветок. У каждого устройства одна геометрия для всех цветов. Размеры и контрольные суммы файлов указаны в [индексе](index.json). Программа загружает только нужные ей модели. Картинки на этой странице служат для просмотра на GitHub.
 
 ## Разделы
 
-| Устройства | Модели | Расцветки | Все рисунки |
+| Устройства | Модели | Расцветки | Подборки |
 | --- | ---: | ---: | --- |
 | [Полноразмерные и накладные наушники](#headphones) | 32 | 85 | [Посмотреть](preview/headphones.png) |
 | [Игровые гарнитуры](#gaming) | 12 | 25 | [Посмотреть](preview/gaming.png) |
-| [Вкладыши и внутриканальные наушники](#earbuds) | 40 | 113 | [Посмотреть](preview/earbuds.png) |
+| [Вкладыши и внутриканальные наушники](#earbuds) | 41 | 115 | [Посмотреть](preview/earbuds.png) |
 | [Умные колонки](#smart) | 26 | 103 | [Посмотреть](preview/smart.png) |
 | [Портативная акустика](#portable) | 24 | 100 | [Посмотреть](preview/portable.png) |
 | [Акустика для ПК и студийные мониторы](#desktop) | 14 | 23 | [Посмотреть](preview/desktop.png) |
@@ -22,9 +22,11 @@
 
 Для детальных моделей нужна **TrayPods 0.1.14 или новее**. В версии 0.1.16 появились 13 умных колонок Apple, Amazon, Google, Sonos и JBL.
 
-В версии 0.1.17 исправлено расположение кнопок на чашках Sony WH-1000XM4, WH-1000XM5 и WH-1000XM6. Расцветки и названия устройств сохранились.
+В версии 0.1.17 исправлено расположение кнопок на чашках Sony WH-1000XM4, WH-1000XM5 и WH-1000XM6. Расцветки и названия устройств сохранились. В том выпуске 174 файла занимали 2 990 485 байт.
 
-- **По имени.** TrayPods при обнаружении активного аудиовыхода сравнивает полное имя со списком в приложении. Для 126 моделей предусмотрены такие совпадения. Ещё 14 моделей сопоставляются с выходом на наушники у USB-микрофона. Обозначения зависят от драйвера и языка Windows.
+**HUAWEI FreeBuds SE 3.** В TrayPods 0.1.21 этой модели ещё нет в списке автоматической загрузки. [Скачайте файл](models/huawei-freebuds-se-3.traypods) и установите его по инструкции ниже. Обе расцветки входят в один файл.
+
+- **По имени.** В каталоге для 127 моделей указаны точные имена аудиовыходов Windows. Ещё 14 моделей сопоставляются с выходом на наушники у USB-микрофона. Для автоматической загрузки имя должно входить в список вашей версии TrayPods. Обозначения зависят от драйвера и языка Windows.
 - **Вручную.** Для 22 моделей предусмотрена ручная привязка. При аналоговом подключении Windows часто показывает имя звуковой карты. В [галерее](https://vovanbloger.github.io/traypods/catalog/) выберите устройство, откройте «Привязать к аудиовыходу» и введите имя из TrayPods. Если имя отличается у другой модели, воспользуйтесь разделом «Как установить вручную». Имя остаётся на вашем компьютере.
 - **HomePod.** Для воспроизведения через HomePod и HomePod mini нужен AirPlay. TrayPods может оформить существующий аудиовыход Windows, передатчика AirPlay в приложении нет.
 - **Иллюстрация.** Ещё 12 моделей доступны для просмотра. Программа показывает выходы воспроизведения. Поддержки карточек входов записи в этой версии нет.
@@ -99,7 +101,7 @@
 
 ## Вкладыши и внутриканальные наушники
 
-[Все рисунки раздела](preview/earbuds.png) · [К разделам](#разделы)
+[Подборка моделей](preview/earbuds.png) · [К разделам](#разделы)
 
 | В галерее | Расцветки | Привязка | Файл | Описание |
 | --- | --- | --- | --- | --- |
@@ -111,6 +113,7 @@
 | [Huawei FreeBuds Pro 3](https://vovanbloger.github.io/traypods/catalog/#huawei-freebuds-pro-3) | Серебристый, Белый, Зелёный | По имени | [Файл](models/huawei-freebuds-pro-3.traypods) | [consumer.huawei.com](https://consumer.huawei.com/uk/headphones/freebuds-pro-3/buy/) |
 | [HUAWEI FreeBuds Pro 4](https://vovanbloger.github.io/traypods/catalog/#huawei-freebuds-pro-4) | Чёрный, Белый, Зелёный | По имени | [Файл](models/huawei-freebuds-pro-4.traypods) | [consumer.huawei.com](https://consumer.huawei.com/uk/audio/) |
 | [Huawei FreeBuds SE 2](https://vovanbloger.github.io/traypods/catalog/#huawei-freebuds-se-2) | Белый, Голубой | По имени | [Файл](models/huawei-freebuds-se-2.traypods) | [consumer.huawei.com](https://consumer.huawei.com/en/headphones/freebuds-se-2/) |
+| [HUAWEI FreeBuds SE 3](https://vovanbloger.github.io/traypods/catalog/#huawei-freebuds-se-3) | Бежевый, Чёрный | По имени | [Файл](models/huawei-freebuds-se-3.traypods) | [consumer.huawei.com](https://consumer.huawei.com/ru/headphones/freebuds-se-3/) · [Сборка](source/huawei-freebuds-se-3.md) |
 | [Huawei FreeClip](https://vovanbloger.github.io/traypods/catalog/#huawei-freeclip) | Фиолетовый, Графит | По имени | [Файл](models/huawei-freeclip.traypods) | [consumer.huawei.com](https://consumer.huawei.com/sa-en/headphones/freeclip/) |
 | [JBL Tune Flex](https://vovanbloger.github.io/traypods/catalog/#jbl-tune-flex) | Графит, Белый, Синий | По имени | [Файл](models/jbl-tune-flex.traypods) | [global.jbl.com](https://global.jbl.com/wireless-earbuds/TUNE-FLEX.html) |
 | [JBL Wave Beam](https://vovanbloger.github.io/traypods/catalog/#jbl-wave-beam) | Графит, Белый, Синий, Бежевый | По имени | [Файл](models/jbl-wave-beam.traypods) | [global.jbl.com](https://global.jbl.com/earbuds/WAVE-BEAM.html) |
