@@ -11,3 +11,4 @@ __pycache__/
 *.ini-*
 *.tmp
 bluetooth-playback.json
+tools/pages/node_modules/

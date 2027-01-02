@@ -115,7 +115,12 @@ impl Playback {
         let Some(f) = Family::find(k, a) else {
             return false;
         };
-        play(scene, f, a, t, super::bake::fixture(f)).is_some()
+        let drawn = play(scene, f, a, t, super::bake::fixture(f)).is_some();
+        // Fail the Pages frame checks on malformed input instead of
+        // silently accepting the generic fallback for the device type.
+        #[cfg(traypods_pages)]
+        assert!(drawn);
+        drawn
     }
     #[cfg(not(target_arch = "wasm32"))]
     fn load(&mut self, kind: Kind, a: Appearance) -> Option<Family> {
@@ -227,6 +232,16 @@ impl<'a> Data<'a> {
             3 => (1, w, w * h),
             _ => return None,
         };
+        #[cfg(target_arch = "wasm32")]
+        #[cfg(traypods_pages)]
+        if !self
+            .0
+            .get(..n * 4)?
+            .chunks_exact(4)
+            .all(|bytes| f32::from_le_bytes(bytes.try_into().unwrap()).abs() <= 512.)
+        {
+            return None;
+        }
         Some(Plane {
             sx,
             sy,
@@ -333,6 +348,9 @@ pub(super) fn play(s: &mut Scene, f: Family, a: Appearance, t: f32, data: &[u8])
         let part = d.byte()?;
         let normal = d.word()?;
         let light = d.word()?;
+        #[cfg(target_arch = "wasm32")]
+        #[cfg(traypods_pages)]
+        material(if pale { normal } else { light }, color, phase)?;
         let mat = material(if pale { light } else { normal }, color, phase)?;
         match part {
             OVAL => s.oval(

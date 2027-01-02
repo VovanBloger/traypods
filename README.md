@@ -42,11 +42,13 @@ TrayPods чаще проверяет обновления. Когда выйде
 
 ## Каталог устройств
 
-[**Откройте каталог**](https://vovanbloger.github.io/traypods/catalog/). В нём 95 моделей наушников и гарнитур, 68 колонок и 27 микрофонов. Всего 190 моделей и 535 расцветок. Поверните устройство мышью или пальцем и поделитесь ссылкой на любимый цвет.
+[**Откройте каталог**](https://vovanbloger.github.io/traypods/catalog/). Новые наушники, колонки, микрофоны и расцветки попадают на сайт после [автоматической проверки](tools/pages/). Поверните устройство мышью или пальцем и поделитесь ссылкой на любимый цвет.
 
 [![Подборка устройств из каталога TrayPods](https://raw.githubusercontent.com/VovanBloger/traypods/281ec529460f9a214978c5e213ad548ba7985dc8/devices/v2/preview/cover.png)](https://vovanbloger.github.io/traypods/catalog/)
 
 Посмотрите [AirPods](https://vovanbloger.github.io/traypods/catalog/?q=AirPods), [Beats](https://vovanbloger.github.io/traypods/catalog/?q=Beats) и [пример переключения режимов AirPods](https://vovanbloger.github.io/traypods/#airpods). Попробуйте [Яндекс Станцию BORK](https://vovanbloger.github.io/traypods/catalog/#yandex-station-bork), [Nothing Ear (a)](https://vovanbloger.github.io/traypods/catalog/#nothing-ear-a), [HUAWEI FreeBuds 6](https://vovanbloger.github.io/traypods/catalog/#huawei-freebuds-6) и [Xiaomi Buds 5](https://vovanbloger.github.io/traypods/catalog/#xiaomi-buds-5).
+
+Для набора, закреплённого в выпуске **0.1.21**, действуют следующие правила. Новые и обновлённые модели могут появиться на сайте раньше, чем в программе. В этом случае скачайте файл из карточки.
 
 - **140 моделей** программа подбирает по точному имени активного аудиовыхода. Сюда входят 14 микрофонов с выходом для наушников. Чтобы сменить цвет, нажмите правой кнопкой на устройство в трее.
 - **23 модели** можно привязать вручную, включая редактируемый пример [Defender Aurora S30](https://vovanbloger.github.io/traypods/catalog/#defender-aurora-s30). Сюда входят аналоговые устройства и две модели HomePod. В каталоге откройте «Привязать к аудиовыходу» и укажите имя из меню TrayPods. Для звука через HomePod нужен AirPlay. TrayPods оформляет готовый аудиовыход Windows и не добавляет передатчик AirPlay.

@@ -60,71 +60,8 @@ async function asset(id, path) {
   if (!response.ok) throw Error(path + ' ' + response.status);
   return new Uint8Array(await response.arrayBuffer());
 }
-// Each entry is one native mesh, even when several Bluetooth product IDs
-// use it. IDs and finish order match base_frame in app/desktop/src/studio.rs.
-function baseModels() {
-  const white = ['Белый', 'f1f2f5'];
-  const black = ['Чёрный', '282830'];
-  const navy = ['Тёмно-синий', '343f69'];
-  const graphite = ['Графитовый', '42434a'];
-  const burgundy = ['Бордовый', '773149'];
-  const max = [
-    ['Серый космос', '54545c'], ['Серебристый', 'd7d9da'], ['Голубой', '9ebacf'],
-    ['Розовый', 'efa39b'], ['Зелёный', 'b6c9b6'], ['Тёмная ночь', '30394a'],
-    ['Синий', '8499b3'], ['Фиолетовый', 'b4a8c6'],
-  ];
-  const station = 'Нажмите правой кнопкой на колонку в трее, чтобы выбрать цвет.';
-  function family(base, id, category, names, colors, tip, section = 'start') {
-    return { base, id, category, names, colors, tip, section, paint: 0, camera: [0, 0, 0] };
-  }
-  return [
-    family(0, 'apple-airpods-max', 'headphones', ['Apple AirPods Max', 'AirPods Max USB-C', 'AirPods Max 2'],
-      max, 'Одна модель для AirPods Max, Max USB-C и Max 2. Цвет зависит от версии и данных наушников.', 'airpods'),
-    family(1, 'apple-airpods-pro', 'earbuds', ['Apple AirPods Pro', 'AirPods Pro 2', 'AirPods Pro 2 USB-C', 'AirPods Pro 3'],
-      [white], 'Общая анимация для AirPods Pro, Pro 2, Pro 2 USB-C и Pro 3. Для смены режима нужен совместимый канал управления.', 'airpods'),
-    family(2, 'apple-airpods', 'earbuds', ['Apple AirPods 1 и 2', 'AirPods', 'AirPods 2'],
-      [white], 'Классические AirPods первого и второго поколений с длинной ножкой. TrayPods выбирает модель при подключении.'),
-    family(3, 'apple-airpods-3', 'earbuds', ['Apple AirPods 3, 4 и 5', 'AirPods 4', 'AirPods 4 ANC', 'AirPods 5', 'AirPods 5 WCC'],
-      [white], 'Общая анимация для AirPods 3, 4, 4 ANC, 5 и 5 WCC. Из этой группы переключение режимов есть только у AirPods 4 с ANC.', 'airpods'),
-    family(4, 'beats-solo-3', 'headphones', ['Beats Solo и Studio', 'Beats Solo 3', 'Beats Studio 3', 'Beats Solo Pro'],
-      [white], 'Общая модель для Beats Solo 3, Studio 3 и Solo Pro. TrayPods также использует эту форму для других накладных наушников.'),
-    family(5, 'beats-flex', 'earbuds', ['Beats Flex и BeatsX', 'BeatsX'],
-      [black], 'Beats Flex и BeatsX используют одну анимацию с шейным кабелем.'),
-    family(6, 'powerbeats-pro', 'earbuds', ['Powerbeats Pro', 'Powerbeats Pro 2'],
-      [black], 'Общая модель для Powerbeats Pro и Powerbeats Pro 2 с заушным креплением.'),
-    family(7, 'powerbeats-3', 'earbuds', ['Powerbeats 3'],
-      [black], 'TrayPods распознаёт Powerbeats 3 и показывает наушники с заушным креплением и кабелем.'),
-    family(8, 'beats-studio-buds', 'earbuds', ['Beats Studio Buds', 'Beats Studio Buds +', 'Beats Studio Buds Plus'],
-      [black], 'Общая анимация для Beats Studio Buds и Studio Buds +.'),
-    family(9, 'beats-fit-pro', 'earbuds', ['Beats Fit Pro и Powerbeats Fit', 'Powerbeats Fit'],
-      [black], 'Beats Fit Pro и Powerbeats Fit используют общую модель с гибкими фиксаторами.'),
-    family(10, 'yandex-station-mini-2', 'smart', ['Яндекс Станция Мини 2', 'Станция Мини new', 'Yandex Station Mini 2'],
-      [white, navy, graphite, burgundy], station),
-    family(11, 'yandex-station-max', 'smart', ['Яндекс Станция Макс', 'Yandex Station Max'],
-      [navy, white, graphite, burgundy], station),
-    family(12, 'ardor-vault-white', 'gaming', ['ARDOR GAMING Vault White', 'Ardor Vault White'],
-      [white], 'Гарнитура с выносным микрофоном. В мастерской можно сравнить оригинал с шаблоном и сделать свои наушники.', 'models'),
-    family(13, 'fifine', 'microphone', ['FIFINE Microphone', 'FIFINE USB Microphone'],
-      [black, white], 'Карточка для выхода на наушники у USB-микрофона. Выбрать цвет можно правым кликом по выходу в трее.'),
-    family(14, 'monitor', 'desktop', ['Студийный монитор', 'Акустическая колонка'],
-      [black], 'Универсальная колонка для аудиовыходов без собственной модели в TrayPods.'),
-  ];
-}
-
-// This editable text model is also available in the home page workshop.
-async function workshopModel() {
-  const id = 'defender-aurora-s30';
-  const data = await asset('example', '../models/' + id + '.traypods');
-  if (data.length > 65536 || !new TextDecoder().decode(data).startsWith('traypods 1')) throw Error(id);
-  return {
-    id, data, category: 'desktop', names: ['Defender Aurora S30'], bind: 'manual',
-    colors: [['Чёрный', '292a2f']], paint: 0, camera: [-320, 105, 840],
-    source: 'https://github.com/VovanBloger/traypods/blob/main/models/' + id + '.traypods',
-  };
-}
-
 async function dataSource() {
-  const bin = await asset('package', './models.dat?v=017');
+  const bin = await asset('package', './models.dat?v=029');
   if (bin.length > 5_000_000) throw Error('Invalid catalogue length');
   // A host may already have decompressed the response.
   let payload = bin;
@@ -147,38 +84,40 @@ async function dataSource() {
   const boundary = payload.indexOf(10);
   if (boundary < 1 || boundary > 300000) throw Error('Catalogue header');
   const rows = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(payload.subarray(0, boundary)));
-  if (!Array.isArray(rows) || !rows.length || rows.length > 256) throw Error('Catalogue count');
+  if (!Array.isArray(rows) || !rows.length || rows.length > 512) throw Error('Catalogue count');
   let start = boundary + 1;
   for (const item of rows) {
     if (
       !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(item.id) ||
       !Object.hasOwn(categories, item.category) ||
       !Number.isInteger(item.bytes) ||
-      item.bytes < 18 ||
       item.bytes > 65536 ||
       !item.colors.length ||
-      item.colors.length > 12 ||
-      new URL(item.source).protocol !== 'https:'
+      item.colors.length > 12
     )
       throw Error('Catalogue entry');
+    if (item.base != null) {
+      if (!Number.isInteger(item.base) || item.base < 0 || item.base > 14 || item.bytes !== 0)
+        throw Error('Invalid base family');
+      continue;
+    }
+    if (item.bytes < 18 || new URL(item.source).protocol !== 'https:') throw Error('Invalid model');
     item.data = payload.subarray(start, start + item.bytes);
+    start += item.bytes;
+    if (item.format === 'text') continue;
     const end = 6 + item.data[4] + item.data[5] * 256;
     if (end < 7 || end > 4102 || end >= item.bytes) throw Error('Invalid metadata');
     item.headerEnd = end;
-    start += item.bytes;
   }
   if (start !== payload.length) throw Error('Incomplete catalogue');
   return rows;
 }
 
 async function start() {
-  const [items, example, module] = await Promise.all([
+  const [items, module] = await Promise.all([
     dataSource(),
-    workshopModel().catch((err) => { console.warn(err); return null; }),
     asset('engine', '../model.wasm?v=028').then((raw) => WebAssembly.compile(raw)),
   ]);
-  items.push(...baseModels());
-  if (example) items.push(example);
   for (const item of items) {
     const names = item.names.map((name) =>
       item.id.startsWith('apple-') && !name.startsWith('Apple ') ? 'Apple ' + name : name
@@ -528,6 +467,7 @@ async function start() {
       $('base-info').href = new URL('../#' + row.section, inline ? site : location.href);
     } else {
       $('src').href = row.source;
+      $('src').textContent = row.fileSource ? 'Исходный файл модели ↗' : 'Об устройстве ↗';
     }
     $('hero').setAttribute('aria-label', row.names[0]);
     $('hero').style.opacity = 0;
@@ -536,15 +476,17 @@ async function start() {
     $('binding').value = '';
     const notes = {
       exact:
-        'При совпадении имени TrayPods загрузит модель автоматически. Цвет выбирается правым кликом по устройству.',
+        'Если эта версия модели уже есть в вашем выпуске TrayPods, она загрузится по имени выхода. Чтобы установить её сейчас, скачайте файл.',
       manual: 'При подключении кабелем Windows может показывать только звуковую карту. Укажите имя выхода внизу.',
-      monitor: 'Модель подходит для выхода на наушники у микрофона. При совпадении имени она загрузится сама.',
+      monitor: 'Модель для выхода на наушники у микрофона. Если ваш выпуск TrayPods ещё не знает устройство, установите файл вручную.',
       illustration:
         'Модель для просмотра. TrayPods показывает карточки только у аудиовыходов. Отдельного выхода у этого микрофона может не быть.',
     };
     $('tip').textContent = row.id.startsWith('apple-homepod-')
       ? 'Для звука нужен AirPlay. TrayPods может показать карточку, если аудиовыход уже есть в Windows.'
-      : row.tip ?? notes[row.bind];
+      : row.format === 'text'
+        ? 'Модель из мастерской. Скачайте файл и положите рядом с TrayPods.exe. Если имя выхода отличается, укажите его внизу.'
+        : row.tip ?? notes[row.bind];
     $('install').hidden = row.bind === 'illustration';
     $('help-label').textContent =
       { manual: 'Привязать к аудиовыходу', illustration: 'Подробнее о модели' }[row.bind] ||

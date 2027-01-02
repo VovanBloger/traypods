@@ -7,7 +7,7 @@ import {fileURLToPath} from "node:url";
 import assert from "node:assert/strict";
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
-const dir=resolve(root,"models");
+const dir=resolve(process.env.TRAYPODS_SITE_DIR || root,"models");
 const manifest=resolve(dir,"index.json");
 const validName=/^[a-z0-9]+(?:-[a-z0-9]+)*\.traypods$/;
 const [mode, ...args]=process.argv.slice(2);

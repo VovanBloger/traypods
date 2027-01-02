@@ -277,7 +277,7 @@ import { loadRenderer } from "./gallery.js?v=028";
           const revision = ++sceneToken;
           const existing = code.value;
           try {
-            const response = await fetch("./models/" + item.file);
+            const response = await fetch("./models/" + item.file + (item.version ? "?v=" + encodeURIComponent(item.version) : ""));
             if (!response.ok) throw Error();
             const raw = await response.text();
             if (revision !== sceneToken || existing !== code.value) return;
@@ -296,7 +296,7 @@ import { loadRenderer } from "./gallery.js?v=028";
               $("#local-note").textContent = "Для подключения через кабель укажите точное имя выхода из меню TrayPods. Этот рисунок будет обозначать всё, что подключено к разъёму.";
             }
           } catch {
-            $("#maker-error").textContent = "Не удалось открыть модель. Файлы доступны в каталоге на GitHub.";
+            $("#maker-error").textContent = "Не удалось открыть модель. Попробуйте загрузить файл ещё раз.";
           }
         });
         known.append(button);

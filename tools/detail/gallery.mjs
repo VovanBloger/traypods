@@ -1,63 +1,111 @@
-// Produce a static, compressed gallery and optionally a self-contained file
-// that works via file:// without a server. No network access during this build.
+// Produce the public gallery and optionally an offline file. Never execute
+// code from the data checkout or use its metadata as HTML or commands.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, lstatSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { catalogue } from './catalogue.mjs';
+import { baseModels } from './base.mjs';
 
 const [data, offline] = process.argv.slice(2);
-const root = fileURLToPath(new URL('../../', import.meta.url));
+const root = process.env.TRAYPODS_SITE_DIR || fileURLToPath(new URL('../../', import.meta.url));
 const web = join(root, 'catalog');
 const read = (file) => readFileSync(join(web, file), 'utf8').replaceAll('\r\n', '\n');
 const digest = (b) => createHash('sha256').update(b).digest('hex');
-const index = JSON.parse(readFileSync(join(data, 'index.json')));
 const sources = JSON.parse(readFileSync(new URL('./sources.json', import.meta.url)));
 const module = await WebAssembly.compile(readFileSync(join(root, 'model.wasm')));
 assert.deepEqual(WebAssembly.Module.imports(module), []);
 const core = (await WebAssembly.instantiate(module)).exports;
 assert.equal(typeof core.model_frame, 'function');
 assert.equal(typeof core.base_frame, 'function');
-const buffers = [];
-let total = 0;
-const rows = index.devices.map(({ id, category, bind, names, bytes, sha256 }) => {
-  assert.match(id, /^[a-z0-9]+(-[a-z0-9]+)*$/);
-  const b = readFileSync(join(data, 'models', id + '.traypods'));
-  assert.equal(b.length, bytes);
-  assert.equal(digest(b), sha256);
-  assert.equal(b.subarray(0, 4).toString(), 'TPD2');
+
+function regular(path, limit) {
+  const info = lstatSync(path);
+  assert(info.isFile() && info.size > 0 && info.size <= limit, 'Unexpected file or size: ' + path);
+  return readFileSync(path);
+}
+
+const decoder = new TextDecoder('utf-8', { fatal: true });
+function inspect(b, id, binary) {
   const address = core.input();
-  assert(bytes <= 65536);
-  new Uint8Array(core.memory.buffer, address, bytes).set(b);
-  assert.equal(core.parse(bytes), 0, id);
-  const h = b.readUInt16LE(4) + 6;
-  const header = b.subarray(6, h).toString('utf8').split('\n');
-  assert(!header.some((l) => l.startsWith('local ')));
-  const colors = header
-    .filter((l) => l.startsWith('color '))
-    .map((line) => {
-      let [, a, b, c, d, ...title] = line.split(' ');
-      assert([a, b, c, d].every((s) => /^[a-f0-9]{6}$/i.test(s)));
-      return [title.join(' '), a, b, c, d];
-    });
-  assert.equal(colors.length, b[h + 8]);
-  const source = new URL(sources[id]);
+  new Uint8Array(core.memory.buffer, address, b.length).set(b);
+  assert.equal(core.parse(b.length), 0, id);
+  const end = binary ? b.readUInt16LE(4) + 6 : b.length;
+  const header = decoder.decode(b.subarray(binary ? 6 : 0, end)).split('\n').map((l) => l.trim());
+  assert(!header.some((l) => /^local\s/.test(l)), 'Private device name: ' + id);
+  const names = header.filter((l) => /^(name|match) /.test(l)).map((l) => l.slice(l.indexOf(' ') + 1).trim());
+  const colors = header.filter((l) => l.startsWith('color ')).map((line) => {
+    const [, a, b, c, d, ...title] = line.split(/ +/);
+    assert([a, b, c, d].every((s) => /^[a-f0-9]{6}$/i.test(s)));
+    return [title.join(' '), a, b, c, d];
+  });
+  assert(colors.length > 0 && colors.length <= 12);
+  if (binary) assert.equal(colors.length, b[end + 8]);
+  const camera = binary ? [0, 2, 6].map((k) => b.readInt16LE(end + k)) : [-320, 105, 840];
+  assert(Math.abs(camera[0]) <= 6284 && Math.abs(camera[1]) <= 1100);
+  const category = header.some((l) => l.startsWith('phones ')) ? 'headphones'
+    : header.some((l) => l.startsWith('buds ')) ? 'earbuds' : 'desktop';
+  return { names, colors, camera, category };
+}
+
+const gh = 'https://github.com/VovanBloger/traypods/blob/';
+const rows = [];
+const buffers = [];
+const base = baseModels();
+const ids = new Set(base.map((item) => item.id));
+const valid = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const categories = ['headphones', 'gaming', 'earbuds', 'smart', 'portable', 'desktop', 'microphone'];
+const index = JSON.parse(decoder.decode(regular(join(data, 'index.json'), 512000)));
+assert.equal(index.version, 2);
+assert(Array.isArray(index.devices) && index.devices.length > 0 && index.devices.length <= 256);
+const folder = join(data, 'models');
+assert(lstatSync(folder).isDirectory());
+assert.deepEqual(readdirSync(folder).filter((name) => name.endsWith('.traypods')).sort(),
+  index.devices.map((r) => r.id + '.traypods').sort(), 'Update devices/v2/index.json together with the models');
+for (const { id, category, bind, names, bytes, sha256 } of index.devices) {
+  assert.match(id, valid);
+  assert(id.length <= 79 && !ids.has(id), 'Invalid or duplicate ID: ' + id);
+  assert(categories.includes(category) && ['exact', 'monitor', 'manual', 'illustration'].includes(bind), id);
+  const b = regular(join(folder, id + '.traypods'), 65536);
+  assert.equal(b.length, bytes, 'Unexpected size: ' + id);
+  assert.equal(digest(b), sha256, 'SHA-256 mismatch: ' + id);
+  assert.equal(b.subarray(0, 4).toString(), 'TPD2');
+  const model = inspect(b, id, true);
+  assert.deepEqual(names, model.names, 'Name mismatch: ' + id);
+  const fileSource = !Object.hasOwn(sources, id);
+  const source = new URL(fileSource ? gh + 'model-packs/devices/v2/models/' + id + '.traypods' : sources[id]);
   assert(source.protocol === 'https:' && !source.username && !source.password && !source.search);
+  const preferred = Object.hasOwn(catalogue, id) ? catalogue[id][3] ?? 0 : 0;
+  const paint = preferred < model.colors.length ? preferred : 0;
+  rows.push({ id, names, category, bind, bytes, colors: model.colors, paint, camera: model.camera,
+    source: source.href, ...(fileSource && { fileSource }) });
+  ids.add(id);
   buffers.push(b);
-  total += bytes;
-  const paint = catalogue[id][3] ?? 0;
-  assert(paint < colors.length);
-  const camera = [0, 2, 6].map((k) => b.readInt16LE(h + k));
-  return { id, names, category, bind, bytes, colors, paint, camera, source: source.href };
-});
-assert.deepEqual(
-  Object.keys(sources).sort(),
-  rows.map((r) => r.id)
-);
+}
+
+// A detailed v2 model takes precedence over its editable workshop template.
+// The template remains available on the home page (e.g. Sony WH-1000XM5).
+for (const file of readdirSync(join(root, 'models')).sort()) {
+  if (!file.endsWith('.traypods')) continue;
+  const id = file.slice(0, -'.traypods'.length);
+  assert.match(id, valid);
+  if (ids.has(id)) continue;
+  const b = regular(join(root, 'models', file), 4096);
+  const model = inspect(b, id, false);
+  rows.push({ id, ...model, bind: 'manual', format: 'text', bytes: b.length, paint: 0,
+    source: gh + 'main/models/' + file, fileSource: true });
+  ids.add(id);
+  buffers.push(b);
+}
+rows.push(...base);
+assert.equal(rows.length, ids.size);
 const head = Buffer.from(JSON.stringify(rows) + '\n');
+const total = buffers.reduce((n, b) => n + b.length, 0);
 const packet = gzipSync(Buffer.concat([head, ...buffers]), { level: 9 });
+assert(rows.length <= 512 && head.length <= 300000 && packet.length <= 5_000_000 && head.length + total <= 8_000_000,
+  'Gallery exceeds browser limits');
 mkdirSync(web, { recursive: true });
 writeFileSync(join(web, 'models.dat'), packet);
 console.log(rows.length, 'models', total, 'bytes, catalogue', packet.length, 'bytes', digest(packet));
@@ -86,9 +134,6 @@ if (offline) {
       () =>
         '<div hidden id="package">' +
         packet.toString('base64') +
-        '</div>' +
-        '<div hidden id="example">' +
-        b64('models/defender-aurora-s30.traypods') +
         '</div>' +
         '<div hidden id="engine">' +
         b64('model.wasm') +
